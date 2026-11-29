@@ -8,12 +8,25 @@ fn (app &App) now() i64 { return time.ticks() }
 // V strings retain explicit byte lengths, including embedded NUL bytes.
 pub fn (mut app App) clipboard_set(text string) {
 	app.clipboard = text
+	app.clipboard_context = none
 	if app.native_clipboard && app.driver.active {
 		app.driver.output('\x1b]52;c;${base64.encode_str(text)}\x07', discard_on_stop: true)
 	}
 }
 
 pub fn (app &App) clipboard_text() string { return app.clipboard }
+
+// clipboard_set_with keeps typed data alongside the clipboard's text representation.
+pub fn (mut app App) clipboard_set_with(text string, context ControlContext) {
+	app.clipboard_set(text)
+	app.clipboard_context = context
+}
+
+pub fn (app &App) clipboard_data[T]() ?&T {
+	context := app.clipboard_context or { return none }
+	if context is T { return context }
+	return none
+}
 
 pub fn (mut app App) copy_focus() bool {
 	c := app.focus or { return false }

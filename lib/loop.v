@@ -55,6 +55,7 @@ pub fn (mut app App) fini() {
 	app.screen = Screen{}
 	app.input = Input{}
 	app.clipboard = ''
+	app.clipboard_context = none
 	app.clock_clicked = none
 	app.ctrl_c_handler = none
 	app.driver.stop()
@@ -249,6 +250,9 @@ pub fn (mut app App) dispatch(e Event) {
 		app.terminal_focused = e.kind == .focus_in
 		if e.kind == .focus_out {
 			app.clear_mouse()
+			if c := app.drag {
+				if c.mouse_capture { c.invalidate_paint() }
+			}
 			app.drag = none
 			app.scroll_drag = none
 		}
@@ -310,9 +314,16 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	if e.ctrl && lower_key(e.key) == `c` {
-		if app.focus != none && app.focus.kind == .terminal {
-			if mut term := app.focus.term { term.key(e) }
-			return
+		if mut c := app.focus {
+			if c.kind == .terminal {
+				if mut term := c.term { term.key(e) }
+				return
+			}
+			if c.kind == .canvas && c.visible() {
+				if f := c.keyfn {
+					if f(mut c, e, mut app) { return }
+				}
+			}
 		}
 		match app.ctrl_c {
 			.quit { app.quit() }

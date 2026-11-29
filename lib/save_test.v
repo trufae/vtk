@@ -18,5 +18,12 @@ fn test_atomic_save_replaces_preserves_permissions_and_cleans_temporary_file() {
 	if _ := save_atomic(os.join_path(directory, 'missing', 'file'), 'text') {
 		assert false
 	}
+	if _ := save_atomic_with(path, fn (mut file os.File) ! {
+		file.write_string('incomplete')!
+		return error('interrupted')
+	}) {
+		assert false
+	}
+	assert (os.ls(directory) or { panic(err) }).len == 1
 	assert os.read_file(path) or { panic(err) } == 'é😀\x00end'
 }

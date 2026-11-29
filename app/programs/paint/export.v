@@ -1,0 +1,204 @@
+module paint
+
+import io
+import math
+import os
+import strings
+import vtk
+import vtk.app.programs.common
+
+enum ExportFormat {
+	text
+	html
+	dos
+}
+
+struct ExportOptions {
+	format ExportFormat
+	ansi   bool
+	utf8   bool = true
+	header bool
+}
+
+fn write_export_chunk(mut out io.Writer, chunk []u8) ! {
+	mut offset := 0
+	for offset < chunk.len {
+		written := out.write(chunk[offset..])!
+		if written <= 0 { return error('Short write while exporting art.') }
+		offset += written
+	}
+}
+
+fn write_glyph(mut row strings.Builder, cell ArtCell, options ExportOptions) {
+	if cell.glyph == 0 {
+		if !options.utf8 { row.write_u8(` `) }
+		return
+	}
+	glyph := if options.utf8 { cell.glyph } else { rune(ascii_glyph(cell.glyph)) }
+	if options.format == .html {
+		match glyph {
+			`&` { row.write_string('&amp;'); return }
+			`<` { row.write_string('&lt;'); return }
+			`>` { row.write_string('&gt;'); return }
+			else {}
+		}
+	}
+	if options.utf8 && cell.cluster != '' {
+		row.write_string(cell.cluster)
+	} else {
+		row.write_rune(glyph)
+	}
+}
+
+fn write_ansi_color(mut row strings.Builder, color int) {
+	row.write_decimal((color >> 16) & 255)
+	row.write_u8(`;`)
+	row.write_decimal((color >> 8) & 255)
+	row.write_u8(`;`)
+	row.write_decimal(color & 255)
+}
+
+fn export_row(mut row strings.Builder, cells []ArtCell, options ExportOptions) {
+	if options.format == .dos {
+		mut fg, mut bg, mut attribute := -1, -1, u8(0)
+		for x in 0 .. cells.len {
+			cell := visible_cell(cells, x)
+			if cell.fg != fg || cell.bg != bg {
+				attribute = u8(nearest_dos_color(cell.bg) << 4 | nearest_dos_color(cell.fg))
+				fg, bg = cell.fg, cell.bg
+			}
+			row.write_u8(if cell.glyph == 0 { ` ` } else { dos_glyph(cell.glyph) })
+			row.write_u8(attribute)
+		}
+		return
+	}
+	mut fg, mut bg := default_fg, default_bg
+	for x in 0 .. cells.len {
+		cell := visible_cell(cells, x)
+		if cell.glyph == 0 && options.utf8 { continue }
+		changed := cell.fg != fg || cell.bg != bg
+		if options.format == .html && changed {
+			if fg != default_fg || bg != default_bg { row.write_string('</span>') }
+			if cell.fg != default_fg || cell.bg != default_bg {
+				row.write_string('<span style="color:#${cell.fg:06x};background-color:#${cell.bg:06x}">')
+			}
+		} else if options.format == .text && options.ansi && (x == 0 || changed) {
+			row.write_string('\x1b[38;2;')
+			write_ansi_color(mut row, cell.fg)
+			row.write_string(';48;2;')
+			write_ansi_color(mut row, cell.bg)
+			row.write_u8(`m`)
+		}
+		write_glyph(mut row, cell, options)
+		fg, bg = cell.fg, cell.bg
+	}
+	if options.format == .html && (fg != default_fg || bg != default_bg) {
+		row.write_string('</span>')
+	} else if options.format == .text && options.ansi {
+		row.write_string('\x1b[0m')
+	}
+}
+
+fn export_art(mut out io.Writer, file DrawingFile, options ExportOptions) ! {
+	if options.format == .html {
+		charset := if options.utf8 { 'utf-8' } else { 'us-ascii' }
+		header := '<!doctype html>\n<html lang="en">\n<meta charset="${charset}">\n<title>VTK Draw</title>\n<pre style="font-family:monospace;white-space:pre;color:#${default_fg:06x};background-color:#${default_bg:06x};width:max-content">'
+		write_export_chunk(mut out, header.bytes())!
+	} else if options.format == .text && options.header {
+		page := file.page
+		format := if options.ansi { 'ansi' } else { 'text' }
+		encoding := if options.utf8 { 'utf8' } else { 'ascii' }
+		header := '${text_signature} width=${page.width} height=${page.height} top=${page.top} right=${page.right} bottom=${page.bottom} left=${page.left} format=${format} encoding=${encoding}\n'
+		write_export_chunk(mut out, header.bytes())!
+	}
+	mut raster := Raster{}
+	mut row := strings.new_builder(file.page.width * 2)
+	// Render in bands so exporting a large page does not allocate a full-page raster.
+	for y := 0; y < file.page.height; y += raster_band_height {
+		height := math.min(raster_band_height, file.page.height - y)
+		raster.render(vtk.Rect{0, y, file.page.width, height}, file, none, .opaque)
+		for dy in 0 .. height {
+			start := dy * file.page.width
+			export_row(mut row, raster.cells[start .. start + file.page.width], options)
+			if options.format == .text || (options.format == .html && y + dy + 1 < file.page.height) {
+				row.write_u8(`\n`)
+			}
+			write_export_chunk(mut out, []u8(row))!
+			row.go_back_to(0)
+		}
+	}
+	if options.format == .html {
+		write_export_chunk(mut out, '</pre>\n</html>\n'.bytes())!
+	}
+}
+
+@[heap]
+struct ExportForm {
+mut:
+	ansi &vtk.Ctl @[required]
+	utf8 &vtk.Ctl @[required]
+	header &vtk.Ctl @[required]
+	hint &vtk.Ctl @[required]
+}
+
+fn export_format_changed(mut c vtk.Ctl, mut _ vtk.App) {
+	mut form := c.context[ExportForm]() or { return }
+	format := ExportFormat.from(c.value) or { return }
+	form.ansi.disabled = format != .text
+	form.header.disabled = format != .text
+	form.utf8.disabled = format == .dos
+	form.hint.text = if format == .dos { 'Raw CP437 + VGA color byte per cell.' } else { '' }
+}
+
+fn export_options(drawing &Drawing, mut app vtk.App) ?ExportOptions {
+	mut body := vtk.box(true)
+	add_label(mut body, 'Format')
+	mut formats := vtk.combo()
+	for label in ['Text', 'HTML', 'DOS video cells'] { formats.add_item(label) }
+	formats.value = int(ExportFormat.text)
+	mut ansi := vtk.checkbox('ANSI colors', false)
+	mut utf8_chars := vtk.checkbox('UTF-8 characters', true)
+	mut header := vtk.checkbox('Include page header', false)
+	mut hint := vtk.label('')
+	hint.min_w = 36
+	formats.set_context(&ExportForm{ansi: ansi, utf8: utf8_chars, header: header, hint: hint})
+	formats.changed = export_format_changed
+	body.add(mut formats)
+	body.add(mut ansi)
+	body.add(mut utf8_chars)
+	body.add(mut header)
+	body.add(mut hint)
+	apply := form_buttons(mut body, accept_form)
+	mut window := app.dialog('Export art', mut body)
+	app.set_default_button(mut window, apply)
+	app.set_focus(formats)
+	accepted := app.modal_for(mut window, drawing.window) == 1
+	app.destroy_ctl(mut window)
+	if !accepted { return none }
+	format := ExportFormat.from(formats.value) or { return none }
+	return ExportOptions{format, ansi.value != 0, utf8_chars.value != 0, header.value != 0}
+}
+
+fn export_dialog(drawing &Drawing, mut app vtk.App) {
+	options := export_options(drawing, mut app) or { return }
+	extension := match options.format {
+		.html { '.html' }
+		.text { if options.ansi { '.ans' } else { '.txt' } }
+		.dos { '.bin' }
+	}
+	path := app.file_save_for(drawing.window, 'Export art', drawing.file_stem() + extension) or { return }
+	if path.trim_space() == '' { return }
+	if drawing.path != '' && os.real_path(path) == os.real_path(drawing.path) {
+		app.msgbox_for(drawing.window, 'Cannot export art', 'Choose a different path from the editable drawing.')
+		return
+	}
+	if !common.confirm_replace(mut app, drawing.window, path) { return }
+	file := drawing.document()
+	vtk.save_atomic_with(path, fn [file, options] (mut out os.File) ! {
+		export_art(mut out, file, options)!
+	}) or {
+		app.msgbox_for(drawing.window, 'Cannot export art', err.msg())
+		return
+	}
+	app.notify('Exported ${path}', 1500)
+}

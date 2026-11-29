@@ -2,6 +2,7 @@ module paint
 
 import io.util
 import os
+import strings
 import vtk
 
 fn test_paint_windows_follow_desktop_cascade() {
@@ -25,7 +26,7 @@ fn test_save_preserves_trailing_space_in_drawing_path() ! {
 		drawing.path = path
 		assert save(mut drawing, false, mut app)
 		assert drawing.path == path
-		assert os.read_file(path)! == encode_drawing(drawing.strokes)
+		assert os.read_file(path)! == encode_drawing(DrawingFile{})
 		assert !os.exists(path.trim_space())
 	}
 }
@@ -59,4 +60,493 @@ fn test_undo_redo_preserve_points_and_new_stroke_discards_redo() {
 	assert drawing.strokes.len == 2
 	assert drawing.strokes[0].points == [Point{1, 1}, Point{3, 1}]
 	assert drawing.strokes[1].points == [Point{2, 2}]
+}
+
+fn send_pointer(mut app vtk.App, drawing &Drawing, point Point, pressed bool, motion bool) {
+	bounds := drawing.canvas.rect()
+	area := drawing.art_bounds(bounds)
+	view := drawing.view(bounds)
+	app.dispatch(vtk.Event{
+		kind: .mouse
+		x: area.x + point.x - view.x
+		y: area.y + point.y - view.y
+		button: .left
+		pressed: pressed
+		motion: motion
+	})
+}
+
+fn click_cell(mut app vtk.App, drawing &Drawing, point Point) {
+	send_pointer(mut app, drawing, point, true, false)
+	send_pointer(mut app, drawing, point, false, false)
+}
+
+fn read_cell(drawing &Drawing, x int, y int) ArtCell {
+	mut raster := Raster{}
+	raster.render(vtk.Rect{x, y, 1, 1}, drawing.document(), none, .opaque)
+	return raster.cells[0]
+}
+
+fn test_shape_preview_cancels_and_commits_one_stroke_with_captured_release() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	mut drawing := new_drawing(mut app)
+	drawing.tool_picker.set_value(int(ShapeTool.line))
+	app.redraw()
+	send_pointer(mut app, drawing, Point{1, 1}, true, false)
+	send_pointer(mut app, drawing, Point{8, 1}, true, true)
+	app.redraw()
+	assert drawing.raster.cells[drawing.raster.area.w + 4].glyph == `#`
+	assert drawing.strokes.len == 0
+	assert !drawing.dirty()
+	app.dispatch(vtk.Event{key: int(vtk.Key.escape)})
+	app.redraw()
+	assert drawing.raster.cells[drawing.raster.area.w + 4].glyph == ` `
+	send_pointer(mut app, drawing, Point{9, 1}, false, false)
+	assert drawing.strokes.len == 0
+	send_pointer(mut app, drawing, Point{1, 2}, true, false)
+	send_pointer(mut app, drawing, Point{90, 2}, false, false)
+	assert drawing.strokes.len == 1
+	assert drawing.strokes[0].points == [Point{1, 2}, Point{drawing.page.width - 1, 2}]
+	app.dispatch(vtk.Event{key: int(`z`), ctrl: true})
+	assert drawing.strokes.len == 0
+	app.dispatch(vtk.Event{key: int(`y`), ctrl: true})
+	assert drawing.strokes.len == 1
+}
+
+fn test_shape_presets_fit_the_drag_and_star_alternates_radii() {
+	mut points := []Point{}
+	shape_path(mut points, .triangle, 6, Point{20, 12}, Point{0, 0})
+	assert points == [Point{10, 0}, Point{20, 12}, Point{0, 12}, Point{10, 0}]
+	shape_path(mut points, .square, 6, Point{20, 12}, Point{0, 0})
+	assert points == [Point{0, 2}, Point{20, 2}, Point{20, 12}, Point{0, 12}, Point{0, 2}]
+	shape_path(mut points, .circle, 6, Point{0, 0}, Point{40, 20})
+	assert points[0] == Point{20, 0}
+	assert points.last() == points[0]
+	assert points.contains(Point{40, 10})
+	assert points.contains(Point{20, 20})
+	shape_path(mut points, .polygon, 7, Point{0, 0}, Point{40, 20})
+	assert points.len == 8
+	shape_path(mut points, .star, 5, Point{0, 0}, Point{40, 20})
+	assert points.len == 11
+	assert points[0] == Point{20, 0}
+	assert points[1].x < points[2].x
+	assert points.last() == points[0]
+}
+
+fn test_draw_and_recolor_respect_original_margins() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.page = Page{width: 8, height: 5, left: 2, top: 1, right: 1, bottom: 1}
+	drawing.ink = ArtCell{glyph: `@`, fg: 0x010203, bg: 0x040506}
+	drawing.width.set_value(3)
+	app.redraw()
+	click_cell(mut app, drawing, Point{1, 1})
+	assert drawing.strokes.len == 0
+	click_cell(mut app, drawing, Point{2, 1})
+	assert read_cell(drawing, 2, 1) == drawing.ink
+	drawing.page = Page{width: 8, height: 5}
+	assert read_cell(drawing, 1, 1) == ArtCell{}
+	assert read_cell(drawing, 2, 0) == ArtCell{}
+	drawing.width.set_value(1)
+	drawing.mode_picker.set_value(int(InkMode.paint_fg))
+	drawing.set_palette_color(0xabcdef)
+	app.redraw()
+	click_cell(mut app, drawing, Point{2, 1})
+	assert read_cell(drawing, 2, 1) == ArtCell{glyph: `@`, fg: 0xabcdef, bg: 0x040506}
+	drawing.mode_picker.set_value(int(InkMode.paint_bg))
+	drawing.set_palette_color(0x123456)
+	click_cell(mut app, drawing, Point{2, 1})
+	assert read_cell(drawing, 2, 1) == ArtCell{glyph: `@`, fg: 0xabcdef, bg: 0x123456}
+}
+
+fn test_insert_select_cut_and_paste_preserve_cells_across_windows() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	app.vim_set(true)
+	mut first := new_drawing(mut app)
+	first.ink = ArtCell{fg: 0x123456, bg: 0xfedcba}
+	app.redraw()
+	app.dispatch(vtk.Event{key: int(`i`)})
+	assert first.interaction == .insert
+	app.dispatch(vtk.Event{key: int(`A`)})
+	app.dispatch(vtk.Event{key: int(`i`)})
+	assert read_cell(first, 1, 0).glyph == `i`
+	app.dispatch(vtk.Event{key: int(vtk.Key.escape)})
+	assert first.interaction == .normal
+	app.dispatch(vtk.Event{key: int(`h`)})
+	assert first.caret == Point{1, 0}
+	app.dispatch(vtk.Event{key: int(`s`)})
+	send_pointer(mut app, first, Point{0, 0}, true, false)
+	send_pointer(mut app, first, Point{1, 0}, true, true)
+	send_pointer(mut app, first, Point{1, 0}, false, false)
+	assert first.selection() == vtk.Rect{0, 0, 2, 1}
+	app.dispatch(vtk.Event{key: int(`c`), ctrl: true})
+	assert app.clipboard_text() == 'Ai'
+	app.dispatch(vtk.Event{key: int(`x`), ctrl: true})
+	assert read_cell(first, 0, 0) == ArtCell{}
+	app.dispatch(vtk.Event{key: int(`z`), ctrl: true})
+	assert read_cell(first, 0, 0).glyph == `A`
+
+	mut second := new_drawing(mut app)
+	second.page = Page{width: 4, height: 4, left: 1, right: 1}
+	app.redraw()
+	app.dispatch(vtk.Event{key: int(`i`)})
+	click_cell(mut app, second, Point{2, 1})
+	app.dispatch(vtk.Event{key: int(`v`), ctrl: true})
+	assert read_cell(second, 2, 1) == ArtCell{glyph: `A`, fg: 0x123456, bg: 0xfedcba}
+	assert read_cell(second, 3, 1) == ArtCell{}
+	assert decode_drawing(encode_drawing(second.document()))! == second.document()
+}
+
+fn test_palette_edges_grid_and_ruler_use_canvas_coordinates() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	for position in [PalettePosition.top, .left, .bottom, .right] {
+		drawing.place_palette(position)
+		app.redraw()
+		canvas := drawing.canvas.rect()
+		palette := drawing.palette.rect()
+		assert match position {
+			.top { palette.y < canvas.y }
+			.bottom { palette.y >= canvas.y + canvas.h }
+			.left { palette.x < canvas.x }
+			.right { palette.x >= canvas.x + canvas.w }
+		}
+		drawing.edit_bg = true
+		app.dispatch(vtk.Event{kind: .mouse, x: palette.x, y: palette.y, button: .left, pressed: true})
+		assert drawing.ink.bg == drawing.colors[0]
+	}
+	assert GridOptions{}.glyph(5, 3, false) == `┼`
+	assert GridOptions{columns: 4, rows: 2, style: .braille}.glyph(4, 2, false) == `⡗`
+	assert GridOptions{style: .braille}.glyph(5, 3, true) == `+`
+	drawing.ruler = true
+	drawing.page = Page{width: 100, height: 40}
+	drawing.origin = Point{9, 12}
+	app.redraw()
+	click_cell(mut app, drawing, Point{11, 13})
+	assert drawing.strokes.last().points == [Point{11, 13}]
+	assert drawing.status.text.contains('Col 12 Row 14')
+}
+
+fn test_legacy_drawing_loads_and_exports_escaped_html_ansi_and_ascii() ! {
+	legacy := '{"format":"vtk-drawing","version":2,"strokes":[{"rgb":16711680,"shape":"round","size":1,"erase":false,"points":[{"x":1,"y":0}]}]}'
+	file := decode_drawing(legacy)!
+	assert file.strokes[0].ink == ArtCell{glyph: `█`, fg: 0xff0000, bg: 0xff0000}
+	mut colors := default_palette.clone()
+	colors[0] = 0x123456
+	doc := DrawingFile{
+		page: Page{width: 5, height: 2}
+		palette: colors
+		strokes: [
+			file.strokes[0],
+			Stroke{patch: CellPatch{area: vtk.Rect{2, 0, 3, 1}, cells: [
+				ArtCell{glyph: `<`, fg: 0x010203, bg: 0x040506},
+				ArtCell{glyph: `&`, fg: 0x010203, bg: 0x040506},
+				ArtCell{glyph: `>`, fg: 0x010203, bg: 0x040506},
+			]}},
+		]
+	}
+	assert decode_drawing(encode_drawing(doc))! == doc
+	mut html := strings.new_builder(128)
+	export_art(mut html, doc, ExportOptions{format: .html})!
+	assert html.str().contains('<span style="color:#010203;background-color:#040506">&lt;&amp;&gt;</span>')
+	mut ansi := strings.new_builder(128)
+	export_art(mut ansi, doc, ExportOptions{ansi: true})!
+	assert ansi.str().contains('\x1b[38;2;1;2;3;48;2;4;5;6m<&>\x1b[0m')
+	mut plain := strings.new_builder(128)
+	export_art(mut plain, doc, ExportOptions{utf8: false})!
+	assert plain.str() == ' #<&>\n     \n'
+}
+
+fn test_paint_menus() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	drawing := new_drawing(mut app)
+	app.redraw()
+	snapshot := app.snapshot()
+	assert !snapshot.contains('[New]')
+	assert !snapshot.contains('[Open]')
+	assert !snapshot.contains('[Save]')
+	assert !snapshot.contains('[Quit]')
+	menus := drawing.window.children().filter(it.kind == .menu)
+	file := menus.filter(it.text == 'File')[0]
+	edit := menus.filter(it.text == 'Edit')[0]
+	assert !file.children().any(it.text == 'Page Settings...')
+	assert edit.children().any(it.text == 'Page Settings...' && it.data == i64(PaintAction.page))
+	color := menus.filter(it.text == 'Color')[0]
+	assert color.children().map(it.text) == ['Palette...']
+	pencil := menus.filter(it.text == 'Pencil')[0]
+	mut select_item := pencil.children().filter(it.text.contains('Select'))[0]
+	select_item.fire()
+	assert drawing.interaction == .select
+	assert select_item.text.starts_with('[x]')
+	select_item.fire()
+	assert drawing.interaction == .brush
+	help := menus.filter(it.text == 'Help')[0]
+	mut about := help.children().filter(it.text == 'About')[0]
+	about.fire()
+	app.redraw()
+	assert app.snapshot().contains('VTK Draw ${app_version}')
+}
+
+fn test_import_reads_dimensions_unicode_and_ansi_foreground_and_background() ! {
+	plain := open_art('{___}\r\né界\r\n\r\n', 'art.txt')!
+	assert plain.from_text
+	assert plain.file.page == Page{width: 5, height: 3}
+	plain_patch := plain.file.strokes[0].patch or { panic('missing imported rows') }
+	assert plain_patch.rows[1].map(it.glyph) == [`é`, `界`, rune(0)]
+
+	source := '#!vtkdraw width=8 height=4 top=1 left=1\n\x1b[38;2;1;2;3;48:2::4:5:6mÉA\nB\x1b[0mC\x1b]0;ignored title\x07\x1b[2J'
+	file := decode_text_art(source)!
+	assert file.page == Page{width: 8, height: 4, top: 1, left: 1}
+	mut raster := Raster{}
+	raster.render(file.page.bounds(), file, none, .opaque)
+	assert raster.cells[0] == ArtCell{glyph: `É`, fg: 0x010203, bg: 0x040506}
+	assert raster.cells[8] == ArtCell{glyph: `B`, fg: 0x010203, bg: 0x040506}
+	assert raster.cells[9] == ArtCell{glyph: `C`}
+	assert raster.cells[10] == ArtCell{}
+	if _ := decode_text_art('#!vtkdraw width=2\nabc') {
+		assert false, 'a short header width must not silently crop artwork'
+	}
+}
+
+fn test_text_and_dos_export_preserve_cell_positions() ! {
+	file := decode_text_art('#!vtkdraw width=5 height=2 left=1\n\x1b[38;2;0;0;170;48;2;255;255;85m█é界\x1b[0m\n' + 'e\xcc\x81')!
+	mut ansi := strings.new_builder(128)
+	export_art(mut ansi, file, ExportOptions{ansi: true, header: true})!
+	reopened := decode_text_art(ansi.str())!
+	assert reopened.page == file.page
+	mut raster := Raster{}
+	raster.render(file.page.bounds(), reopened, none, .opaque)
+	assert raster.cells[0] == ArtCell{glyph: `█`, fg: 0x0000aa, bg: 0xffff55}
+	assert raster.cells[2].glyph == `界` && raster.cells[3].glyph == 0
+	assert raster.cells[5].cluster == 'e\xcc\x81'
+	mut plain := strings.new_builder(32)
+	export_art(mut plain, file, ExportOptions{})!
+	assert plain.str() == '█é界 \ne\xcc\x81    \n'
+	mut ascii := strings.new_builder(32)
+	export_art(mut ascii, file, ExportOptions{utf8: false})!
+	assert ascii.str() == '#??  \ne    \n'
+	mut dos := strings.new_builder(32)
+	export_art(mut dos, file, ExportOptions{format: .dos})!
+	assert dos.len == 20
+	assert []u8(dos)[..8] == [u8(0xdb), 0xe1, 0x82, 0xe1, `?`, 0xe1, ` `, 0xe1]
+}
+
+fn test_layers_hold_imports_and_composite_selected_color_channels() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.ink = ArtCell{glyph: `A`, fg: 0xffffff, bg: 0x101010}
+	app.redraw()
+	click_cell(mut app, drawing, Point{0, 0})
+	click_cell(mut app, drawing, Point{1, 0})
+	dir := util.temp_dir(pattern: 'vtk-import-')!
+	defer { os.rmdir_all(dir) or {} }
+	path := os.join_path(dir, 'overlay.txt')
+	os.write_file(path, ' B')!
+	import_art(mut drawing, path)!
+	assert drawing.layers.len == 2
+	assert drawing.layers[drawing.active_layer_index()].name == 'overlay.txt'
+	assert read_cell(drawing, 0, 0).glyph == `A`
+	assert read_cell(drawing, 1, 0).glyph == `B`
+	drawing.move_layer(-1)
+	assert read_cell(drawing, 1, 0).glyph == `A`
+	drawing.move_layer(1)
+	drawing.interaction = .select
+	drawing.anchor = Point{0, 0}
+	drawing.caret = Point{1, 0}
+	drawing.set_palette_color(0x010203)
+	drawing.edit_bg = true
+	drawing.set_palette_color(0x040506)
+	assert read_cell(drawing, 0, 0) == ArtCell{glyph: `A`, fg: 0x010203, bg: 0x040506}
+	assert read_cell(drawing, 1, 0) == ArtCell{glyph: `B`, fg: 0x010203, bg: 0x040506}
+	drawing.custom_palettes = [NamedPalette{'My colors', dos_palette.clone()}]
+	assert decode_drawing(encode_drawing(drawing.document()))! == drawing.document()
+	drawing_action(mut drawing, .layer_visibility, mut app)
+	assert read_cell(drawing, 1, 0) == ArtCell{glyph: `A`, fg: 0xffffff, bg: 0x101010}
+}
+
+fn test_center_page_and_panning_keep_page_coordinates() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.page = Page{width: 8, height: 6}
+	app.redraw()
+	assert drawing.palette_position == .bottom
+	drawing_action(mut drawing, .center_page, mut app)
+	view := drawing.view(drawing.canvas.rect())
+	assert view.x < 0 && view.y < 0
+	assert view.w + 2 * view.x in [8, 9]
+	assert view.h + 2 * view.y in [6, 7]
+	app.redraw()
+	click_cell(mut app, drawing, Point{-1, 0})
+	assert drawing.strokes.len == 0
+	click_cell(mut app, drawing, Point{2, 3})
+	assert drawing.strokes[0].points == [Point{2, 3}]
+	drawing.pan(-1000, -1000, mut app)
+	view_at_edge := drawing.view(drawing.canvas.rect())
+	assert view_at_edge.x == 1 - view_at_edge.w
+	assert view_at_edge.y == 1 - view_at_edge.h
+}
+
+fn test_fill_rectangle_and_ellipse_and_resize_pencil_with_keys() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.tool_picker.set_value(int(ShapeTool.rectangle))
+	drawing.fill_toggle.set_value(1)
+	app.redraw()
+	send_pointer(mut app, drawing, Point{1, 1}, true, false)
+	send_pointer(mut app, drawing, Point{14, 5}, false, false)
+	assert read_cell(drawing, 12, 3).glyph == `#`
+	assert read_cell(drawing, 8, 6) == ArtCell{}
+	assert drawing.strokes.last().filled
+	drawing.tool_picker.set_value(int(ShapeTool.ellipse))
+	app.redraw()
+	send_pointer(mut app, drawing, Point{16, 1}, true, false)
+	send_pointer(mut app, drawing, Point{30, 5}, false, false)
+	assert read_cell(drawing, 23, 3).glyph == `#`
+	assert read_cell(drawing, 16, 1) == ArtCell{}
+	assert read_cell(drawing, 30, 3).glyph == `#`
+	drawing.tool_picker.set_value(int(ShapeTool.freehand))
+	drawing.tip_picker.set_value(int(PencilShape.square))
+	drawing.width.set_value(3)
+	drawing.height.set_value(2)
+	app.dispatch(vtk.Event{key: int(`+`)})
+	assert drawing.tip_width == 4 && drawing.tip_height == 3
+	app.dispatch(vtk.Event{key: int(`-`)})
+	drawing.caret = Point{10, 9}
+	app.dispatch(vtk.Event{key: int(`l`)})
+	assert drawing.caret == Point{11, 9}
+	width, height := drawing.strokes.last().tip_span()
+	assert width == 3 && height == 2
+	assert read_cell(drawing, 12, 10).glyph == `#`
+	assert read_cell(drawing, 12, 11) == ArtCell{}
+}
+
+fn test_escape_from_insert_always_enters_normal_and_grid_apply_stays_open() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	app.redraw()
+	app.dispatch(vtk.Event{key: int(`i`)})
+	mut input := vtk.Input{}
+	for event in input.feed('\x1b[27u') { app.dispatch(event) }
+	assert drawing.interaction == .normal
+	assert drawing.strokes.len == 0
+	app.dispatch(vtk.Event{key: int(`l`)})
+	assert drawing.caret == Point{1, 0}
+	assert drawing.strokes.len == 0
+
+	app.after(0, fn [drawing] (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing grid dialog') }
+		assert dialog.text == 'Grid settings'
+		body := dialog.children()[0].children()
+		mut columns := body[1]
+		columns.set_value(11)
+		commands := body.last().children()
+		mut apply := commands[0]
+		apply.fire()
+		assert drawing.grid_options.columns == 11
+		assert !dialog.is_closed()
+		mut close := commands[1]
+		assert close.text == 'Close'
+		close.fire()
+	})
+	grid_settings(mut drawing, mut app)
+	assert drawing.grid
+}
+
+fn test_layers_sidebar_selects_and_operates_on_the_active_layer() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	app.redraw()
+	wide := drawing.canvas.rect().w
+	assert drawing.layer_panel.panel.hidden
+	view := drawing.window.children().filter(it.kind == .menu && it.text == 'View')[0]
+	mut toggle := view.children().filter(it.text == 'Layers')[0]
+	toggle.fire()
+	app.redraw()
+	canvas := drawing.canvas.rect()
+	assert drawing.layer_panel.panel.rect().x >= canvas.x + canvas.w
+	assert canvas.w < wide
+	assert drawing.layer_panel.delete.disabled
+
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing Add layer dialog') }
+		mut ok := dialog.get_default_button() or { panic('missing Add layer action') }
+		ok.fire()
+	})
+	mut add := drawing.layer_panel.panel.children().last().children()[0]
+	add.fire()
+	app.redraw()
+	assert drawing.layer_panel.list.table_cell(0, 0) == 'Layer 2'
+	assert drawing.layer_panel.list.value == 0
+	row := drawing.layer_panel.list.table_cell_rect(1, 0)
+	app.dispatch(vtk.Event{kind: .mouse, x: row.x, y: row.y, button: .left, pressed: true})
+	assert drawing.active_layer == 0
+	assert !drawing.layer_panel.up.disabled
+	drawing.layer_panel.up.fire()
+	assert drawing.layer_panel.list.table_cell(0, 0) == 'Layer 1'
+	assert drawing.layer_panel.list.value == 0
+	drawing.layer_panel.down.fire()
+	assert drawing.layer_panel.list.table_cell(1, 0) == 'Layer 1'
+
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing Delete layer dialog') }
+		mut yes := dialog.get_default_button() or { panic('missing Delete layer confirmation') }
+		yes.fire()
+	})
+	drawing.layer_panel.delete.fire()
+	assert drawing.layers.len == 1
+	assert drawing.layer_panel.list.table_cell(0, 0) == 'Layer 2'
+	assert drawing.layer_panel.delete.disabled
+	toggle.fire()
+	app.redraw()
+	assert drawing.layer_panel.panel.hidden
+	assert drawing.canvas.rect().w == wide
+}
+
+fn test_merge_visible_layer_copies_rendered_coverage_and_keeps_sources() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.ink = ArtCell{glyph: `A`}
+	drawing.add_stroke([Point{0, 0}, Point{1, 0}])
+	drawing.add_layer('Hidden')
+	drawing.ink = ArtCell{glyph: `H`}
+	drawing.add_stroke([Point{2, 0}])
+	drawing_action(mut drawing, .layer_visibility, mut app)
+	drawing.add_layer('Foreground')
+	drawing.ink = ArtCell{}
+	drawing.add_stroke([Point{1, 0}])
+	drawing.mode = .paint_fg
+	drawing.ink = ArtCell{fg: 0xabcdef}
+	drawing.add_stroke([Point{0, 0}])
+	drawing.add_stroke([Point{2, 0}, Point{3, 0}])
+	drawing.undone << drawing.strokes.last()
+	drawing_layer_count := drawing.layers.len
+	before := drawing.layers.clone()
+	drawing_action(mut drawing, .layer_panel, mut app)
+	drawing.layer_panel.merge.fire()
+	assert drawing.layers.len == drawing_layer_count + 1
+	assert drawing.layers[..drawing_layer_count] == before
+	assert drawing.layers.last().name == 'Merged Visible'
+	assert drawing.active_layer == drawing.layers.last().id
+	assert drawing.undone.len == 0
+
+	mut raster := Raster{}
+	raster.render_layer(vtk.Rect{0, 0, 4, 1}, drawing.strokes, drawing.active_layer)
+	assert raster.cells[0] == ArtCell{glyph: `A`, fg: 0xabcdef}
+	assert raster.cells[1] == ArtCell{}
+	assert raster.cells[2] == ArtCell{fg: 0xabcdef, coverage: .foreground}
+	assert raster.cells[3] == ArtCell{fg: 0xabcdef, coverage: .foreground}
+	assert decode_drawing(encode_drawing(drawing.document()))! == drawing.document()
 }

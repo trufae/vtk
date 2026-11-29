@@ -36,6 +36,12 @@ pub fn (app &App) mouse_position() (int, int) { return app.mouse_x, app.mouse_y 
 // bubble to its parents. Keyboard focus and mouse capture are independent.
 pub fn (app &App) hovered_ctl() ?&Ctl { return app.hover }
 
+// has_mouse_capture reports whether the control owns the current mouse drag.
+pub fn (c &Ctl) has_mouse_capture() bool {
+	app := c.root().app or { return false }
+	return same_ctl(app.drag, c)
+}
+
 fn (mut app App) sync_mouse_motion() {
 	terminal_motion := app.terminals.any(it.term != none && !it.term.exited && it.term.mouse_mode == 1003 && it.is_drawable())
 	app.driver.set_mouse_motion((app.mouse_motion && !app.rendering.slow_terminal) || app.mouse_cursor.enabled || terminal_motion)

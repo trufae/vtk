@@ -468,6 +468,7 @@ mut:
 	desktop_count    int = 1
 	active_desktop   int = 1
 	clipboard        string
+	clipboard_context ?ControlContext
 	hooks            []Hook
 	next_hook        int
 	driver           Driver

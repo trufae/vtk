@@ -56,7 +56,8 @@ pub fn color_rgb(r int, g int, b int) int {
 
 pub fn color_256(index int) int { return 0x2000000 | clamp(index, 0, 255) }
 
-fn color_as_rgb(color int) int {
+// color_as_rgb resolves a toolkit color to its 24-bit RGB value.
+pub fn color_as_rgb(color int) int {
 	if color & 0x1000000 != 0 { return color & 0xffffff }
 	index := if color & 0x2000000 != 0 { color & 255 } else { color & 15 }
 	if index < 16 {

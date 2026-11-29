@@ -1,6 +1,10 @@
 module vtk
 
 pub fn (app &App) focused_ctl() ?&Ctl { return app.focus }
+pub fn (c &Ctl) has_focus() bool {
+	app := c.root().app or { return false }
+	return same_ctl(app.focus, c)
+}
 pub fn (app &App) window_list() []&Ctl { return app.windows.clone() }
 pub fn (app &App) is_running() bool { return app.running }
 pub fn (app &App) size() (int, int) { return app.width, app.height }

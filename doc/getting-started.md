@@ -72,7 +72,7 @@ package install is optional for these commands.
 | `v run examples/htk.v` | A port of the original HTK demo. |
 | `v run app/word.v README.md` | Markdown editing, preview, alignment, and Unicode font styles. |
 | `v run examples/vim.v README.md` | A standalone editor with Vim motions and commands. |
-| `v run app/paint.v` | Canvas drawing and mouse input. |
+| `v run app/paint.v` | Layered ASCII and ANSI art. |
 | `make build/spreadsheet && ./build/spreadsheet --chart` | A spreadsheet with editable tables, formulas, and charts. |
 | `v run app/files.v` | List, icon, and column views, multi-selection, and drag and drop between windows. |
 | `v run examples/terminal.v` | A shell in a VTK window. |
@@ -110,6 +110,25 @@ Projects = ~/Work/Current Projects
 With no `[favorites]` section, VTK shows Home, Root, Desktop, Documents,
 Downloads, and Pictures. An empty section clears the list. Press F5 in
 Files to reload manual edits. New file dialogs read the file when they open.
+
+## Import and export art in VTK Draw
+
+Save editable layers, page settings, and palettes in a `.vtkdraw` project.
+**File → Import** places a plain-text or ANSI file on a new layer. VTK Draw
+uses the longest line in terminal columns and the number of lines to size
+the import. An optional first line such as the following declares dimensions
+and protected margins in cells.
+
+```text
+#!vtkdraw width=80 height=25 top=1 right=2 bottom=1 left=2
+```
+
+ANSI import reads foreground and background SGR colors. Text export can
+include ANSI RGB colors and the page header, with either UTF-8 or ASCII
+characters. HTML export preserves colors. DOS video-cell export writes raw
+CP437 character bytes followed by VGA color attributes. The high nibble
+holds the background and the low nibble holds the foreground, with blink
+disabled. Raw DOS files use the page dimensions to determine row boundaries.
 
 VTK is a standalone V port of the Borland-style HTK from
 [AholyC](https://github.com/trufae/aholyc). The original HolyC library remains
