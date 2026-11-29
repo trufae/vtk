@@ -281,12 +281,25 @@ fn test_paint_menus() {
 	color := menus.filter(it.text == 'Color')[0]
 	assert color.children().map(it.text) == ['Palette...']
 	pencil := menus.filter(it.text == 'Pencil')[0]
+	items := pencil.children()
+	assert items[3].kind == .separator
+	assert items[4..].map(it.data) == [i64(PaintAction.draw), i64(PaintAction.erase),
+		i64(PaintAction.select), i64(PaintAction.insert)]
+	mut draw_item := items[4]
+	mut erase_item := items[5]
+	assert draw_item.text.starts_with('[x]')
+	erase_item.fire()
+	assert drawing.mode == .erase
+	assert erase_item.text.starts_with('[x]') && draw_item.text.starts_with('[ ]')
 	mut select_item := pencil.children().filter(it.text.contains('Select'))[0]
 	select_item.fire()
 	assert drawing.interaction == .select
-	assert select_item.text.starts_with('[x]')
+	assert select_item.text.starts_with('[x]') && erase_item.text.starts_with('[ ]')
 	select_item.fire()
 	assert drawing.interaction == .brush
+	assert erase_item.text.starts_with('[x]')
+	draw_item.fire()
+	assert draw_item.text.starts_with('[x]') && erase_item.text.starts_with('[ ]')
 	help := menus.filter(it.text == 'Help')[0]
 	mut about := help.children().filter(it.text == 'About')[0]
 	about.fire()

@@ -59,6 +59,13 @@ struct Command {
 	id    PaintAction
 }
 
+const pencil_mode_commands = [
+	Command{'Draw      D', .draw},
+	Command{'Erase     E', .erase},
+	Command{'Select    S', .select},
+	Command{'Insert    I', .insert},
+]
+
 @[heap]
 struct Drawing {
 mut:
@@ -112,8 +119,7 @@ mut:
 	palette      &vtk.Ctl @[required]
 	palette_panel &vtk.Ctl @[required]
 	palette_slots [4]&vtk.Ctl
-	select_item  ?&vtk.Ctl
-	insert_item  ?&vtk.Ctl
+	pencil_mode_items []&vtk.Ctl
 	status       &vtk.Ctl @[required]
 }
 
@@ -292,13 +298,17 @@ fn update(mut drawing Drawing) {
 	drawing.bg_button.text = 'BG #${drawing.ink.bg:06x}'
 	drawing.fg_button.value = int(!drawing.edit_bg)
 	drawing.bg_button.value = int(drawing.edit_bg)
-	if mut item := drawing.select_item {
-		mark := if drawing.interaction == .select { 'x' } else { ' ' }
-		item.text = '[${mark}] Select    S'
-	}
-	if mut item := drawing.insert_item {
-		mark := if drawing.interaction == .insert { 'x' } else { ' ' }
-		item.text = '[${mark}] Insert    I'
+	for i, mut item in drawing.pencil_mode_items {
+		command := pencil_mode_commands[i]
+		checked := match command.id {
+			.draw { drawing.interaction == .brush && drawing.mode == .draw }
+			.erase { drawing.interaction == .brush && drawing.mode == .erase }
+			.select { drawing.interaction == .select }
+			.insert { drawing.interaction == .insert }
+			else { false }
+		}
+		mark := if checked { 'x' } else { ' ' }
+		item.text = '[${mark}] ${command.label}'
 	}
 	drawing.sync_layer_panel()
 	update_status(mut drawing)
@@ -855,15 +865,14 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	])
 	mut tools := drawing.window.add_menu('Pencil')
 	menu_items(mut tools, drawing, [
-		Command{'Draw          D', .draw},
 		Command{'Paint FG', .paint_fg},
 		Command{'Paint BG', .paint_bg},
-		Command{'Erase         E', .erase},
 		Command{'Character...', .glyph},
 	])
 	tools.menu_separator()
-	drawing.select_item = menu_item(mut tools, drawing, '', .select)
-	drawing.insert_item = menu_item(mut tools, drawing, '', .insert)
+	for command in pencil_mode_commands {
+		drawing.pencil_mode_items << menu_item(mut tools, drawing, command.label, command.id)
+	}
 	mut color := drawing.window.add_menu('Color')
 	menu_item(mut color, drawing, 'Palette...', .palette)
 	mut view := drawing.window.add_menu('View')
