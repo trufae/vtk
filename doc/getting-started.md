@@ -86,6 +86,31 @@ turns a `.vml` file such as `dialog.vml` into a V file with a
 `build_dialog(mut app)` function. Compile the generated file alongside the app.
 Try `./build/vml-hello` or follow the [VML guide](../vml/README.md).
 
+### Favorite folders
+
+In Files, use **Favorites → Add Current Folder** to bookmark the folder
+you are viewing. **Favorites → Manage Favorites** lets you add and remove
+entries and edit their names and paths. Choose a favorite in the menu or
+in the sidebar of an Open or Save dialog to go to that folder. In the
+sidebar, you can also use the arrow keys and press Enter.
+
+Favorites are shared through `~/.vtk-files.ini`. You can edit the file
+directly. Entries appear in the order written, and `~/` points to your
+home directory.
+
+```ini
+[favorites]
+Home = ~
+Root = /
+Desktop = ~/Desktop
+Pictures = ~/Pictures
+Projects = ~/Work/Current Projects
+```
+
+With no `[favorites]` section, VTK shows Home, Root, Desktop, Documents,
+Downloads, and Pictures. An empty section clears the list. Press F5 in
+Files to reload manual edits. New file dialogs read the file when they open.
+
 VTK is a standalone V port of the Borland-style HTK from
 [AholyC](https://github.com/trufae/aholyc). The original HolyC library remains
 in that project. VTK follows the repository's

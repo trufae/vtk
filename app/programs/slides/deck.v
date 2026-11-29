@@ -215,10 +215,10 @@ fn (deck &Deck) base_dir() string {
 fn (mut deck Deck) save(save_as bool, mut app vtk.App) bool {
 	mut path := deck.path
 	if path == '' || save_as {
-		path = app.prompt_for(deck.window, 'Save slides', 'Slides path (.md):',
+		path = app.file_save_for(deck.window, 'Save slides',
 			if path == '' { 'slides.md' } else { path }) or { return false }
 	}
-	if path == '' || (path != deck.path && !common.confirm_replace(mut app, deck.window, path)) {
+	if path == '' || (os.abs_path(path) != os.abs_path(deck.path) && !common.confirm_replace(mut app, deck.window, path)) {
 		return false
 	}
 	vtk.save_atomic(path, deck.text()) or {

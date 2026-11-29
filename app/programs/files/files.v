@@ -23,10 +23,12 @@ const title_prefix = 'Files - '
 // any window can read the drag state without module globals.
 struct Shared {
 mut:
-	app   &vtk.App @[required]
-	panes []&Pane
-	next  int
-	drag  Drag
+	app            &vtk.App @[required]
+	favorites_path string @[required]
+	favorites      []vtk.FileFavorite
+	panes          []&Pane
+	next           int
+	drag           Drag
 }
 
 @[heap]
@@ -38,6 +40,7 @@ mut:
 	canvas      &vtk.Ctl @[required]
 	status      &vtk.Ctl @[required]
 	path_field  &vtk.Ctl @[required]
+	favorites_menu ?&vtk.Ctl
 	path        string
 	issue       string
 	scan_capped bool
@@ -654,6 +657,8 @@ enum FilesAction {
 	up
 	home
 	focus_location
+	add_favorite
+	manage_favorites
 	help
 }
 
@@ -692,12 +697,17 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 			p.show_hidden = !p.show_hidden
 			p.refresh()
 		}
-		.refresh { p.refresh() }
+		.refresh {
+			p.shared.reload_favorites(mut app)
+			p.refresh()
+		}
 		.back { p.go_back() }
 		.forward { p.go_forward() }
 		.up { p.go_up() }
 		.home { p.navigate(os.home_dir(), true) }
 		.focus_location { app.set_focus(p.path_field) }
+		.add_favorite { p.add_favorite(mut app) }
+		.manage_favorites { p.manage_favorites(mut app) }
 		.help {
 			app.msgbox_for(p.win, 'Using Files', 'Ctrl-L focuses the location field.\n'
 				+ 'Press Enter or click Go to navigate.\n'
@@ -729,7 +739,7 @@ fn menu_item(mut menu vtk.Ctl, p &Pane, label string, action FilesAction) {
 	item.data = i64(action)
 }
 
-fn add_menus(mut win vtk.Ctl, p &Pane) {
+fn add_menus(mut win vtk.Ctl, mut p Pane) {
 	mut file := win.add_menu('File')
 	menu_item(mut file, p, 'New window   Ctrl-N', .new_window)
 	menu_item(mut file, p, 'New folder...', .new_folder)
@@ -765,6 +775,7 @@ fn add_menus(mut win vtk.Ctl, p &Pane) {
 	menu_item(mut navigate, p, 'Home folder', .home)
 	menu_item(mut navigate, p, 'Edit location   Ctrl-L', .focus_location)
 
+	p.favorites_menu = win.add_menu('Favorites')
 	mut help := win.add_menu('Help')
 	menu_item(mut help, p, 'Using Files   F1', .help)
 }
@@ -864,7 +875,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	}
 	win.set_context(p)
 	win.keyfn = window_key
-	add_menus(mut win, p)
+	add_menus(mut win, mut p)
 	field.set_context(p)
 	field.submit = path_submitted
 	go_button.set_context(p)
@@ -887,6 +898,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	body.add(mut status)
 	win.add(mut body)
 	p.shared.panes << p
+	p.shared.reload_favorites(mut app)
 	p.refresh()
 	app.set_focus(canvas)
 	return p
@@ -899,7 +911,7 @@ fn shared_for(mut app vtk.App) &Shared {
 		if w.is_closed() || !files_window(w) { continue }
 		if p := pane_from(w) { return p.shared }
 	}
-	return &Shared{ app: app }
+	return &Shared{ app: app, favorites_path: vtk.file_favorites_path() }
 }
 
 pub fn launch(mut app vtk.App) {

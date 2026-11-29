@@ -205,8 +205,8 @@ fn (mut view BookView) replace_book(book Book, mut app vtk.App) {
 fn (mut view BookView) save(as_new bool, mut app vtk.App) {
 	mut path := view.book.path
 	if path == '' || as_new {
-		path = app.prompt_for(view.window, 'Save workbook', 'Workbook path (.vtksheet):', if path == '' { 'workbook.vtksheet' } else { path }) or { return }
-		if os.exists(path) && path != view.book.path && !app.confirm_for(view.window, 'Replace workbook', 'Replace ${path}?') { return }
+		path = app.file_save_for(view.window, 'Save workbook', if path == '' { 'workbook.vtksheet' } else { path }) or { return }
+		if os.exists(path) && os.abs_path(path) != os.abs_path(view.book.path) && !app.confirm_for(view.window, 'Replace workbook', 'Replace ${path}?') { return }
 	}
 	view.book.save(path) or { app.notify(err.msg(), 4000); return }
 	view.modified = false
@@ -250,7 +250,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			view.tabs.set_value(view.tabs.children().len - 1)
 		}
 		.export_csv {
-			path := app.prompt_for(view.window, 'Export CSV', 'CSV path (raw source formulas):', '${current.sheet.data.name}.csv') or { return }
+			path := app.file_save_for(view.window, 'Export CSV', '${current.sheet.data.name}.csv') or { return }
 			if os.exists(path) && !app.confirm_for(view.window, 'Replace CSV', 'Replace ${path}?') { return }
 			text := current.sheet.csv_text() or { app.notify(err.msg(), 4000); return }
 			os.write_file(path, text) or { app.notify(err.msg(), 4000); return }

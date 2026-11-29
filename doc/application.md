@@ -72,7 +72,8 @@ nested event loop until dismissed.
 | `prompt_for(owner, title, text, initial)` | Entered text as `?string`. |
 | `choice_for(owner, title, items, columns)` | Zero-based index, or `-1` on cancellation. |
 | `list_choice_for(owner, title, items, selected)` | Zero-based index, or `-1` on cancellation. |
-| `file_pick_for(owner, directory)` | Path as `?string`. The working directory stays the same. |
+| `file_pick_for(owner, directory)` | Selected path as `?string`, with a favorites sidebar. |
+| `file_save_for(owner, title, initial)` | Destination path as `?string`, with a favorites sidebar and an initial filename or path. |
 | `color_pick(owner, title, rgb)`, `emoji_pick(owner)` | Optional color or emoji. |
 | `date_pick(owner, title, initial)` | Selected date as `?time.Time`. |
 | `history_for(owner, mut editor)` | An editor's undo history dialog. |
@@ -87,6 +88,10 @@ fn ask_name(mut button vtk.Ctl, mut app vtk.App) {
 
 `app.prompt` and `app.msgbox` use the top window as owner. `app.confirm_quit()`
 prompts before requesting quit. Settings is application-modal.
+
+Both file dialogs leave the working directory unchanged. The save dialog
+returns a path for the caller to write and leaves overwrite confirmation to
+the caller. Both use the same favorites as the Files app.
 
 For a custom dialog, build a control subtree and pass it to
 `app.dialog(title, mut body)`. Register a default button with

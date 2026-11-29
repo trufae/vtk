@@ -1,6 +1,7 @@
 module vtk
 
 import os
+import io.util
 
 fn file_pick_click(mut app App, list &Ctl, row int) {
 	app.dispatch(Event{ kind: .mouse, x: list.x, y: list.y + row, button: .left, pressed: true })
@@ -67,4 +68,68 @@ fn test_file_picker_opens_row_that_is_already_selected() {
 	file_pick_click(mut app, pick.list, 1)
 	assert pick.result == os.join_path(os.abs_path(directory), 'file.txt')
 	assert pick.window.closed
+}
+
+fn test_file_favorites_config_defaults_order_and_empty_section() ! {
+	root := util.temp_dir(pattern: 'vtk-favorites-config-')!
+	defer { os.rmdir_all(root) or {} }
+	config := os.join_path(root, '.vtk-files.ini')
+	assert load_file_favorites(config)!.map(it.name) == ['Home', 'Root', 'Desktop', 'Documents',
+		'Downloads', 'Pictures']
+	os.write_file(config, '[preferences]\nview = list\n\n[favorites]\n# My folders\nWork = ~/Work\nHome = ~\n\n[other]\na = b\n')!
+	favorites := load_file_favorites(config)!
+	assert favorites.map(it.name) == ['Work', 'Home']
+	assert favorites[0].expanded_path() == os.join_path(os.home_dir(), 'Work')
+	custom := [FileFavorite{'Archive', os.join_path(root, 'café = projects ')}]
+	save_file_favorites(config, custom)!
+	assert load_file_favorites(config)! == custom
+	text := os.read_file(config)!
+	assert text.contains('[preferences]\nview = list\n')
+	assert text.contains('# My folders\n')
+	assert text.contains('[other]\na = b\n')
+	save_file_favorites(config, [])!
+	assert load_file_favorites(config)!.len == 0
+}
+
+fn test_open_and_save_picker_navigate_favorites() ! {
+	root := os.abs_path(util.temp_dir(pattern: 'vtk-favorites-picker-')!)
+	defer { os.rmdir_all(root) or {} }
+	destination := os.join_path(root, 'Favorite folder')
+	os.mkdir(destination)!
+	file := os.join_path(destination, 'existing.txt')
+	os.write_file(file, '')!
+	config := os.join_path(root, '.vtk-files.ini')
+	save_file_favorites(config, [FileFavorite{'Project', destination}])!
+	favorites := load_file_favorites(config)!
+
+	mut app := new_app()
+	defer { app.fini() }
+	app.dispatch(Event{kind: .resize, width: 42, height: 18})
+	mut open := app.new_file_picker('Open file', root, '', false, favorites)
+	app.redraw()
+	assert app.snapshot().contains('Favorites')
+	assert app.snapshot().contains('Project')
+	mut sidebar := open.window.kids[0].kids[1].kids[0].kids[0]
+	assert sidebar.rect().x < open.list.rect().x
+	app.set_focus(sidebar)
+	app.dispatch(Event{kind: .key, key: int(Key.enter)})
+	assert open.directory == destination
+	assert !open.window.closed
+	file_pick_click(mut app, open.list, 1)
+	file_pick_click(mut app, open.list, 1)
+	assert open.result == file
+
+	mut save := app.new_file_picker('Save file', root, os.join_path(root, 'draft.txt '), true,
+		favorites)
+	app.redraw()
+	sidebar = save.window.kids[0].kids[1].kids[0].kids[0]
+	file_pick_click(mut app, sidebar, 0)
+	assert save.directory == destination
+	path := os.join_path(destination, 'draft.txt ')
+	assert save.field.text == path
+	app.set_focus(save.field)
+	app.dispatch(Event{kind: .key, key: int(Key.enter)})
+	assert save.result == path
+	assert save.window.closed
+	assert !os.exists(path)
 }

@@ -306,10 +306,10 @@ fn save(mut drawing Drawing, save_as bool, mut app vtk.App) bool {
 	mut path := drawing.path
 	if path == '' || save_as {
 		initial := if path == '' { 'untitled.vtkdraw' } else { path }
-		path = app.prompt_for(drawing.window, 'Save drawing', 'File path (.vtkdraw):', initial) or { return false }
+		path = app.file_save_for(drawing.window, 'Save drawing', initial) or { return false }
 	}
 	if path.trim_space() == '' { return false }
-	if path != drawing.path && !common.confirm_replace(mut app, drawing.window, path) { return false }
+	if os.abs_path(path) != os.abs_path(drawing.path) && !common.confirm_replace(mut app, drawing.window, path) { return false }
 	os.write_file(path, encode_drawing(drawing.strokes)) or {
 		app.msgbox_for(drawing.window, 'Cannot save drawing', err.msg())
 		return false

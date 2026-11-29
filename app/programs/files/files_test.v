@@ -53,7 +53,7 @@ fn test_files_menubar_dispatches_window_edit_and_view_actions() ! {
 	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
 	first := new_files_window(mut app, shared_for(mut app), root)
 	app.redraw()
-	assert first.win.children().filter(it.kind == .menu).map(it.text) == ['File', 'Edit', 'View', 'Help']
+	assert first.win.children().filter(it.kind == .menu).map(it.text) == ['File', 'Edit', 'View', 'Favorites', 'Help']
 	app.dispatch(vtk.Event{key: int(vtk.Key.f10)})
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	assert app.window_list().len == 2
@@ -71,6 +71,56 @@ fn test_files_menubar_dispatches_window_edit_and_view_actions() ! {
 	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	assert second.view == .icons && first.view == .list
+}
+
+fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
+	root := util.temp_dir(pattern: 'vtk-files-favorites-')!
+	defer { os.rmdir_all(root) or {} }
+	project := os.join_path(root, 'Project')
+	os.mkdir(project)!
+	config := os.join_path(root, '.vtk-files.ini')
+	vtk.save_file_favorites(config, [vtk.FileFavorite{name: 'Parent', path: root}])!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut shared := &Shared{app: app, favorites_path: config}
+	first := new_files_window(mut app, shared, root)
+	second := new_files_window(mut app, shared, project)
+	first_menu := first.favorites_menu or { return error('missing first Favorites menu') }
+	second_menu := second.favorites_menu or { return error('missing second Favorites menu') }
+
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing Add Current Folder dialog') }
+		assert dialog.text == 'Add Current Folder'
+		app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.enter)})
+	})
+	mut add_current := second_menu.children()[0]
+	add_current.fire()
+	assert vtk.load_file_favorites(config)!.map(it.name) == ['Parent', 'Project']
+	mut visit := first_menu.children().last()
+	assert visit.text == 'Project'
+	visit.fire()
+	assert first.path == second.path
+	assert first.history == [os.real_path(root)]
+
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing Manage Favorites dialog') }
+		assert dialog.text == 'Manage Favorites'
+		controls := dialog.children()[0].children()
+		actions := controls.last().children()
+		mut remove := actions.filter(it.text == 'Remove')[0]
+		remove.fire()
+		mut name := controls[1].children()[1]
+		assert name.replace_range(0, name.text.len, 'Work')
+		mut save := actions.filter(it.text == 'Save')[0]
+		save.fire()
+	})
+	mut manage := second_menu.children()[1]
+	manage.fire()
+	assert vtk.load_file_favorites(config)! == [vtk.FileFavorite{name: 'Work', path: second.path}]
+	for menu in [first_menu, second_menu] {
+		assert menu.children().filter(it.kind == .menuitem).map(it.text) == ['Add Current Folder...',
+			'Manage Favorites...', 'Work']
+	}
 }
 
 fn test_double_click_prompts_for_an_opener_and_loads_the_file_in_word() ! {

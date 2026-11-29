@@ -1,7 +1,6 @@
 module vtk
 
 import math
-import os
 
 fn (app &App) can_own_dialog(owner ?&Ctl) bool {
 	if window_owner := owner { return app.can_manage(window_owner) }
@@ -242,90 +241,6 @@ fn history_label(change Change) string {
 		out += if r < 32 || r == 127 { ' ' } else { r.str() }
 	}
 	return out
-}
-
-@[heap]
-struct FilePicker {
-mut:
-	window    &Ctl
-	field     &Ctl
-	list      &Ctl
-	directory string
-	result    string
-}
-
-fn (mut pick FilePicker) fill(path string) ! {
-	directory := os.abs_path(path)
-	mut names := os.ls(directory)!
-	names.sort()
-	pick.directory = directory
-	pick.field.set_text(directory)
-	pick.list.clear()
-	pick.list.top = 0
-	pick.list.tree_add(none, '..')
-	for name in names { pick.list.tree_add(none, name) }
-}
-
-fn file_select(mut list Ctl, mut app App) {
-	mut pick := list.context[FilePicker]() or { return }
-	if list.selected_node != none { pick.field.set_text(os.join_path(pick.directory, list.selected_node.text)) }
-	app.dirty = true
-}
-
-// Clicking the selected row opens it: folders are entered, files are accepted.
-fn file_list_click(mut list Ctl, e Event, mut app App) bool {
-	if e.button != .left || !e.pressed || e.motion || !list.content_rect().contains(e.x, e.y) { return false }
-	if list.scrollbar && e.x == list.x + list.w - 1 { return false }
-	rows := list.tree_rows()
-	at := list.top + e.y - list.y
-	if at < 0 || at >= rows.len || !same_ctl(list.selected_node, rows[at].node) { return false }
-	file_accept(mut list, mut app)
-	return true
-}
-
-fn file_accept(mut c Ctl, mut app App) {
-	mut pick := c.context[FilePicker]() or { return }
-	if c.kind == .tree { file_select(mut c, mut app) }
-	path := pick.field.text
-	if os.is_dir(path) {
-		pick.fill(path) or { app.notify(err.msg(), 2500) }
-	} else if path != '' {
-		pick.result = path
-		app.close(mut pick.window)
-	}
-}
-
-pub fn (mut app App) file_pick_for(owner ?&Ctl, directory string) ?string {
-	if !app.can_own_dialog(owner) { return none }
-	mut pick := &FilePicker{
-		window: app.window('Open - Enter opens, Esc cancels', 60, 18)
-		field: entry(directory, 0)
-		list: tree()
-	}
-	mut body := box(true)
-	pick.field.expand = false
-	pick.field.set_context(pick)
-	pick.field.submit = file_accept
-	pick.list.set_context(pick)
-	pick.list.changed = file_select
-	pick.list.submit = file_accept
-	pick.list.mousefn = file_list_click
-	mut open := button('Open file / enter folder')
-	open.set_context(pick)
-	open.changed = file_accept
-	body.add(mut pick.field)
-	body.add(mut pick.list)
-	body.add(mut open)
-	pick.window.dismissable = true
-	pick.window.controls = window_close
-	pick.window.add(mut body)
-	pick.fill(directory) or { app.notify(err.msg(), 2500) }
-	app.set_focus(pick.list)
-	app.modal_for(mut pick.window, owner)
-	result := pick.result
-	app.destroy_ctl(mut pick.window)
-	if result == '' { return none }
-	return result
 }
 
 @[heap]

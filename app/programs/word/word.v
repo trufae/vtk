@@ -262,10 +262,10 @@ fn outline_hit(mut c vtk.Ctl, mut app vtk.App) {
 fn save(mut doc Document, save_as bool, mut app vtk.App) bool {
 	mut path := doc.path
 	if path == '' || save_as {
-		path = app.prompt_for(doc.window, 'Save Markdown', 'File path:', path) or { return false }
+		path = app.file_save_for(doc.window, 'Save Markdown', path) or { return false }
 	}
 	if path == '' { return false }
-	if path != doc.path && !common.confirm_replace(mut app, doc.window, path) { return false }
+	if os.abs_path(path) != os.abs_path(doc.path) && !common.confirm_replace(mut app, doc.window, path) { return false }
 	doc.view.end_edit_group()
 	vtk.save_atomic(path, doc.view.text) or {
 		app.notify(err.msg(), 3000)
