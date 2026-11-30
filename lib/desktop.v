@@ -339,8 +339,8 @@ pub fn (mut app App) settings_reset() ! {
 	app.macos_buttons = false
 	app.set_desktop_count(1)
 	app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, enabled: false })
-	app.move_key = Binding{ key: int(Key.f7), alt: true }
-	app.resize_key = Binding{ key: int(Key.f8), alt: true }
+	app.move_key = default_move_key
+	app.resize_key = default_resize_key
 	app.vim_set(false)
 	if app.settings_saved() { os.rm(app.settings_filename())! }
 	app.dirty = true

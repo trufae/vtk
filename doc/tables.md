@@ -67,7 +67,7 @@ it before calling `set_value` or accessing application data.
 
 Click to select. Shift-click, Shift-arrows, and dragging extend ranges when enabled.
 In Cells mode, clicking/dragging the row-number gutter selects complete rows.
-In Columns mode, drag headers to select columns. Alt-drag moves a column.
+In Columns mode, drag headers to select columns. Ctrl-drag moves a column.
 Arrows navigate in view order. Cells mode uses Left/Right for columns, Home/End
 for the current row, Ctrl-Home/End for the table, and Page Up/Down for rows.
 Ctrl-A selects all when multiple selection is enabled. Optional Tab / Shift-Tab
@@ -85,7 +85,7 @@ Negative, zero and positive results mean before, equal and after.
 
 With `sortable` enabled, ordinary row-mode header clicks cycle ascending,
 descending and source order. Other selection modes use Ctrl-click to sort,
-leaving ordinary header clicks available for selection. Alt-Up/Down sorts the
+leaving ordinary header clicks available for selection. Ctrl-Up/Down sorts the
 active column. `table_sort_state()` returns the source column and direction.
 
 `table_move_row(from_view_row, to_view_row)` and
@@ -93,7 +93,7 @@ active column. `table_sort_state()` returns the source column and direction.
 mutating application data. Interactive column dragging follows the pointer and
 reflows headers live. Drag a column boundary to resize it, or double-click
 to fit its contents.
-Alt-dragging row numbers moves rows and clears the sort indicator. Sorting and
+Ctrl-dragging row numbers moves rows and clears the sort indicator. Sorting and
 moving entries collapse range anchors while preserving the active source cell.
 
 `table.sorted`, `table.column_resized`, `table.row_reordered` and

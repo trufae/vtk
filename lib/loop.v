@@ -309,6 +309,20 @@ pub fn (mut app App) dispatch(e Event) {
 		app.placement_key(e)
 		return
 	}
+	key := lower_key(e.key)
+	ctrl_only := e.ctrl && !e.alt && !e.shift
+	ctrl_start := ctrl_only && key == `s`
+	if app.desktop && ((ctrl_only && key == int(Key.f10))
+		|| (ctrl_start && app.popups.len > 0)) {
+		app.app_menu(0, app.bar_y())
+		return
+	}
+	if ctrl_only && key == `w` {
+		if mut w := app.top_window() {
+			app.window_menu(mut w, w.x + 1, w.y + 1)
+			return
+		}
+	}
 	if app.popups.len > 0 {
 		app.popup_key(e)
 		return
@@ -341,12 +355,16 @@ pub fn (mut app App) dispatch(e Event) {
 	}
 	window := app.top_window()
 	if mut w := window {
-		if app.move_key.matches(e) {
-			app.begin_placement(mut w, false)
-			return
+		mut move, mut resize := app.move_key.matches(e), app.resize_key.matches(e)
+		if !move && !resize && e.ctrl != e.alt && !e.shift
+			&& key in [default_move_key.key, default_resize_key.key] {
+			// Keep the old Alt defaults working, including in saved settings.
+			alternate := Event{ ...e, ctrl: e.alt, alt: e.ctrl }
+			move = key == default_move_key.key && app.move_key.matches(alternate)
+			resize = key == default_resize_key.key && app.resize_key.matches(alternate)
 		}
-		if app.resize_key.matches(e) {
-			app.begin_placement(mut w, true)
+		if move || resize {
+			app.begin_placement(mut w, !move)
 			return
 		}
 	}
@@ -354,14 +372,9 @@ pub fn (mut app App) dispatch(e Event) {
 		app.cycle_window(e.shift)
 		return
 	}
-	if e.ctrl && e.key == `g` {
-		if mut w := window {
-			app.window_menu(mut w, w.x + 1, w.y + 1)
-			return
-		}
-	}
 	terminal_has_focus := app.focus != none && app.focus.kind == .terminal
-	if (e.alt && e.key in [int(`a`), int(`s`), int(Key.f10)]) || (e.ctrl && e.key == `o` && (app.focus == none || terminal_has_focus)) {
+	if app.desktop && ((e.alt && key in [int(`a`), int(`s`), int(Key.f10)])
+		|| (ctrl_only && key == `o` && terminal_has_focus)) {
 		app.app_menu(0, app.bar_y())
 		return
 	}
@@ -399,10 +412,6 @@ pub fn (mut app App) dispatch(e Event) {
 			}
 		}
 	}
-	if e.ctrl && e.key == `o` {
-		app.app_menu(0, app.bar_y())
-		return
-	}
 	if mut w := window {
 		if f := w.keyfn {
 			if f(mut w, e, mut app) { return }
@@ -412,6 +421,9 @@ pub fn (mut app App) dispatch(e Event) {
 		} else if e.key == int(Key.enter) && w.default_button != none {
 			w.default_button.fire()
 		}
+	}
+	if app.desktop && (ctrl_start || (ctrl_only && key == `o`)) {
+		app.app_menu(0, app.bar_y())
 	}
 }
 

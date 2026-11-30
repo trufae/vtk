@@ -501,12 +501,8 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 			else {}
 		}
 	}
-	if e.alt && key == int(vtk.Key.left) {
-		p.go_back()
-		return true
-	}
-	if e.alt && key == int(vtk.Key.right) {
-		p.go_forward()
+	if (e.alt || (e.ctrl && !e.shift)) && key in [int(vtk.Key.left), int(vtk.Key.right)] {
+		if key == int(vtk.Key.left) { p.go_back() } else { p.go_forward() }
 		return true
 	}
 	match key {
@@ -711,6 +707,7 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 		.help {
 			app.msgbox_for(p.win, 'Using Files', 'Ctrl-L focuses the location field.\n'
 				+ 'Press Enter or click Go to navigate.\n'
+				+ 'Ctrl-Left and Ctrl-Right browse location history.\n'
 				+ 'F3 cycles the layout. F5 refreshes.\n'
 				+ 'Shift-click selects a range.\n'
 				+ 'Ctrl-click toggles an item.\n'
@@ -769,8 +766,8 @@ fn add_menus(mut win vtk.Ctl, mut p Pane) {
 	menu_item(mut view, p, 'Show / hide hidden files   Ctrl-H', .toggle_hidden)
 	menu_item(mut view, p, 'Refresh   F5', .refresh)
 	mut navigate := view.add_menu('Navigate')
-	menu_item(mut navigate, p, 'Back   Alt-Left', .back)
-	menu_item(mut navigate, p, 'Forward   Alt-Right', .forward)
+	menu_item(mut navigate, p, 'Back   Ctrl-Left', .back)
+	menu_item(mut navigate, p, 'Forward   Ctrl-Right', .forward)
 	menu_item(mut navigate, p, 'Up   Backspace', .up)
 	menu_item(mut navigate, p, 'Home folder', .home)
 	menu_item(mut navigate, p, 'Edit location   Ctrl-L', .focus_location)

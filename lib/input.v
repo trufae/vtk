@@ -85,6 +85,9 @@ pub:
 	shift bool
 }
 
+const default_move_key = Binding{key: int(Key.f7), ctrl: true}
+const default_resize_key = Binding{key: int(Key.f8), ctrl: true}
+
 fn lower_key(key int) int { return if key >= `A` && key <= `Z` { key + 32 } else { key } }
 
 pub fn (b Binding) matches(e Event) bool {

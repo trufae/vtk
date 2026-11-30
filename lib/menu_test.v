@@ -104,8 +104,9 @@ fn test_top_app_menu_opens_downward_and_survives_resizing() {
 	app.redraw()
 	assert app.screen.cells[..7].map(it.glyph).join('') == '[Start]'
 	assert app.screen.cells[(app.height - 1) * app.width].glyph == '▒'
-	for shortcut in [Event{ key: int(`a`), alt: true }, Event{ key: int(Key.f10), alt: true },
-		Event{ key: int(`o`), ctrl: true }] {
+	mut input := Input{}
+	for shortcut in [input.feed('\x13')[0], Event{ key: int(`a`), alt: true },
+		Event{ key: int(Key.f10), alt: true }, Event{ key: int(`o`), ctrl: true }] {
 		app.dispatch(shortcut)
 		assert start_popup(app).y == 1
 		app_button_click(mut app)
@@ -139,7 +140,68 @@ fn test_top_app_menu_opens_downward_and_survives_resizing() {
 	assert app.clipboard == 'launched' && app.popups.len == 0
 }
 
+fn test_start_shortcuts_preserve_save_handlers_and_work_from_a_window() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut w := app.window('Editor', 30, 8)
+	mut field := entry('', 0)
+	w.add(mut field)
+	app.set_focus(field)
+	mut input := Input{}
+	save := input.feed('\x13')[0]
+	start := input.feed('\x1b[21;5~')[0]
+	field.keyfn = fn (mut _ Ctl, e Event, mut app App) bool {
+		if !e.ctrl || e.key != `s` { return false }
+		app.clipboard = 'saved by control'
+		return true
+	}
+	app.dispatch(save)
+	assert app.clipboard == 'saved by control' && app.popups.len == 0
+	field.keyfn = none
+	w.keyfn = fn (mut _ Ctl, e Event, mut app App) bool {
+		if !e.ctrl || e.key != `s` { return false }
+		app.clipboard = 'saved by window'
+		return true
+	}
+	app.dispatch(save)
+	assert app.clipboard == 'saved by window' && app.popups.len == 0
+	app.dispatch(start)
+	assert app.app_popup != none
+	app.dispatch(save)
+	assert app.popups.len == 0
+	w.keyfn = none
+	app.dispatch(save)
+	assert app.app_popup != none
+}
+
 fn menu_test_launcher_action(mut _ Ctl, mut app App) { menu_test_launcher(mut app) }
+
+fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut window := app.window('Editor', 30, 8)
+	mut field := entry('two words', 0)
+	window.add(mut field)
+	app.set_focus(field)
+	field.cursor = field.text.len
+	mut input := Input{}
+	app.dispatch(input.feed('\x07')[0])
+	assert app.popups.len == 0
+	app.dispatch(input.feed('\x17')[0])
+	assert app.popups.len == 1
+	assert field.text == 'two words'
+	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
+	menu := app.popups[0]
+	assert popup_source(menu).kids[menu.value].text == 'Move'
+	app.dispatch(Event{key: int(Key.enter)})
+	assert same_ctl(app.placement, window)
+	x := window.rect().x
+	app.dispatch(Event{key: int(Key.right)})
+	app.dispatch(Event{key: int(Key.enter)})
+	assert app.placement == none && window.rect().x == x + 1
+	app.dispatch(input.feed('\x1b[127;5u')[0])
+	assert field.text == 'two '
+}
 
 fn test_top_bar_window_menu_and_window_dropdowns_open_below_their_controls() {
 	mut app := new_app()

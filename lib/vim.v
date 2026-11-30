@@ -93,7 +93,7 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 	}
 	if c.vim.mode == .insert {
 		if e.ctrl && e.key in [int(`a`), int(`e`), int(`p`), int(`n`), int(`d`), int(`h`), int(`k`),
-			int(`u`), int(`w`), int(`y`), int(`t`)] {
+			int(`u`), int(Key.backspace), int(`y`), int(`t`)] {
 			c.end_edit_group()
 			match e.key {
 				`a` { c.move_cursor(line_start(c.text, c.cursor), false) }

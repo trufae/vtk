@@ -22,7 +22,7 @@ const hour_hand = 0.46
 const minute_hand = 0.74
 const second_hand = 0.9
 const number_ring = 0.78
-const help_text = 'Drag the window frame or press Alt-F8 to resize the dial.\nThe short hand shows hours, the long hand minutes and the dotted hand seconds.\nThe bottom line shows the weekday, month, day and year.\nF1: this help; Ctrl-Q: quit.'
+const help_text = 'Drag the window frame or press Ctrl-F8 to resize the dial.\nThe short hand shows hours, the long hand minutes and the dotted hand seconds.\nThe bottom line shows the weekday, month, day and year.\nF1: this help; Ctrl-Q: quit.'
 
 enum ClockAction {
 	help

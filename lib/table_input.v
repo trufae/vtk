@@ -67,7 +67,7 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 	}
 	if e.y <= c.y || c.row_count == 0 || c.kids.len == 0 { return true }
 	y := clamp(c.top + e.y - c.y - 1, 0, c.row_count - 1)
-	if e.x < c.x + c.table_gutter() && e.alt && c.table.reorderable_rows {
+	if e.x < c.x + c.table_gutter() && (e.alt || (e.ctrl && !e.shift)) && c.table.reorderable_rows {
 		c.table.drag, c.table.drag_id = .row, c.table_row_at(y)
 		app.drag = &c
 		return true
@@ -146,7 +146,7 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 	}
 	if c.row_count <= 0 || c.kids.len == 0 || c.table.selection == .none { return false }
 	mut x, mut y := max(0, c.table_view_column(c.table.column)), c.table_view_row(c.value)
-	if e.alt && e.key in [int(Key.up), int(Key.down)] && c.table.sortable {
+	if (e.alt || (e.ctrl && !e.shift)) && e.key in [int(Key.up), int(Key.down)] && c.table.sortable {
 		c.table_sort(c.table.column, if e.key == int(Key.up) { .ascending } else { .descending })
 		return true
 	}

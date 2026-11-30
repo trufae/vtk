@@ -696,7 +696,7 @@ fn (mut c Ctl) editor_key(e Event, mut app App) bool {
 					c.replace_selection('')
 				}
 			}
-			`w` {
+			int(Key.backspace) {
 				if c.anchor < 0 || c.anchor == c.cursor {
 					c.anchor = word_back(c.text, c.cursor, false)
 				}

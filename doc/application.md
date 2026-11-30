@@ -40,13 +40,21 @@ Buttons keep their creation order when windows are raised, minimized or pinned.
 ## Keyboard shortcuts
 
 Tab and Shift-Tab cycle focus. Ctrl-Tab and Ctrl-Shift-Tab cycle windows.
-F10 or Alt-M opens the window menubar. Ctrl-G opens the system menu and
-Alt-S / Alt-F10 opens Start (Alt-A still works). Ctrl-O opens Start when the focused control does
-not handle it. Menus also accept h/j/k/l. Escape closes dismissable windows.
-Alt-F7 and Alt-F8 start keyboard Move and Resize. Arrow keys move one cell
+F10 opens the window menubar. Ctrl-W opens the active window's
+hamburger menu. Use the arrow keys and Enter to choose Move, Resize, or
+another window action.
+Ctrl-S opens Start when the active app leaves it available. Apps can use
+Ctrl-S for Save, and a focused terminal receives it as shell input. Use
+Ctrl-F10 to open Start from any app or terminal. Ctrl-O also opens Start
+when unused by the active app or when a terminal has focus.
+Menus also accept h/j/k/l. Escape closes dismissable windows.
+In text fields, Ctrl-Backspace deletes the previous word when the terminal
+reports that chord.
+Ctrl-F7 and Ctrl-F8 start keyboard Move and Resize. Arrow keys move one cell
 and Shift-arrows move five cells. Enter accepts the new rectangle, and
 Escape restores the original.
-`parse_binding` and `app.set_keys` configure these shortcuts atomically.
+`parse_binding` and `app.set_keys` configure Move and Resize atomically.
+The legacy Alt shortcuts still work.
 
 ## Desktop launchers and notifications
 

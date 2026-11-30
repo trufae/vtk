@@ -98,6 +98,36 @@ fn test_input_split_utf8_mouse_paste_and_modifiers() {
 	assert app.resize_key == resize
 }
 
+fn test_window_placement_shortcuts_accept_control_and_legacy_alt() ! {
+	mut app := new_app()
+	defer { app.fini() }
+	w := app.window('Placement', 40, 10)
+	assert app.move_key.str() == 'Ctrl+F7'
+	assert app.resize_key.str() == 'Ctrl+F8'
+
+	mut input := Input{}
+	move := input.feed('\x1b[18;5~')[0]
+	resize := input.feed('\x1b[19;5~')[0]
+	escape := Event{key: int(Key.escape)}
+	app.dispatch(move)
+	assert same_ctl(app.placement, w) && !app.placement_resize
+	app.dispatch(escape)
+	app.dispatch(resize)
+	assert same_ctl(app.placement, w) && app.placement_resize
+	app.dispatch(escape)
+	app.dispatch(input.feed('\x1b[18;3~')[0])
+	assert same_ctl(app.placement, w) && !app.placement_resize
+	app.dispatch(escape)
+
+	assert app.set_keys(parse_binding('Alt+F7')!, parse_binding('Alt+F8')!)
+	app.dispatch(resize)
+	assert same_ctl(app.placement, w) && app.placement_resize
+	app.dispatch(escape)
+	assert app.set_keys(parse_binding('Alt+F7')!, parse_binding('Ctrl+F7')!)
+	app.dispatch(move)
+	assert same_ctl(app.placement, w) && app.placement_resize
+}
+
 fn test_screen_unicode_clipping_and_diff() {
 	mut screen := Screen{}
 	screen.resize(8, 3)

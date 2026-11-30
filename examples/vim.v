@@ -264,7 +264,7 @@ fn command(mut c vtk.Ctl, source string, mut app vtk.App) {
 			}
 		}
 		'help' {
-			app.msgbox_for(editor.window, 'VTK Vim', ':split / :vsplit [path]  :new / :vnew\nCtrl-W w cycles; s/v splits; c closes\n:e[!] path  :w[!] [path]  :q[!]  :wq  :qa[!]\n:only[!]  :ls  :b id  :bn / :bp\n:set [no]number [no]wrap [no]readonly [no]vim\n:set wordwrap / charwrap\n/ and ? search; n/N repeat; :number jumps\nF10 menus; Alt-A desktop; Esc Normal mode')
+			app.msgbox_for(editor.window, 'VTK Vim', ':split / :vsplit [path]  :new / :vnew\nCtrl-X w cycles; s/v splits; c closes\n:e[!] path  :w[!] [path]  :q[!]  :wq  :qa[!]\n:only[!]  :ls  :b id  :bn / :bp\n:set [no]number [no]wrap [no]readonly [no]vim\n:set wordwrap / charwrap\n/ and ? search; n/N repeat; :number jumps\nF10 menus; Ctrl-W window menu; Ctrl-F10 Start; Esc Normal mode')
 		}
 		else {
 			if name.int() > 0 {
@@ -307,7 +307,7 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		}
 		return true
 	}
-	if e.ctrl && e.key == `w` && c.vim.mode != .insert {
+	if e.ctrl && e.key == `x` && c.vim.mode != .insert {
 		editor.prefix = true
 		return true
 	}

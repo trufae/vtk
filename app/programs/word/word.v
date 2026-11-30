@@ -533,7 +533,6 @@ fn shortcut_cmd(e vtk.Event) ?Cmd {
 			if e.shift { return Cmd.save_as }
 			return Cmd.save
 		}
-		`w` { return Cmd.close_window }
 		`z` {
 			if e.shift { return Cmd.redo }
 			return Cmd.undo
@@ -625,7 +624,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 		MenuEntry{'Open...   Ctrl-O', .open_file},
 		MenuEntry{'Save   Ctrl-S', .save},
 		MenuEntry{'Save as...', .save_as},
-		MenuEntry{'Close   Ctrl-W', .close_window},
+		MenuEntry{'Close   Ctrl-Q', .close_window},
 	])
 	file.menu_separator()
 	menu_item(mut file, doc, 'Quit   Ctrl-Q', .close_window)

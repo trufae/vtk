@@ -198,12 +198,33 @@ fn test_table_row_drag_uses_source_row_ids_and_refresh_clears_manual_order() {
 	mut grid, _ := grid_setup(mut app)
 	grid.table.reorderable_rows = true
 	app.redraw()
-	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, alt: true, x: grid.x, y: grid.y + 1})
-	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, motion: true, alt: true, x: grid.x, y: grid.y + 4})
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, ctrl: true, x: grid.x, y: grid.y + 1})
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, motion: true, ctrl: true, x: grid.x, y: grid.y + 4})
 	assert grid.table.rows == [1, 2, 3, 0]
 	app.dispatch(Event{kind: .mouse})
 	grid.table_refresh()
 	assert grid.table.rows.len == 0 && grid.table_row_at(0) == 0
+}
+
+fn test_control_arrows_sort_the_active_column_and_shift_still_extends_selection() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut grid, _ := grid_setup(mut app)
+	grid.table.sortable = true
+	grid.table.multi_select = true
+	grid.table.selection = .cells
+	grid.table_select(1, 0, 1, 0)
+	app.dispatch(Event{key: int(Key.down), ctrl: true})
+	column, direction := grid.table_sort_state()
+	assert column == 1 && direction == .descending
+	app.dispatch(Event{key: int(Key.up), ctrl: true})
+	_, ascending := grid.table_sort_state()
+	assert ascending == .ascending
+	grid.table_select(1, 0, 1, 0)
+	app.dispatch(Event{key: int(Key.down), ctrl: true, shift: true})
+	assert grid.table_selection() == TableRange{x: 1, y: 0, x2: 1, y2: 1}
+	_, unchanged := grid.table_sort_state()
+	assert unchanged == .ascending
 }
 
 fn test_column_header_drag_selects_columns_and_gutter_drag_selects_rows() {

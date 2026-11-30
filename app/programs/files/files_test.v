@@ -42,6 +42,11 @@ fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	assert pane.path == os.real_path(root)
 	assert pane.selected[os.join_path(os.real_path(root), 'notes.txt')]
 	assert app.focused_ctl() == ?&vtk.Ctl(pane.canvas)
+	mut input := vtk.Input{}
+	app.dispatch(input.feed('\x1b[1;5D')[0])
+	assert pane.path == os.real_path(child)
+	app.dispatch(input.feed('\x1b[1;5C')[0])
+	assert pane.path == os.real_path(root)
 }
 
 fn test_files_menubar_dispatches_window_edit_and_view_actions() ! {

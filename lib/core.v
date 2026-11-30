@@ -450,8 +450,8 @@ pub mut:
 	native_clipboard bool
 	mouse_motion     bool = true
 	mouse_cursor     MouseCursor
-	move_key         Binding = Binding{ key: int(Key.f7), alt: true }
-	resize_key       Binding = Binding{ key: int(Key.f8), alt: true }
+	move_key         Binding = default_move_key
+	resize_key       Binding = default_resize_key
 mut:
 	windows          []&Ctl
 	focus            ?&Ctl
