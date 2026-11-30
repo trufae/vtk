@@ -6,6 +6,7 @@ import strconv
 import vtk
 import vtk.app.programs.common
 
+const app_name = 'Paint'
 const app_version = '0.1.0'
 const recent_scope = 'paint'
 const tip_names = ['Round', 'Square', 'Diamond', 'Horizontal', 'Vertical']
@@ -17,8 +18,9 @@ enum PaintAction {
 	import_art
 	save
 	save_as
-	export
+	export_canvas
 	export_layer
+	export_selection
 	quit
 	undo
 	redo
@@ -283,7 +285,7 @@ fn paint_palette(mut c vtk.Ctl, mut screen vtk.Screen) {
 
 fn update(mut drawing Drawing) {
 	name := if drawing.path == '' { '[Untitled]' } else { os.file_name(drawing.path) }
-	drawing.window.text = name + (if drawing.dirty() { ' *' } else { '' }) + ' - VTK Draw'
+	drawing.window.text = name + (if drawing.dirty() { ' *' } else { '' }) + ' - ${app_name}'
 	drawing.mode_picker.value = int(drawing.mode)
 	drawing.tool_picker.value = int(drawing.tool)
 	drawing.fill_toggle.hidden = !drawing.tool.closed_shape()
@@ -453,9 +455,18 @@ fn palette_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 
 fn (mut drawing Drawing) set_mode(mode InkMode) {
 	drawing.mode = mode
+	if mode in [.paint_fg, .paint_bg] {
+		drawing.edit_bg = mode == .paint_bg
+		if drawing.interaction == .select { return }
+	}
 	drawing.interaction = .brush
-	if mode == .paint_fg { drawing.edit_bg = false }
-	if mode == .paint_bg { drawing.edit_bg = true }
+}
+
+fn (mut drawing Drawing) set_palette_channel(background bool) {
+	drawing.edit_bg = background
+	if drawing.mode in [.paint_fg, .paint_bg] {
+		drawing.mode = if background { .paint_bg } else { .paint_fg }
+	}
 }
 
 fn settings_changed(mut c vtk.Ctl, mut app vtk.App) {
@@ -530,38 +541,33 @@ fn open_drawing(mut drawing Drawing, path string, allow_import bool, mut app vtk
 		app.msgbox_for(drawing.window, 'Cannot open drawing', err.msg())
 		return false
 	}
+	if opened.from_text && !allow_import {
+		app.msgbox_for(drawing.window, 'Open drawing', 'Use File > Import for plain text and ANSI art.')
+		return false
+	}
+	drawing.stop_drawing()
+	mut target := if drawing.path != '' || drawing.dirty() { new_drawing(mut app) } else { &drawing }
+	file := opened.file
 	if opened.from_text {
-		if !allow_import {
-			app.msgbox_for(drawing.window, 'Open drawing', 'Use File > Import for plain text and ANSI art.')
-			return false
-		}
-		drawing.import_layer(opened.file, path)
-		update(mut drawing)
-		app.invalidate()
-		return true
+		target.import_layer(file, path)
+	} else {
+		target.page = file.page
+		target.strokes = file.strokes.clone()
+		target.colors = file.palette
+		target.custom_palettes = file.custom_palettes
+		target.layers = file.layers.clone()
+		target.active_layer = file.active_layer
+		target.saved = file
+		target.undone = []
+		target.origin = Point{}
+		target.anchor = none
+		target.caret = Point{file.page.left, file.page.top}
+		target.path = path
+		app.remember_recent_file(recent_scope, path)
 	}
-	mut file := opened.file
-	was_dirty := drawing.dirty()
-	if !may_discard(mut drawing, mut app) { return false }
-	// Saving in the prompt may have updated the file we are about to reopen.
-	if was_dirty && !drawing.dirty() && drawing.path != '' && os.abs_path(path) == os.abs_path(drawing.path) {
-		file = drawing.saved
-	}
-	drawing.page = file.page
-	drawing.strokes = file.strokes.clone()
-	drawing.colors = file.palette
-	drawing.custom_palettes = file.custom_palettes
-	drawing.layers = file.layers.clone()
-	drawing.active_layer = file.active_layer
-	drawing.saved = file
-	drawing.undone = []
-	drawing.origin = Point{}
-	drawing.anchor = none
-	drawing.caret = Point{file.page.left, file.page.top}
-	drawing.path = path
-	update(mut drawing)
+	update(mut target)
+	app.set_focus(target.canvas)
 	app.invalidate()
-	app.remember_recent_file(recent_scope, path)
 	return true
 }
 
@@ -580,25 +586,13 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 	drawing.stop_drawing()
 	match id {
 		.new_drawing {
-			if may_discard(mut drawing, mut app) {
-				drawing.page = Page{}
-				drawing.strokes = []
-				drawing.colors = default_palette
-				drawing.custom_palettes = []
-				drawing.layers = initial_layers.clone()
-				drawing.active_layer = 0
-				drawing.saved = DrawingFile{}
-				drawing.undone = []
-				drawing.origin = Point{}
-				drawing.anchor = none
-				drawing.caret = Point{}
-				drawing.path = ''
-			}
+			launch(mut app)
+			return
 		}
 		.open {
 			directory := if drawing.path == '' { '.' } else { os.dir(drawing.path) }
 			if path := app.file_pick_for(drawing.window, directory) {
-				open_drawing(mut drawing, path, false, mut app)
+				if open_drawing(mut drawing, path, false, mut app) { return }
 			}
 		}
 		.import_art {
@@ -609,7 +603,7 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 		}
 		.save { save(mut drawing, false, mut app) }
 		.save_as { save(mut drawing, true, mut app) }
-		.export, .export_layer { export_dialog(drawing, id == .export_layer, mut app) }
+		.export_canvas, .export_layer, .export_selection { export_dialog(drawing, id, mut app) }
 		.quit {
 			app.close(mut drawing.window)
 			return
@@ -660,8 +654,7 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 				}
 			}
 		}
-		.foreground { drawing.edit_bg = false }
-		.background { drawing.edit_bg = true }
+		.foreground, .background { drawing.set_palette_channel(id == .background) }
 		.palette {
 			if form := palette_settings(drawing, mut app) {
 				drawing.colors = form.colors
@@ -704,9 +697,9 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 			grid_settings(mut drawing, mut app)
 		}
 		.help {
-			app.msgbox_for(drawing.window, 'Drawing help', 'D draws, P paints the palette channel, E erases.\nhjkl moves the caret. HJKL paints. +/- resizes the pencil.\nDrag a shape. Fill adds its interior. Esc cancels its preview.\nS selects. Ctrl-C/X/V copy, cut and paste on the active layer.\nPick a color in Select to recolor its foreground or background.\nI types into cells. Esc enters Normal mode.\nPan with arrows or the mouse wheel. 0 returns to the page origin.\nEdit > Page Settings sets dimensions and margins.\nFile > Import loads text or ANSI into a new layer.\nSave preserves layers. Export Layer exports the active layer.\nCtrl-Z/Y undo or redo. F10 opens the menus.')
+			app.msgbox_for(drawing.window, 'Paint help', 'D draws, P paints the palette channel, E erases.\nhjkl moves the caret. HJKL paints. +/- resizes the pencil.\nDrag a shape. Fill adds its interior. Esc cancels its preview.\nS selects. Ctrl-C/X/V copy, cut and paste on the active layer.\nPick a color in Select to recolor its foreground or background.\nI types into cells. Esc enters Normal mode.\nPan with arrows or the mouse wheel. 0 returns to the page origin.\nEdit > Page Settings sets dimensions and margins.\nFile > Import loads text or ANSI into a new layer.\nFile > Export offers Canvas, Layer and Selection.\nCtrl-Z/Y undo or redo. F10 opens the menus.')
 		}
-		.about { app.notify('VTK Draw ${app_version}', 3000) }
+		.about { app.notify('${app_name} ${app_version}', 3000) }
 	}
 	update(mut drawing)
 	app.set_focus(drawing.canvas)
@@ -836,7 +829,7 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	mut drawing := &Drawing{
 		layers: initial_layers.clone()
 		layer_panel: new_layer_panel()
-		window: app.window('VTK Draw', 78, 23)
+		window: app.window(app_name, 78, 23)
 		mode_picker: picker(mode_names)
 		tool_picker: picker(tool_names)
 		fill_toggle: vtk.checkbox('Fill', false)
@@ -857,18 +850,18 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	bind(mut drawing.window, drawing)
 	drawing.window.closing = closing
 	mut file := drawing.window.add_menu('File')
-	menu_items(mut file, drawing, [
-		Command{'New        Ctrl-N', .new_drawing},
-		Command{'Open...    Ctrl-O', .open},
-	])
+	mut new_menu := file.add_menu('New')
+	menu_item(mut new_menu, drawing, 'Drawing    Ctrl-N', .new_drawing)
+	menu_item(mut file, drawing, 'Open...    Ctrl-O', .open)
 	file.add_recent_files(recent_scope, open_recent_drawing)
 	menu_items(mut file, drawing, [
 		Command{'Import text or ANSI...', .import_art},
 		Command{'Save       Ctrl-S', .save},
 		Command{'Save as... Ctrl-Shift-S', .save_as},
-		Command{'Export...', .export},
-		Command{'Export Layer...', .export_layer},
 	])
+	mut export_menu := file.add_menu('Export')
+	menu_items(mut export_menu, drawing, [Command{'Canvas...', .export_canvas},
+		Command{'Layer...', .export_layer}, Command{'Selection...', .export_selection}])
 	file.menu_separator()
 	menu_items(mut file, drawing, [Command{'Quit       Ctrl-Q', .quit}])
 	mut edit := drawing.window.add_menu('Edit')

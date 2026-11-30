@@ -162,6 +162,57 @@ fn test_draw_and_recolor_respect_original_margins() {
 	assert read_cell(drawing, 2, 1) == ArtCell{glyph: `@`, fg: 0xabcdef, bg: 0x123456}
 }
 
+fn pick_swatch(mut app vtk.App, drawing &Drawing, index int) {
+	app.redraw()
+	palette := drawing.palette.rect()
+	app.dispatch(vtk.Event{kind: .mouse, x: palette.x + index * 4, y: palette.y,
+		button: .left, pressed: true})
+}
+
+fn test_palette_channel_switches_the_paint_brush() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.ink = ArtCell{glyph: `A`, fg: 0x123456, bg: 0x654321}
+	app.redraw()
+	click_cell(mut app, drawing, Point{1, 1})
+	drawing.mode_picker.set_value(int(InkMode.paint_fg))
+	drawing.bg_button.fire()
+	pick_swatch(mut app, drawing, 4)
+	click_cell(mut app, drawing, Point{1, 1})
+	assert read_cell(drawing, 1, 1) == ArtCell{glyph: `A`, fg: 0x123456, bg: drawing.colors[4]}
+	drawing.fg_button.fire()
+	pick_swatch(mut app, drawing, 5)
+	app.dispatch(vtk.Event{key: int(`L`)})
+	assert read_cell(drawing, 1, 1) == ArtCell{glyph: `A`, fg: drawing.colors[5], bg: drawing.colors[4]}
+}
+
+fn test_pencil_paint_modes_keep_the_region_selected_for_recoloring() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	app.redraw()
+	click_cell(mut app, drawing, Point{1, 1})
+	click_cell(mut app, drawing, Point{2, 1})
+	app.dispatch(vtk.Event{key: int(`s`)})
+	send_pointer(mut app, drawing, Point{1, 1}, true, false)
+	send_pointer(mut app, drawing, Point{2, 1}, false, false)
+	assert drawing.selection() == vtk.Rect{1, 1, 2, 1}
+	pencil := drawing.window.children().filter(it.kind == .menu && it.text == 'Pencil')[0]
+	mut paint_fg := pencil.children()[0]
+	paint_fg.fire()
+	pick_swatch(mut app, drawing, 4)
+	mut paint_bg := pencil.children()[1]
+	paint_bg.fire()
+	pick_swatch(mut app, drawing, 5)
+	for x in 1 .. 3 {
+		assert read_cell(drawing, x, 1) == ArtCell{glyph: `#`, fg: drawing.colors[4], bg: drawing.colors[5]}
+	}
+	assert read_cell(drawing, 3, 1) == ArtCell{}
+	assert drawing.interaction == .select
+	assert drawing.selection() == vtk.Rect{1, 1, 2, 1}
+}
+
 fn test_insert_select_cut_and_paste_preserve_cells_across_windows() ! {
 	mut app := vtk.new_app()
 	defer { app.fini() }
@@ -276,8 +327,12 @@ fn test_paint_menus() {
 	menus := drawing.window.children().filter(it.kind == .menu)
 	file := menus.filter(it.text == 'File')[0]
 	edit := menus.filter(it.text == 'Edit')[0]
+	assert drawing.window.text == '[Untitled] - Paint'
+	new_menu := file.children().filter(it.kind == .menu && it.text == 'New')[0]
+	assert new_menu.children().map(it.text) == ['Drawing    Ctrl-N']
 	assert file.children().any(it.kind == .menu && it.text == 'Open Recent')
-	assert file.children().any(it.text == 'Export Layer...' && it.data == i64(PaintAction.export_layer))
+	export_menu := file.children().filter(it.kind == .menu && it.text == 'Export')[0]
+	assert export_menu.children().map(it.text) == ['Canvas...', 'Layer...', 'Selection...']
 	assert !file.children().any(it.text == 'Page Settings...')
 	assert edit.children().any(it.text == 'Page Settings...' && it.data == i64(PaintAction.page))
 	color := menus.filter(it.text == 'Color')[0]
@@ -306,7 +361,95 @@ fn test_paint_menus() {
 	mut about := help.children().filter(it.text == 'About')[0]
 	about.fire()
 	app.redraw()
-	assert app.snapshot().contains('VTK Draw ${app_version}')
+	assert app.snapshot().contains('Paint ${app_version}')
+}
+
+fn submit_file_path(path string, mut app vtk.App) {
+	app.after(0, fn [path] (mut app vtk.App) {
+		picker := app.top_window() or { panic('missing file picker') }
+		body := picker.children()[0].children()
+		mut field := body[0].children()[1]
+		mut accept := body.last().children()[0]
+		field.set_text(path)
+		accept.fire()
+	})
+}
+
+fn test_open_reuses_blank_window_and_new_keeps_open_drawings() ! {
+	directory := util.temp_dir(pattern: 'vtk-paint-open-')!
+	defer { os.rmdir_all(directory) or {} }
+	first_path := os.join_path(directory, 'first.vtkdraw')
+	second_path := os.join_path(directory, 'second.vtkdraw')
+	os.write_file(first_path, encode_drawing(DrawingFile{page: Page{width: 8, height: 4}}))!
+	os.write_file(second_path, encode_drawing(DrawingFile{page: Page{width: 12, height: 6}}))!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.settings_file(os.join_path(directory, 'vtk.ini'))
+	mut first := new_drawing(mut app)
+	file := first.window.children().filter(it.kind == .menu && it.text == 'File')[0]
+	mut open := file.children().filter(it.data == i64(PaintAction.open) && it.kind == .menuitem)[0]
+	submit_file_path(first_path, mut app)
+	open.fire()
+	assert first.path == first_path
+	assert app.window_list() == [first.window]
+	first.add_stroke([Point{1, 1}])
+	submit_file_path(second_path, mut app)
+	open.fire()
+	assert app.window_list().len == 2
+	second_window := app.top_window() or { panic('missing second drawing') }
+	second := second_window.context[Drawing]() or { panic('missing second drawing context') }
+	assert second.path == second_path
+	assert second.page.width == 12
+	assert first.path == first_path && first.page.width == 8
+	assert first.dirty() && read_cell(first, 1, 1).glyph == `#`
+	app.dispatch(vtk.Event{key: int(`i`)})
+	assert second.interaction == .insert
+	assert first.interaction == .brush
+	mut create := file.children().filter(it.kind == .menu && it.text == 'New')[0].children()[0]
+	create.fire()
+	assert app.window_list().len == 3
+	new_window := app.top_window() or { panic('missing new drawing') }
+	assert new_window.text == '[Untitled] - Paint'
+	assert first.dirty() && second.path == second_path
+}
+
+fn test_export_selection_crops_visible_layers_and_writes_cropped_page_header() ! {
+	directory := util.temp_dir(pattern: 'vtk-paint-export-')!
+	defer { os.rmdir_all(directory) or {} }
+	path := os.join_path(directory, 'selection.ans')
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.page = Page{width: 8, height: 6, left: 1, top: 1}
+	drawing.add_patch(vtk.Rect{1, 2, 3, 1}, [ArtCell{glyph: `A`}, ArtCell{glyph: `X`}, ArtCell{glyph: `Y`}])
+	drawing.add_layer('Overlay')
+	drawing.add_patch(vtk.Rect{2, 2, 1, 2}, [ArtCell{glyph: `B`, fg: 0x123456}, ArtCell{glyph: `C`, bg: 0x654321}])
+	app.redraw()
+	app.dispatch(vtk.Event{key: int(`s`)})
+	send_pointer(mut app, drawing, Point{1, 2}, true, false)
+	send_pointer(mut app, drawing, Point{2, 3}, false, false)
+	app.after(0, fn [path] (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing export dialog') }
+		assert dialog.text == 'Export selection'
+		body := dialog.children()[0].children()
+		mut ansi := body[2]
+		mut header := body[4]
+		ansi.set_value(1)
+		header.set_value(1)
+		submit_file_path(path, mut app)
+		mut apply := dialog.get_default_button() or { panic('missing export button') }
+		apply.fire()
+	})
+	file := drawing.window.children().filter(it.kind == .menu && it.text == 'File')[0]
+	mut selection := file.children().filter(it.kind == .menu && it.text == 'Export')[0].children()[2]
+	selection.fire()
+	exported := decode_text_art(os.read_file(path)!)!
+	assert exported.page == Page{width: 2, height: 2}
+	mut raster := Raster{}
+	raster.render(exported.page.bounds(), exported, none)
+	assert raster.cells == [ArtCell{glyph: `A`}, ArtCell{glyph: `B`, fg: 0x123456}, ArtCell{},
+		ArtCell{glyph: `C`, bg: 0x654321}]
+	assert drawing.selection() == vtk.Rect{1, 2, 2, 2}
 }
 
 fn test_import_reads_dimensions_unicode_and_ansi_foreground_and_background() ! {

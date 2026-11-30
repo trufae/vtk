@@ -18,6 +18,7 @@ struct ExportOptions {
 	ansi   bool
 	utf8   bool = true
 	header bool
+	area   ?vtk.Rect
 }
 
 fn write_export_chunk(mut out io.Writer, chunk []u8) ! {
@@ -100,27 +101,29 @@ fn export_row(mut row strings.Builder, cells []ArtCell, options ExportOptions) {
 }
 
 fn export_art(mut out io.Writer, file DrawingFile, options ExportOptions) ! {
+	area := options.area or { file.page.bounds() }
 	if options.format == .html {
 		charset := if options.utf8 { 'utf-8' } else { 'us-ascii' }
-		header := '<!doctype html>\n<html lang="en">\n<meta charset="${charset}">\n<title>VTK Draw</title>\n<pre style="font-family:monospace;white-space:pre;color:#${default_fg:06x};background-color:#${default_bg:06x};width:max-content">'
+		header := '<!doctype html>\n<html lang="en">\n<meta charset="${charset}">\n<title>${app_name}</title>\n<pre style="font-family:monospace;white-space:pre;color:#${default_fg:06x};background-color:#${default_bg:06x};width:max-content">'
 		write_export_chunk(mut out, header.bytes())!
 	} else if options.format == .text && options.header {
-		page := file.page
+		page := if options.area == none { file.page } else { Page{width: area.w, height: area.h} }
 		format := if options.ansi { 'ansi' } else { 'text' }
 		encoding := if options.utf8 { 'utf8' } else { 'ascii' }
 		header := '${text_signature} width=${page.width} height=${page.height} top=${page.top} right=${page.right} bottom=${page.bottom} left=${page.left} format=${format} encoding=${encoding}\n'
 		write_export_chunk(mut out, header.bytes())!
 	}
 	mut raster := Raster{}
-	mut row := strings.new_builder(file.page.width * 2)
+	mut row := strings.new_builder(area.w * 2)
 	// Render in bands so exporting a large page does not allocate a full-page raster.
-	for y := 0; y < file.page.height; y += raster_band_height {
-		height := math.min(raster_band_height, file.page.height - y)
-		raster.render(vtk.Rect{0, y, file.page.width, height}, file, none)
+	end := area.y + area.h
+	for y := area.y; y < end; y += raster_band_height {
+		height := math.min(raster_band_height, end - y)
+		raster.render(vtk.Rect{area.x, y, area.w, height}, file, none)
 		for dy in 0 .. height {
-			start := dy * file.page.width
-			export_row(mut row, raster.cells[start .. start + file.page.width], options)
-			if options.format == .text || (options.format == .html && y + dy + 1 < file.page.height) {
+			start := dy * area.w
+			export_row(mut row, raster.cells[start .. start + area.w], options)
+			if options.format == .text || (options.format == .html && y + dy + 1 < end) {
 				row.write_u8(`\n`)
 			}
 			write_export_chunk(mut out, []u8(row))!
@@ -176,7 +179,7 @@ fn export_options(drawing &Drawing, title string, mut app vtk.App) ?ExportOption
 	app.destroy_ctl(mut window)
 	if !accepted { return none }
 	format := ExportFormat.from(formats.value) or { return none }
-	return ExportOptions{format, ansi.value != 0, utf8_chars.value != 0, header.value != 0}
+	return ExportOptions{format: format, ansi: ansi.value != 0, utf8: utf8_chars.value != 0, header: header.value != 0}
 }
 
 fn export_document(drawing &Drawing, active_layer_only bool) DrawingFile {
@@ -185,15 +188,29 @@ fn export_document(drawing &Drawing, active_layer_only bool) DrawingFile {
 	return DrawingFile{...file, layers: file.layers.map(Layer{...it, visible: it.id == file.active_layer})}
 }
 
-fn export_dialog(drawing &Drawing, active_layer_only bool, mut app vtk.App) {
-	title := if active_layer_only { 'Export layer' } else { 'Export art' }
-	options := export_options(drawing, title, mut app) or { return }
+fn export_dialog(drawing &Drawing, scope PaintAction, mut app vtk.App) {
+	name, suffix := match scope {
+		.export_layer { 'layer', '-layer' }
+		.export_selection { 'selection', '-selection' }
+		else { 'canvas', '' }
+	}
+	mut area := ?vtk.Rect(none)
+	if scope == .export_selection {
+		selection := drawing.selection()
+		if selection.w == 0 || selection.h == 0 {
+			app.notify('Select an area to export.', 2500)
+			return
+		}
+		area = selection
+	}
+	title := 'Export ${name}'
+	settings := export_options(drawing, title, mut app) or { return }
+	options := ExportOptions{...settings, area: area}
 	extension := match options.format {
 		.html { '.html' }
 		.text { if options.ansi { '.ans' } else { '.txt' } }
 		.dos { '.bin' }
 	}
-	suffix := if active_layer_only { '-layer' } else { '' }
 	path := app.file_save_for(drawing.window, title, drawing.file_stem() + suffix + extension) or { return }
 	if path.trim_space() == '' { return }
 	if drawing.path != '' && os.real_path(path) == os.real_path(drawing.path) {
@@ -201,7 +218,7 @@ fn export_dialog(drawing &Drawing, active_layer_only bool, mut app vtk.App) {
 		return
 	}
 	if !common.confirm_replace(mut app, drawing.window, path) { return }
-	file := export_document(drawing, active_layer_only)
+	file := export_document(drawing, scope == .export_layer)
 	vtk.save_atomic_with(path, fn [file, options] (mut out os.File) ! {
 		export_art(mut out, file, options)!
 	}) or {

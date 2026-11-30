@@ -54,7 +54,7 @@ fn test_program_windows_open_and_quit_on_shared_desktop() {
 	app.start_programs = true
 	register(mut app)
 	mut keeper := app.window('Other window', 20, 8)
-	titles := ['VTK Word', 'VTK Slides', 'VTK Sheets', 'VTK Draw', 'VTK Calc', 'VTK Clock', 'Files']
+	titles := ['VTK Word', 'VTK Slides', 'VTK Sheets', 'Paint', 'VTK Calc', 'VTK Clock', 'Files']
 	for index in 0 .. titles.len {
 		app.app_menu(0, 39)
 		app.dispatch(vtk.Event{key: int(vtk.Key.right)})
