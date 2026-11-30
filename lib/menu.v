@@ -178,6 +178,11 @@ fn (mut app App) choose_popup() {
 	mut item := owner.kids[p.value]
 	if item.disabled || item.kind == .separator { return }
 	if item.kind == .menu {
+		if prepare := item.prepare_submenu {
+			prepare(mut item, mut app)
+			if app.popups.len == 0 || !same_ctl(app.popups.last(), p) || !same_ctl(item.parent, owner)
+				|| !app.can_access(item) || !item.visible() { return }
+		}
 		app.push_menu(item, p.x + p.w - 1, p.y + p.value)
 		return
 	}

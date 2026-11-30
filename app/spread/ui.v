@@ -7,6 +7,7 @@ import vtk.app.programs.common
 
 const app_name = 'VtkSheets'
 const app_version = '0.1.0'
+const recent_scope = 'sheets'
 
 enum SheetAction { new_sheet open save save_as import_csv export_csv quit edit apply copy paste undo redo ascending descending reset color clear_color chart help about }
 
@@ -214,6 +215,20 @@ fn (mut view BookView) save(as_new bool, mut app vtk.App) {
 	app.notify('Saved ${path}', 1500)
 }
 
+fn (mut view BookView) open(recent ?string, mut app vtk.App) {
+	if view.book.dirty() && !app.confirm_for(view.window, 'Unsaved workbook', 'Discard changes and open another workbook?') { return }
+	path := recent or { app.file_pick_for(view.window, os.getwd()) or { return } }
+	book := load_book(path) or { app.notify(err.msg(), 4000); return }
+	view.replace_book(book, mut app)
+	if selected := view.current() { app.set_focus(selected.grid) }
+	app.remember_recent_file(recent_scope, path)
+}
+
+fn open_recent_workbook(mut window vtk.Ctl, path string, mut app vtk.App) {
+	mut view := window.context[BookView]() or { return }
+	view.open(path, mut app)
+}
+
 fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 	if action == .about {
 		app.about_for(view.window, app_name, app_version)
@@ -233,10 +248,8 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			view.tabs.set_value(view.tabs.children().len - 1)
 		}
 		.open {
-			if view.book.dirty() && !app.confirm_for(view.window, 'Unsaved workbook', 'Discard changes and open another workbook?') { return }
-			path := app.file_pick_for(view.window, os.getwd()) or { return }
-			book := load_book(path) or { app.notify(err.msg(), 4000); return }
-			view.replace_book(book, mut app)
+			view.open(none, mut app)
+			return
 		}
 		.save, .save_as { view.save(action == .save_as, mut app) }
 		.import_csv {
@@ -334,6 +347,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 			mut item := menu.menu_item(action.str().replace('_', ' '), book_action)
 			item.set_context(view)
 			item.data = i64(action)
+			if action == .open { menu.add_recent_files(recent_scope, open_recent_workbook) }
 		}
 	}
 	mut help := window.add_menu('Help')
@@ -354,6 +368,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	view.update()
 	app.maximize(mut window)
 	if current := view.current() { app.set_focus(current.grid) }
+	app.remember_recent_file(recent_scope, book.path)
 	return view
 }
 

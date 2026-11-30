@@ -133,6 +133,7 @@ fn test_double_click_prompts_for_an_opener_and_loads_the_file_in_word() ! {
 	defer { os.rmdir_all(directory) or {} }
 	os.write_file(os.join_path(directory, 'draft notes.md'), 'Content from the selected file')!
 	mut app := vtk.new_app()
+	app.settings_file(os.join_path(directory, 'settings.ini'))
 	defer { app.fini() }
 	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
 	pane := new_files_window(mut app, shared_for(mut app), directory)
@@ -155,6 +156,7 @@ fn test_double_click_prompts_for_an_opener_and_loads_the_file_in_word() ! {
 	assert app.window_list().len == 2
 	app.redraw()
 	assert app.snapshot().contains('Content from the selected file')
+	assert (os.read_file(os.join_path(directory, 'settings.ini'))!).contains('draft notes.md')
 }
 
 fn test_decode_uri_preserves_utf8_and_literal_path_characters() {

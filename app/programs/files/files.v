@@ -741,6 +741,7 @@ fn add_menus(mut win vtk.Ctl, mut p Pane) {
 	menu_item(mut file, p, 'New window   Ctrl-N', .new_window)
 	menu_item(mut file, p, 'New folder...', .new_folder)
 	menu_item(mut file, p, 'Open   Enter', .open_item)
+	file.add_recent_files('files', open_recent_file)
 	file.menu_separator()
 	menu_item(mut file, p, 'Close window   Ctrl-Q', .close_window)
 

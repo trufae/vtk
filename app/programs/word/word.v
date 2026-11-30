@@ -5,6 +5,8 @@ import os
 import vtk
 import vtk.app.programs.common
 
+const recent_scope = 'word'
+
 enum Cmd {
 	new_document
 	open_file
@@ -561,6 +563,11 @@ fn menu_items(mut menu vtk.Ctl, doc &Document, entries []MenuEntry) {
 	}
 }
 
+fn open_recent_document(mut window vtk.Ctl, path string, mut app vtk.App) {
+	doc := window.context[Document]() or { return }
+	new_document(mut app, path, doc.standalone)
+}
+
 fn new_document(mut app vtk.App, path string, standalone bool) {
 	text := if path != '' {
 		os.read_file(path) or {
@@ -622,6 +629,9 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	menu_items(mut file, doc, [
 		MenuEntry{'New   Ctrl-N', .new_document},
 		MenuEntry{'Open...   Ctrl-O', .open_file},
+	])
+	file.add_recent_files(recent_scope, open_recent_document)
+	menu_items(mut file, doc, [
 		MenuEntry{'Save   Ctrl-S', .save},
 		MenuEntry{'Save as...', .save_as},
 		MenuEntry{'Close   Ctrl-Q', .close_window},
@@ -700,6 +710,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	app.redraw()
 	schedule_status(mut app, mut doc)
 	app.set_focus(doc.view)
+	app.remember_recent_file(recent_scope, path)
 }
 
 pub fn launch(mut app vtk.App) { new_document(mut app, '', false) }

@@ -165,7 +165,6 @@ fn (mut drawing Drawing) editor_key(e vtk.Event, mut app vtk.App) bool {
 			int(`j`) { int(vtk.Key.down) }
 			int(`k`) { int(vtk.Key.up) }
 			int(`l`) { int(vtk.Key.right) }
-			int(`0`) { int(vtk.Key.home) }
 			int(`$`) { int(vtk.Key.end) }
 			else { e.key }
 		}

@@ -11,11 +11,14 @@ struct Layer {
 }
 
 const initial_layers = [Layer{name: 'Layer 1'}]
+const layer_panel_width = 22
+const layer_checkbox_width = 4
 
 struct LayerPanel {
 mut:
 	panel  &vtk.Ctl @[required]
 	list   &vtk.Ctl @[required]
+	active_only &vtk.Ctl @[required]
 	up     &vtk.Ctl @[required]
 	down   &vtk.Ctl @[required]
 	delete &vtk.Ctl @[required]
@@ -24,16 +27,19 @@ mut:
 
 fn new_layer_panel() LayerPanel {
 	mut list := vtk.table(layer_cell, 0)
-	list.table_column('Layers')
+	list.table_column('', width: layer_checkbox_width)
+	list.table_column('Layers', width: layer_panel_width - layer_checkbox_width - 1)
 	list.table.copyable = false
-	list.min_w = 22
+	list.min_w = layer_panel_width
 	list.changed = select_layer_row
+	list.mousefn = layer_list_mouse
 	mut panel := vtk.box(true)
 	panel.hidden = true
 	panel.add(mut list)
 	return LayerPanel{
 		panel: panel
 		list: list
+		active_only: vtk.checkbox('Active layer only', false)
 		up: command_button('Up', .layer_up)
 		down: command_button('Down', .layer_down)
 		delete: command_button('Delete', .layer_delete)
@@ -43,6 +49,10 @@ fn new_layer_panel() LayerPanel {
 
 fn (mut drawing Drawing) bind_layer_panel() {
 	bind(mut drawing.layer_panel.list, drawing)
+	drawing.layer_panel.list.keyfn = layer_list_key
+	bind(mut drawing.layer_panel.active_only, drawing)
+	drawing.layer_panel.active_only.changed = layer_view_changed
+	drawing.layer_panel.panel.add(mut drawing.layer_panel.active_only)
 	mut reorder := vtk.toolbar()
 	reorder.add(mut drawing.layer_panel.up)
 	reorder.add(mut drawing.layer_panel.down)
@@ -50,11 +60,15 @@ fn (mut drawing Drawing) bind_layer_panel() {
 	drawing.layer_panel.panel.add(mut reorder)
 	mut create := vtk.toolbar()
 	mut add := command_button('Add', .layer_new)
+	mut rename := command_button('Rename All', .layer_rename_all)
 	create.add(mut add)
-	create.add(mut drawing.layer_panel.merge)
+	create.add(mut rename)
 	drawing.layer_panel.panel.add(mut create)
+	mut merge := vtk.toolbar()
+	merge.add(mut drawing.layer_panel.merge)
+	drawing.layer_panel.panel.add(mut merge)
 	mut buttons := [drawing.layer_panel.up, drawing.layer_panel.down, drawing.layer_panel.delete,
-		drawing.layer_panel.merge, add]
+		drawing.layer_panel.merge, add, rename]
 	for mut button in buttons {
 		bind(mut button, drawing)
 		button.changed = layer_panel_action
@@ -68,12 +82,46 @@ fn layer_panel_action(mut c vtk.Ctl, mut app vtk.App) {
 	app.set_focus(if c.disabled { drawing.layer_panel.list } else { &c })
 }
 
-fn layer_cell(c &vtk.Ctl, row int, _ int) string {
+fn layer_cell(c &vtk.Ctl, row int, column int) string {
 	drawing := c.context[Drawing]() or { return '' }
 	index := drawing.layers.len - 1 - row
 	if index < 0 || index >= drawing.layers.len { return '' }
 	layer := drawing.layers[index]
-	return if layer.visible { layer.name } else { '(hidden) ${layer.name}' }
+	return if column == 0 { if layer.visible { '[x]' } else { '[ ]' } } else { layer.name }
+}
+
+fn layer_view_changed(mut c vtk.Ctl, mut app vtk.App) {
+	mut drawing := c.context[Drawing]() or { return }
+	drawing.stop_drawing()
+	drawing.active_layer_only = c.value != 0
+	update_status(mut drawing)
+	app.invalidate()
+}
+
+fn layer_list_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	if e.button != .left || !e.pressed || e.motion { return false }
+	column := c.table_column_rect(0)
+	if e.y <= column.y || !column.contains(e.x, e.y) { return false }
+	return toggle_visibility_row(mut c, c.table_row_at(c.top + e.y - column.y - 1), mut app)
+}
+
+fn layer_list_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	if e.key == int(vtk.Key.space) && !e.ctrl && !e.alt {
+		return toggle_visibility_row(mut c, c.value, mut app)
+	}
+	return key(mut c, e, mut app)
+}
+
+fn toggle_visibility_row(mut c vtk.Ctl, row int, mut app vtk.App) bool {
+	mut drawing := c.context[Drawing]() or { return false }
+	index := drawing.layers.len - 1 - row
+	if index < 0 || index >= drawing.layers.len { return false }
+	drawing.stop_drawing()
+	drawing.toggle_layer_visibility(index)
+	update(mut drawing)
+	app.set_focus(c)
+	app.invalidate()
+	return true
 }
 
 fn select_layer_row(mut c vtk.Ctl, mut app vtk.App) {
@@ -154,7 +202,7 @@ fn (mut drawing Drawing) merge_visible_layers() {
 	mut raster := Raster{}
 	for start := area.y; start < bottom; start += raster_band_height {
 		band := vtk.Rect{area.x, start, area.w, math.min(raster_band_height, bottom - start)}
-		raster.render(band, file, none, .transparent)
+		raster.render(band, file, none, backdrop: .transparent)
 		for row in 0 .. band.h {
 			first := row * band.w
 			mut end := first + band.w
@@ -185,6 +233,58 @@ fn valid_layer_name(name string) bool {
 	return name.trim_space() != '' && !name.runes().any(it < 32 || it in 0x7f .. 0xa0)
 }
 
+fn (mut drawing Drawing) toggle_layer_visibility(index int) {
+	layer := drawing.layers[index]
+	drawing.layers[index] = Layer{...layer, visible: !layer.visible}
+}
+
+@[heap]
+struct LayerNamesForm {
+	editor &vtk.Ctl @[required]
+	count int
+mut:
+	message &vtk.Ctl @[required]
+	names []string
+}
+
+fn apply_layer_names(mut c vtk.Ctl, mut app vtk.App) {
+	mut form := c.context[LayerNamesForm]() or { return }
+	names := form.editor.text.trim_string_right('\n').split('\n').map(it.trim_space())
+	if names.len != form.count || names.any(!valid_layer_name(it)) {
+		form.message.text = 'Enter one valid name for each layer.'
+		app.set_focus(form.editor)
+		return
+	}
+	form.names = names
+	accept_form(mut c, mut app)
+}
+
+fn rename_all_layers(mut drawing Drawing, mut app vtk.App) {
+	initial := drawing.layers.map(it.name).reverse().join('\n')
+	mut body := vtk.box(true)
+	add_label(mut body, 'One name per line, top layer first.')
+	mut editor := vtk.multiline(initial)
+	editor.min_w = 36
+	editor.min_h = math.min(12, drawing.layers.len + 1)
+	body.add(mut editor)
+	mut message := vtk.label('')
+	body.add(mut message)
+	form := &LayerNamesForm{editor: editor, count: drawing.layers.len, message: message}
+	mut apply := form_buttons(mut body, apply_layer_names)
+	apply.set_context(form)
+	mut window := app.dialog('Rename all layers', mut body)
+	app.set_default_button(mut window, apply)
+	app.set_focus(editor)
+	accepted := app.modal_for(mut window, drawing.window) == 1
+	app.destroy_ctl(mut window)
+	if accepted {
+		for i, name in form.names {
+			index := drawing.layers.len - 1 - i
+			drawing.layers[index] = Layer{...drawing.layers[index], name: name}
+		}
+	}
+}
+
 fn layer_dialog(mut drawing Drawing, action PaintAction, mut app vtk.App) {
 	index := drawing.active_layer_index()
 	layer := drawing.layers[index]
@@ -211,9 +311,8 @@ fn layer_dialog(mut drawing Drawing, action PaintAction, mut app vtk.App) {
 				drawing.active_layer = drawing.layers[drawing.layers.len - 1 - at].id
 			}
 		}
-		.layer_visibility {
-			drawing.layers[index] = Layer{...layer, visible: !layer.visible}
-		}
+		.layer_rename_all { rename_all_layers(mut drawing, mut app) }
+		.layer_visibility { drawing.toggle_layer_visibility(index) }
 		.layer_up { drawing.move_layer(1) }
 		.layer_down { drawing.move_layer(-1) }
 		.layer_merge { drawing.merge_visible_layers() }

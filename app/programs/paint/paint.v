@@ -7,6 +7,7 @@ import vtk
 import vtk.app.programs.common
 
 const app_version = '0.1.0'
+const recent_scope = 'paint'
 const tip_names = ['Round', 'Square', 'Diamond', 'Horizontal', 'Vertical']
 const mode_names = ['Draw', 'Paint FG', 'Paint BG', 'Erase']
 
@@ -17,6 +18,7 @@ enum PaintAction {
 	save
 	save_as
 	export
+	export_layer
 	quit
 	undo
 	redo
@@ -45,6 +47,7 @@ enum PaintAction {
 	layer_new
 	layer_select
 	layer_rename
+	layer_rename_all
 	layer_visibility
 	layer_up
 	layer_down
@@ -76,6 +79,7 @@ mut:
 	path         string
 	layers       []Layer = initial_layers
 	active_layer int
+	active_layer_only bool
 	layer_panel  LayerPanel @[required]
 	origin       Point
 	raster       Raster
@@ -204,7 +208,7 @@ fn paint(mut c vtk.Ctl, mut screen vtk.Screen) {
 	drawable := drawing.page.drawable()
 	selection := drawing.selection()
 	preview := if drawing.shape_start != none && c.has_mouse_capture() { ?Stroke(drawing.current_stroke(drawing.preview)) } else { none }
-	drawing.raster.render(visible, drawing.document(), preview, .opaque)
+	drawing.raster.render(visible, drawing.document(), preview, active_layer_only: drawing.active_layer_only)
 	clip := screen.set_clip(bounds)
 	matte := rgb_color(0x252932)
 	screen.fill(bounds, ` `, vtk.white, matte)
@@ -330,7 +334,8 @@ fn update_status(mut drawing Drawing) {
 	} else { '' }
 	layer := drawing.layers[drawing.active_layer_index()]
 	visibility := if layer.visible { '' } else { ' (hidden)' }
-	drawing.status.text = '${mode} | ${drawing.page.width}x${drawing.page.height}${position}${coordinates} | ${layer.name}${visibility} | Palette ${target}'
+	scope := if drawing.active_layer_only { ' (solo)' } else { '' }
+	drawing.status.text = '${mode} | ${drawing.page.width}x${drawing.page.height}${position}${coordinates} | ${layer.name}${visibility}${scope} | Palette ${target}'
 }
 
 fn ruler_leave(mut c vtk.Ctl, mut _ vtk.App) {
@@ -556,7 +561,13 @@ fn open_drawing(mut drawing Drawing, path string, allow_import bool, mut app vtk
 	drawing.path = path
 	update(mut drawing)
 	app.invalidate()
+	app.remember_recent_file(recent_scope, path)
 	return true
+}
+
+fn open_recent_drawing(mut window vtk.Ctl, path string, mut app vtk.App) {
+	mut drawing := window.context[Drawing]() or { return }
+	open_drawing(mut drawing, path, false, mut app)
 }
 
 fn action(mut c vtk.Ctl, mut app vtk.App) {
@@ -598,7 +609,7 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 		}
 		.save { save(mut drawing, false, mut app) }
 		.save_as { save(mut drawing, true, mut app) }
-		.export { export_dialog(drawing, mut app) }
+		.export, .export_layer { export_dialog(drawing, id == .export_layer, mut app) }
 		.quit {
 			app.close(mut drawing.window)
 			return
@@ -686,14 +697,14 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 			drawing.pointer = none
 		}
 		.layer_panel { drawing.layer_panel.panel.hidden = !drawing.layer_panel.panel.hidden }
-		.layer_new, .layer_select, .layer_rename, .layer_visibility, .layer_up, .layer_down, .layer_delete, .layer_merge {
+		.layer_new, .layer_select, .layer_rename, .layer_rename_all, .layer_visibility, .layer_up, .layer_down, .layer_delete, .layer_merge {
 			layer_dialog(mut drawing, id, mut app)
 		}
 		.grid_options {
 			grid_settings(mut drawing, mut app)
 		}
 		.help {
-			app.msgbox_for(drawing.window, 'Drawing help', 'D draws, P paints the palette channel, E erases.\nDrag the pencil or use h/j/k/l. Adjust its size with +/-.\nDrag a shape. Fill adds its interior. Esc cancels its preview.\nS selects. Ctrl-C/X/V copy, cut and paste on the active layer.\nPick a color in Select to recolor its foreground or background.\nI types into cells. Esc enters Normal mode.\nUse arrows or the mouse wheel to pan in drawing mode.\nEdit > Page Settings sets dimensions and margins.\nFile > Import loads text or ANSI into a new layer.\nSave preserves layers in .vtkdraw. Export combines visible layers.\nCtrl-Z/Y undo or redo. F10 opens the menus.')
+			app.msgbox_for(drawing.window, 'Drawing help', 'D draws, P paints the palette channel, E erases.\nhjkl moves the caret. HJKL paints. +/- resizes the pencil.\nDrag a shape. Fill adds its interior. Esc cancels its preview.\nS selects. Ctrl-C/X/V copy, cut and paste on the active layer.\nPick a color in Select to recolor its foreground or background.\nI types into cells. Esc enters Normal mode.\nPan with arrows or the mouse wheel. 0 returns to the page origin.\nEdit > Page Settings sets dimensions and margins.\nFile > Import loads text or ANSI into a new layer.\nSave preserves layers. Export Layer exports the active layer.\nCtrl-Z/Y undo or redo. F10 opens the menus.')
 		}
 		.about { app.notify('VTK Draw ${app_version}', 3000) }
 	}
@@ -712,9 +723,27 @@ fn key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	}
 	code := if e.key >= int(`A`) && e.key <= int(`Z`) { e.key + 32 } else { e.key }
 	if !e.ctrl && !e.alt {
+		if c == drawing.canvas && code == int(`0`) && drawing.interaction != .insert {
+			view := drawing.view(c.rect())
+			drawing.pan(-view.x, -view.y, mut app)
+			return true
+		}
 		if e.key == int(vtk.Key.escape) && drawing.shape_start != none {
 			drawing.stop_drawing()
 			drawing.canvas.invalidate_paint()
+			return true
+		}
+		if c == drawing.canvas && drawing.interaction in [.brush, .normal]
+			&& code in [int(`h`), int(`j`), int(`k`), int(`l`)] {
+			drawing.stop_drawing()
+			drawing.move_caret(drawing.caret, false)
+			start := drawing.caret
+			dx := int(code == int(`l`)) - int(code == int(`h`))
+			dy := int(code == int(`j`)) - int(code == int(`k`))
+			drawing.move_caret(Point{start.x + dx, start.y + dy}, false)
+			if (e.shift || e.key != code) && drawing.caret != start { drawing.add_stroke([start, drawing.caret]) }
+			update(mut drawing)
+			app.invalidate()
 			return true
 		}
 		if c == drawing.canvas && drawing.interaction != .brush {
@@ -726,18 +755,6 @@ fn key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 				drawing.stop_drawing()
 				drawing.tip_width = vtk.clamp(drawing.tip_width + delta, 1, max_tip_span)
 				drawing.tip_height = vtk.clamp(drawing.tip_height + delta, 1, max_tip_span)
-				update(mut drawing)
-				app.invalidate()
-				return true
-			}
-			if code in [int(`h`), int(`j`), int(`k`), int(`l`)] {
-				drawing.stop_drawing()
-				drawing.move_caret(drawing.caret, false)
-				start := drawing.caret
-				dx := int(code == int(`l`)) - int(code == int(`h`))
-				dy := int(code == int(`j`)) - int(code == int(`k`))
-				drawing.move_caret(Point{start.x + dx, start.y + dy}, false)
-				if drawing.tool == .freehand && drawing.caret != start { drawing.add_stroke([start, drawing.caret]) }
 				update(mut drawing)
 				app.invalidate()
 				return true
@@ -843,10 +860,14 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	menu_items(mut file, drawing, [
 		Command{'New        Ctrl-N', .new_drawing},
 		Command{'Open...    Ctrl-O', .open},
+	])
+	file.add_recent_files(recent_scope, open_recent_drawing)
+	menu_items(mut file, drawing, [
 		Command{'Import text or ANSI...', .import_art},
 		Command{'Save       Ctrl-S', .save},
 		Command{'Save as... Ctrl-Shift-S', .save_as},
 		Command{'Export...', .export},
+		Command{'Export Layer...', .export_layer},
 	])
 	file.menu_separator()
 	menu_items(mut file, drawing, [Command{'Quit       Ctrl-Q', .quit}])

@@ -122,6 +122,14 @@ struct FileOpener {
 	open  fn (mut vtk.App, string) @[required]
 }
 
+fn open_recent_file(mut window vtk.Ctl, path string, mut app vtk.App) {
+	if !os.is_file(path) {
+		app.notify('Cannot find ${path}', 3000)
+		return
+	}
+	open_with(mut app, window, Entry{name: os.file_name(path), path: path})
+}
+
 fn open_with(mut app vtk.App, owner &vtk.Ctl, entry Entry) {
 	openers := [
 		FileOpener{'Word', word.open_file},

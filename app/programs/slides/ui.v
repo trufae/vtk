@@ -7,6 +7,8 @@ import os
 import vtk
 import vtk.app.programs.common
 
+const recent_scope = 'slides'
+
 const app_name = 'VtkSlides'
 
 const app_version = '0.1.0'
@@ -574,10 +576,15 @@ fn deck_action(mut c vtk.Ctl, mut app vtk.App) {
 	deck.action(cmd, mut app)
 }
 
+fn open_recent_deck(mut window vtk.Ctl, path string, mut app vtk.App) {
+	mut deck := window.context[Deck]() or { return }
+	deck.open(path, mut app)
+}
+
 fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 	match action {
 		.new_slide { new_slide_dialog(mut deck, mut app) }
-		.open { deck.open(mut app) }
+		.open { deck.open(none, mut app) }
 		.save { deck.save(false, mut app) }
 		.save_as { deck.save(true, mut app) }
 		.quit {
@@ -718,6 +725,7 @@ fn new_deck(mut app vtk.App, path string) {
 	mut file := deck.window.add_menu('File')
 	menu_item(mut file, deck, 'New slide   Ctrl-N', .new_slide)
 	menu_item(mut file, deck, 'Open...   Ctrl-O', .open)
+	file.add_recent_files(recent_scope, open_recent_deck)
 	menu_item(mut file, deck, 'Save   Ctrl-S', .save)
 	menu_item(mut file, deck, 'Save as...   Ctrl-Shift-S', .save_as)
 	file.menu_separator()
@@ -779,6 +787,7 @@ fn new_deck(mut app vtk.App, path string) {
 	app.maximize(mut deck.window)
 	deck.refresh()
 	app.set_focus(deck.editor)
+	app.remember_recent_file(recent_scope, path)
 }
 
 pub fn launch(mut app vtk.App) {

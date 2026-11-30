@@ -101,6 +101,11 @@ Both file dialogs leave the working directory unchanged. The save dialog
 returns a path for the caller to write and leaves overwrite confirmation to
 the caller. Both use the same favorites as the Files app.
 
+Use `file_menu.add_recent_files(scope, open_callback)` to add **Open Recent**.
+Call `app.remember_recent_file(scope, path)` after a successful open. Each
+editor keeps five paths in `vtk.ini`, and Files shows the combined list.
+**Clear Recent Files** clears the list shown in that submenu.
+
 For a custom dialog, build a control subtree and pass it to
 `app.dialog(title, mut body)`. Register a default button with
 `app.set_default_button(mut dialog, button)` and call

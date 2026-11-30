@@ -308,10 +308,14 @@ fn (mut app App) load_theme_field(name string, value int) {
 	}
 }
 
-pub fn (app &App) settings_saved() bool { return os.exists(app.settings_filename()) }
+pub fn (app &App) settings_saved() bool {
+	text := os.read_file(app.settings_filename()) or { return false }
+	start, _ := ini_section(text.split('\n'), '[vtk]')
+	return start >= 0
+}
 
 pub fn (app &App) settings_save() ! {
-	mut lines := ['[vtk]', 'move_key = ${app.move_key}', 'resize_key = ${app.resize_key}',
+	mut lines := ['move_key = ${app.move_key}', 'resize_key = ${app.resize_key}',
 		'bar_always = ${int(app.bar_always)}', 'bar_top = ${int(app.bar_top)}',
 		'desktop_count = ${app.desktop_count}',
 		'bar_clock = ${int(app.bar_clock)}', 'window_shadow = ${int(app.window_shadow)}',
@@ -325,7 +329,11 @@ pub fn (app &App) settings_save() ! {
 			lines << '${field.name} = ${value}'
 		}
 	}
-	os.write_file(app.settings_filename(), lines.join('\n') + '\n')!
+	path := app.settings_filename()
+	mut guard := lock_ini(path)!
+	defer { guard.release() }
+	text := read_optional_ini(path)!
+	save_atomic(path, replace_ini_section(text, '[vtk]', lines))!
 }
 
 pub fn (mut app App) settings_reset() ! {
@@ -342,7 +350,18 @@ pub fn (mut app App) settings_reset() ! {
 	app.move_key = default_move_key
 	app.resize_key = default_resize_key
 	app.vim_set(false)
-	if app.settings_saved() { os.rm(app.settings_filename())! }
+	if app.settings_saved() {
+		path := app.settings_filename()
+		mut guard := lock_ini(path)!
+		defer { guard.release() }
+		text := read_optional_ini(path)!
+		updated := replace_ini_section(text, '[vtk]', [])
+		if updated == '' {
+			if os.exists(path) { os.rm(path)! }
+		} else {
+			save_atomic(path, updated)!
+		}
+	}
 	app.dirty = true
 }
 

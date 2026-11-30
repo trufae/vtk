@@ -156,6 +156,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.kids = []
 	c.link = none
 	c.callback_context = none
+	c.prepare_submenu = none
 	c.selected_node, c.default_button = none, none
 	c.modal_owner, c.modal_parent, c.popup_owner = none, none, none
 	c.changed, c.submit, c.destroy = none, none, none

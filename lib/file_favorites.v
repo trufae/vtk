@@ -42,24 +42,6 @@ fn default_file_favorites() []FileFavorite {
 	]
 }
 
-fn file_favorites_text(path string) !string {
-	return os.read_file(path) or {
-		if os.exists(path) || os.is_link(path) { return err }
-		''
-	}
-}
-
-fn file_favorites_section(lines []string) (int, int) {
-	mut start := -1
-	for i, line in lines {
-		header := line.trim_space()
-		if !header.starts_with('[') || !header.ends_with(']') { continue }
-		if start >= 0 { return start, i }
-		if header == '[favorites]' { start = i }
-	}
-	return start, lines.len
-}
-
 fn validate_file_favorites(favorites []FileFavorite) ! {
 	mut names := map[string]bool{}
 	for favorite in favorites {
@@ -79,8 +61,8 @@ fn validate_file_favorites(favorites []FileFavorite) ! {
 // load_file_favorites reads locations in file order. An empty section clears
 // the list. A missing section uses the built-in locations.
 pub fn load_file_favorites(path string) ![]FileFavorite {
-	lines := file_favorites_text(path)!.split('\n')
-	start, end := file_favorites_section(lines)
+	lines := read_optional_ini(path)!.split('\n')
+	start, end := ini_section(lines, '[favorites]')
 	if start < 0 { return default_file_favorites() }
 	mut favorites := []FileFavorite{}
 	for line in lines[start + 1..end] {
@@ -98,8 +80,8 @@ pub fn load_file_favorites(path string) ![]FileFavorite {
 // save_file_favorites replaces the favorites section without changing other sections.
 pub fn save_file_favorites(path string, favorites []FileFavorite) ! {
 	validate_file_favorites(favorites)!
-	lines := file_favorites_text(path)!.split('\n')
-	start, end := file_favorites_section(lines)
+	lines := read_optional_ini(path)!.split('\n')
+	start, end := ini_section(lines, '[favorites]')
 	mut text := lines[..if start < 0 { end } else { start }].join('\n').trim_right('\r\n')
 	if text != '' { text += '\n\n' }
 	text += '[favorites]\n'

@@ -83,7 +83,7 @@ fn click_cell(mut app vtk.App, drawing &Drawing, point Point) {
 
 fn read_cell(drawing &Drawing, x int, y int) ArtCell {
 	mut raster := Raster{}
-	raster.render(vtk.Rect{x, y, 1, 1}, drawing.document(), none, .opaque)
+	raster.render(vtk.Rect{x, y, 1, 1}, drawing.document(), none)
 	return raster.cells[0]
 }
 
@@ -276,6 +276,8 @@ fn test_paint_menus() {
 	menus := drawing.window.children().filter(it.kind == .menu)
 	file := menus.filter(it.text == 'File')[0]
 	edit := menus.filter(it.text == 'Edit')[0]
+	assert file.children().any(it.kind == .menu && it.text == 'Open Recent')
+	assert file.children().any(it.text == 'Export Layer...' && it.data == i64(PaintAction.export_layer))
 	assert !file.children().any(it.text == 'Page Settings...')
 	assert edit.children().any(it.text == 'Page Settings...' && it.data == i64(PaintAction.page))
 	color := menus.filter(it.text == 'Color')[0]
@@ -318,7 +320,7 @@ fn test_import_reads_dimensions_unicode_and_ansi_foreground_and_background() ! {
 	file := decode_text_art(source)!
 	assert file.page == Page{width: 8, height: 4, top: 1, left: 1}
 	mut raster := Raster{}
-	raster.render(file.page.bounds(), file, none, .opaque)
+	raster.render(file.page.bounds(), file, none)
 	assert raster.cells[0] == ArtCell{glyph: `É`, fg: 0x010203, bg: 0x040506}
 	assert raster.cells[8] == ArtCell{glyph: `B`, fg: 0x010203, bg: 0x040506}
 	assert raster.cells[9] == ArtCell{glyph: `C`}
@@ -335,7 +337,7 @@ fn test_text_and_dos_export_preserve_cell_positions() ! {
 	reopened := decode_text_art(ansi.str())!
 	assert reopened.page == file.page
 	mut raster := Raster{}
-	raster.render(file.page.bounds(), reopened, none, .opaque)
+	raster.render(file.page.bounds(), reopened, none)
 	assert raster.cells[0] == ArtCell{glyph: `█`, fg: 0x0000aa, bg: 0xffff55}
 	assert raster.cells[2].glyph == `界` && raster.cells[3].glyph == 0
 	assert raster.cells[5].cluster == 'e\xcc\x81'
@@ -437,6 +439,9 @@ fn test_fill_rectangle_and_ellipse_and_resize_pencil_with_keys() {
 	drawing.caret = Point{10, 9}
 	app.dispatch(vtk.Event{key: int(`l`)})
 	assert drawing.caret == Point{11, 9}
+	assert read_cell(drawing, 11, 9) == ArtCell{}
+	app.dispatch(vtk.Event{key: int(`H`)})
+	assert drawing.caret == Point{10, 9}
 	width, height := drawing.strokes.last().tip_span()
 	assert width == 3 && height == 2
 	assert read_cell(drawing, 12, 10).glyph == `#`
@@ -456,6 +461,10 @@ fn test_escape_from_insert_always_enters_normal_and_grid_apply_stays_open() {
 	app.dispatch(vtk.Event{key: int(`l`)})
 	assert drawing.caret == Point{1, 0}
 	assert drawing.strokes.len == 0
+	app.dispatch(vtk.Event{key: int(`l`), shift: true})
+	assert drawing.interaction == .normal
+	assert drawing.caret == Point{2, 0}
+	assert read_cell(drawing, 1, 0).glyph == `#`
 
 	app.after(0, fn [drawing] (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing grid dialog') }
@@ -497,20 +506,20 @@ fn test_layers_sidebar_selects_and_operates_on_the_active_layer() {
 		mut ok := dialog.get_default_button() or { panic('missing Add layer action') }
 		ok.fire()
 	})
-	mut add := drawing.layer_panel.panel.children().last().children()[0]
+	mut add := drawing.layer_panel.panel.children()[3].children()[0]
 	add.fire()
 	app.redraw()
-	assert drawing.layer_panel.list.table_cell(0, 0) == 'Layer 2'
+	assert drawing.layer_panel.list.table_cell(0, 1) == 'Layer 2'
 	assert drawing.layer_panel.list.value == 0
-	row := drawing.layer_panel.list.table_cell_rect(1, 0)
+	row := drawing.layer_panel.list.table_cell_rect(1, 1)
 	app.dispatch(vtk.Event{kind: .mouse, x: row.x, y: row.y, button: .left, pressed: true})
 	assert drawing.active_layer == 0
 	assert !drawing.layer_panel.up.disabled
 	drawing.layer_panel.up.fire()
-	assert drawing.layer_panel.list.table_cell(0, 0) == 'Layer 1'
+	assert drawing.layer_panel.list.table_cell(0, 1) == 'Layer 1'
 	assert drawing.layer_panel.list.value == 0
 	drawing.layer_panel.down.fire()
-	assert drawing.layer_panel.list.table_cell(1, 0) == 'Layer 1'
+	assert drawing.layer_panel.list.table_cell(1, 1) == 'Layer 1'
 
 	app.after(0, fn (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing Delete layer dialog') }
@@ -519,7 +528,7 @@ fn test_layers_sidebar_selects_and_operates_on_the_active_layer() {
 	})
 	drawing.layer_panel.delete.fire()
 	assert drawing.layers.len == 1
-	assert drawing.layer_panel.list.table_cell(0, 0) == 'Layer 2'
+	assert drawing.layer_panel.list.table_cell(0, 1) == 'Layer 2'
 	assert drawing.layer_panel.delete.disabled
 	toggle.fire()
 	app.redraw()
@@ -562,4 +571,81 @@ fn test_merge_visible_layer_copies_rendered_coverage_and_keeps_sources() ! {
 	assert raster.cells[2] == ArtCell{fg: 0xabcdef, coverage: .foreground}
 	assert raster.cells[3] == ArtCell{fg: 0xabcdef, coverage: .foreground}
 	assert decode_drawing(encode_drawing(drawing.document()))! == drawing.document()
+}
+
+fn test_layer_checkboxes_and_active_only_view_keep_export_scopes_separate() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	drawing.page = Page{width: 3, height: 1}
+	drawing.ink = ArtCell{glyph: `A`}
+	drawing.add_stroke([Point{0, 0}])
+	top_id := drawing.add_layer('Top')
+	drawing.ink = ArtCell{glyph: `B`}
+	drawing.add_stroke([Point{1, 0}])
+	drawing_action(mut drawing, .layer_panel, mut app)
+	app.redraw()
+	checkbox := drawing.layer_panel.list.table_cell_rect(1, 0)
+	click := vtk.Event{kind: .mouse, x: checkbox.x, y: checkbox.y, button: .left, pressed: true}
+	app.dispatch(click)
+	assert drawing.active_layer == top_id
+	assert drawing.layer_panel.list.table_cell(1, 0) == '[ ]'
+	app.redraw()
+	assert drawing.raster.cells[0].glyph == ` `
+	app.dispatch(vtk.Event{key: int(vtk.Key.space)})
+	assert drawing.layer_panel.list.table_cell(0, 0) == '[ ]'
+	app.dispatch(vtk.Event{key: int(vtk.Key.space)})
+	app.dispatch(click)
+	assert drawing.layers.all(it.visible)
+	drawing.layer_panel.active_only.set_value(1)
+	app.redraw()
+	assert drawing.raster.cells.map(it.glyph) == [` `, `B`, ` `]
+	assert drawing.layers.all(it.visible)
+
+	mut full := strings.new_builder(4)
+	export_art(mut full, export_document(drawing, false), ExportOptions{})!
+	assert full.str() == 'AB \n'
+	drawing.toggle_layer_visibility(1)
+	mut single := strings.new_builder(4)
+	export_art(mut single, export_document(drawing, true), ExportOptions{})!
+	assert single.str() == ' B \n'
+	assert !drawing.layers[1].visible
+}
+
+fn test_rename_all_layers_validates_and_keeps_stacking_order() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	id := drawing.add_layer('Top')
+	drawing_action(mut drawing, .layer_panel, mut app)
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing rename dialog') }
+		body := dialog.children()[0].children()
+		mut editor := body[1]
+		assert editor.text == 'Top\nLayer 1'
+		mut apply := dialog.get_default_button() or { panic('missing Apply button') }
+		editor.set_text('One name')
+		apply.fire()
+		assert !dialog.is_closed()
+		editor.set_text('Ink\nPaper')
+		apply.fire()
+	})
+	mut rename := drawing.layer_panel.panel.children()[3].children()[1]
+	rename.fire()
+	assert drawing.layers.map(it.name) == ['Paper', 'Ink']
+	assert drawing.active_layer == id
+}
+
+fn test_zero_returns_to_page_origin_but_types_a_digit_in_insert() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	app.redraw()
+	drawing.pan(-10, 5, mut app)
+	assert drawing.origin == Point{-10, 5}
+	app.dispatch(vtk.Event{key: int(`0`)})
+	assert drawing.origin == Point{}
+	app.dispatch(vtk.Event{key: int(`i`)})
+	app.dispatch(vtk.Event{key: int(`0`)})
+	assert read_cell(drawing, 0, 0).glyph == `0`
 }

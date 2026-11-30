@@ -232,16 +232,15 @@ fn (mut deck Deck) save(save_as bool, mut app vtk.App) bool {
 	return true
 }
 
-fn (mut deck Deck) open(mut app vtk.App) {
+fn (mut deck Deck) open(recent ?string, mut app vtk.App) {
 	if deck.dirty && !app.confirm_for(deck.window, 'Unsaved slides',
 		'Discard unsaved changes and open another deck?') {
 		return
 	}
-	path := app.file_pick_for(deck.window, if deck.path == '' {
-		os.getwd()
-	} else {
-		os.dir(deck.path)
-	}) or { return }
+	path := recent or {
+		directory := if deck.path == '' { os.getwd() } else { os.dir(deck.path) }
+		app.file_pick_for(deck.window, directory) or { return }
+	}
 	text := os.read_file(path) or {
 		app.notify(err.msg(), 3000)
 		return
@@ -256,5 +255,6 @@ fn (mut deck Deck) open(mut app vtk.App) {
 	deck.current = 0
 	deck.rebuild_thumbnails(mut app)
 	deck.select(0, mut app)
+	app.remember_recent_file(recent_scope, path)
 	app.notify('Opened ${path}', 1500)
 }

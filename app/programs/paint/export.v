@@ -116,7 +116,7 @@ fn export_art(mut out io.Writer, file DrawingFile, options ExportOptions) ! {
 	// Render in bands so exporting a large page does not allocate a full-page raster.
 	for y := 0; y < file.page.height; y += raster_band_height {
 		height := math.min(raster_band_height, file.page.height - y)
-		raster.render(vtk.Rect{0, y, file.page.width, height}, file, none, .opaque)
+		raster.render(vtk.Rect{0, y, file.page.width, height}, file, none)
 		for dy in 0 .. height {
 			start := dy * file.page.width
 			export_row(mut row, raster.cells[start .. start + file.page.width], options)
@@ -150,7 +150,7 @@ fn export_format_changed(mut c vtk.Ctl, mut _ vtk.App) {
 	form.hint.text = if format == .dos { 'Raw CP437 + VGA color byte per cell.' } else { '' }
 }
 
-fn export_options(drawing &Drawing, mut app vtk.App) ?ExportOptions {
+fn export_options(drawing &Drawing, title string, mut app vtk.App) ?ExportOptions {
 	mut body := vtk.box(true)
 	add_label(mut body, 'Format')
 	mut formats := vtk.combo()
@@ -169,7 +169,7 @@ fn export_options(drawing &Drawing, mut app vtk.App) ?ExportOptions {
 	body.add(mut header)
 	body.add(mut hint)
 	apply := form_buttons(mut body, accept_form)
-	mut window := app.dialog('Export art', mut body)
+	mut window := app.dialog(title, mut body)
 	app.set_default_button(mut window, apply)
 	app.set_focus(formats)
 	accepted := app.modal_for(mut window, drawing.window) == 1
@@ -179,21 +179,29 @@ fn export_options(drawing &Drawing, mut app vtk.App) ?ExportOptions {
 	return ExportOptions{format, ansi.value != 0, utf8_chars.value != 0, header.value != 0}
 }
 
-fn export_dialog(drawing &Drawing, mut app vtk.App) {
-	options := export_options(drawing, mut app) or { return }
+fn export_document(drawing &Drawing, active_layer_only bool) DrawingFile {
+	file := drawing.document()
+	if !active_layer_only { return file }
+	return DrawingFile{...file, layers: file.layers.map(Layer{...it, visible: it.id == file.active_layer})}
+}
+
+fn export_dialog(drawing &Drawing, active_layer_only bool, mut app vtk.App) {
+	title := if active_layer_only { 'Export layer' } else { 'Export art' }
+	options := export_options(drawing, title, mut app) or { return }
 	extension := match options.format {
 		.html { '.html' }
 		.text { if options.ansi { '.ans' } else { '.txt' } }
 		.dos { '.bin' }
 	}
-	path := app.file_save_for(drawing.window, 'Export art', drawing.file_stem() + extension) or { return }
+	suffix := if active_layer_only { '-layer' } else { '' }
+	path := app.file_save_for(drawing.window, title, drawing.file_stem() + suffix + extension) or { return }
 	if path.trim_space() == '' { return }
 	if drawing.path != '' && os.real_path(path) == os.real_path(drawing.path) {
 		app.msgbox_for(drawing.window, 'Cannot export art', 'Choose a different path from the editable drawing.')
 		return
 	}
 	if !common.confirm_replace(mut app, drawing.window, path) { return }
-	file := drawing.document()
+	file := export_document(drawing, active_layer_only)
 	vtk.save_atomic_with(path, fn [file, options] (mut out os.File) ! {
 		export_art(mut out, file, options)!
 	}) or {

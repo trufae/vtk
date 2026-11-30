@@ -156,6 +156,7 @@ pub mut:
 	chart         Chart
 mut:
 	callback_context ?ControlContext
+	prepare_submenu ?Callback
 	parent        ?&Ctl
 	kids          []&Ctl
 	selected_node ?&Ctl

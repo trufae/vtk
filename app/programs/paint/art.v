@@ -463,10 +463,16 @@ fn (mut raster Raster) render_layer(area vtk.Rect, strokes []Stroke, layer int) 
 	}
 }
 
-fn (mut raster Raster) render(area vtk.Rect, file DrawingFile, pending ?Stroke, backdrop Coverage) {
-	reset_cells(mut raster.scratch, area.w * area.h, backdrop)
+@[params]
+struct RenderOptions {
+	backdrop Coverage
+	active_layer_only bool
+}
+
+fn (mut raster Raster) render(area vtk.Rect, file DrawingFile, pending ?Stroke, options RenderOptions) {
+	reset_cells(mut raster.scratch, area.w * area.h, options.backdrop)
 	for layer in file.layers {
-		if !layer.visible { continue }
+		if !layer.visible || (options.active_layer_only && layer.id != file.active_layer) { continue }
 		raster.render_layer(area, file.strokes, layer.id)
 		if stroke := pending {
 			if stroke.layer == layer.id { raster.stroke(stroke) }
