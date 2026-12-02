@@ -1,5 +1,7 @@
 module word
 
+import io.util
+import os
 import vtk
 
 fn test_canceling_save_as_keeps_the_edit_group_open() {
@@ -58,4 +60,51 @@ fn test_text_decorations_from_toolbar_and_format_menu() {
 	strike.fire()
 	assert doc.view.replace_selection('draft')
 	assert doc.view.text == '<s>draft</s>café\n\nfinish'
+}
+
+fn test_wrap_outline_toggles_heading_rows_and_remembers_the_setting() ! {
+	home := util.temp_dir(pattern: 'vtk-word-outline-')!
+	defer { os.rmdir_all(home) or {} }
+	home_key := $if windows { 'USERPROFILE' } $else { 'HOME' }
+	old_home := os.getenv_opt(home_key)
+	os.setenv(home_key, home, true)
+	defer {
+		if value := old_home { os.setenv(home_key, value, true) } else { os.unsetenv(home_key) }
+	}
+
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	window := app.top_window() or { return error('missing Word window') }
+	mut doc := window.context[Document]() or { return error('missing Word document') }
+	view_menu := window.children().filter(it.text == 'View')[0]
+	mut toggle := view_menu.children().filter(it.text.trim_space() == 'Wrap outline')[0]
+	outline := doc.outline.rect()
+	// Leave just one column before the wide character at the edge.
+	prefix := 'x'.repeat(outline.w - 4)
+	doc.view.set_text('# First\n\n# ${prefix}界Tail\n\n# Last heading')
+	update(mut doc)
+	app.redraw()
+	assert doc.outline.wrap_mode() == .none
+	assert app.snapshot().split_into_lines()[outline.y + 2].contains('  Last heading')
+
+	toggle.fire()
+	app.redraw()
+	assert doc.outline.wrap_mode() == .character && doc.view.wrap_mode() == .none
+	assert toggle.text == '✓ Wrap outline' && load_prefs().outline_wrap
+	rows := app.snapshot().split_into_lines()
+	assert rows[outline.y + 2].contains('  界Tail')
+	assert rows[outline.y + 3].contains('  Last heading')
+
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: outline.x + 2, y: outline.y + 2})
+	assert doc.view.caret_position() == '# First\n\n'.len
+	assert app.focused_ctl() == ?&vtk.Ctl(doc.view)
+	app.set_focus(doc.outline)
+	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+	assert doc.view.caret_position() == doc.view.text.len - '# Last heading'.len
+
+	toggle.fire()
+	app.redraw()
+	assert doc.outline.wrap_mode() == .none && !load_prefs().outline_wrap
+	assert app.snapshot().split_into_lines()[outline.y + 2].contains('  Last heading')
 }

@@ -241,33 +241,37 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		.table { app.draw_table(mut c, fg, bg) }
 		.tree {
 			app.screen.set_clip(c.content_rect())
-			rows := c.tree_rows()
-			for i, row in rows {
-				if same_ctl(c.selected_node, row.node) {
+			layout := c.tree_layout()
+			height := layout.height()
+			for i in 0 .. height {
+				if same_ctl(c.selected_node, layout.line(i).row.node) {
 					c.scroll_into_view(i, c.h)
 					break
 				}
 			}
-			c.top = clamp(c.top, 0, rows.len - c.h)
-			for i := c.top; i < rows.len && i < c.top + c.h; i++ {
-				row := rows[i]
+			c.top = clamp(c.top, 0, height - c.h)
+			for i := c.top; i < height && i < c.top + c.h; i++ {
+				line := layout.line(i)
+				row := line.row
+				y := c.y + i - c.top
 				rowbg := if same_ctl(c.selected_node, row.node) {
 					if focused { t.focus_bg } else { t.sel_bg }
 				} else {
 					bg
 				}
 				rowfg := if same_ctl(c.selected_node, row.node) { if focused { t.focus_fg } else { t.sel_fg } } else { fg }
-				app.screen.fill(Rect{c.x, c.y + i - c.top, c.w, 1}, ` `, rowfg, rowbg)
-				if row.node.kids.len > 0 {
-					app.screen.text(c.x + row.depth * 2, c.y + i - c.top, if row.node.expanded {
+				app.screen.fill(Rect{c.x, y, c.w, 1}, ` `, rowfg, rowbg)
+				if !line.continued && row.node.kids.len > 0 {
+					app.screen.text(c.x + row.depth * 2, y, if row.node.expanded {
 						'▾'
 					} else {
 						'▸'
 					}, rowfg, rowbg, 0)
 				}
-				app.screen.text(c.x + row.depth * 2 + 2, c.y + i - c.top, row.node.text, rowfg, rowbg, 0)
+				indent := row.text_indent()
+				app.screen.aligned_text(c.x + indent, y, c.w - indent - int(c.scrollbar), line.text, .left, rowfg, rowbg, 0)
 			}
-			app.draw_scrollbar(c, rows.len, c.h, 0)
+			app.draw_scrollbar(c, height, c.h, 0)
 		}
 		.tabs {
 			app.draw_tabs(mut c, fg, bg)
@@ -326,7 +330,7 @@ fn (c &Ctl) scroll_position() int {
 fn (mut c Ctl) scroll_dimensions() (int, int) {
 	match c.kind {
 		.table { return c.row_count, max(1, c.h - 1) }
-		.tree { return c.tree_rows().len, c.h }
+		.tree { return c.tree_layout().height(), c.h }
 		.multiline, .markdown { return c.editor_rows().len, c.editor_height() }
 		.terminal {
 			if term := c.term { return term.history_size() + c.h, c.h }

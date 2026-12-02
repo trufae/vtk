@@ -58,10 +58,8 @@ fn file_select(mut list Ctl, mut _ App) {
 fn file_picker_mouse_row(list &Ctl, e Event) ?&Ctl {
 	if e.button != .left || !e.pressed || e.motion || !list.content_rect().contains(e.x, e.y) { return none }
 	if list.scrollbar && e.x == list.x + list.w - 1 { return none }
-	rows := list.tree_rows()
-	at := list.top + e.y - list.y
-	if at < 0 || at >= rows.len { return none }
-	return rows[at].node
+	line := list.tree_line_at(e.y) or { return none }
+	return line.row.node
 }
 
 // Clicking the selected row opens it: folders are entered, files are accepted.

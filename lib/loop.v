@@ -962,13 +962,11 @@ fn (mut app App) mouse(e Event) {
 			}
 		}
 		.tree {
-			rows := c.tree_rows()
-			at := c.top + e.y - c.y
-			if at >= 0 && at < rows.len {
-				mut node := rows[at].node
+			if line := c.tree_line_at(e.y) {
+				mut node := line.row.node
 				c.selected_node = node
 				node.expanded = !node.expanded
-				c.scroll_hold = false
+				c.scroll_hold = line.continued
 				c.fire()
 			}
 		}

@@ -28,6 +28,7 @@ enum Cmd {
 	find
 	find_replace
 	toggle_outline
+	toggle_outline_wrap
 	toggle_source
 	toggle_read_only
 	toggle_vim
@@ -129,6 +130,7 @@ fn changed(mut c vtk.Ctl, mut app vtk.App) {
 struct Prefs {
 mut:
 	outline_hidden bool
+	outline_wrap   bool
 	toolbar_hidden bool
 	mode           vtk.MarkdownMode
 	wrap           vtk.TextWrapMode
@@ -171,6 +173,7 @@ fn load_prefs() Prefs {
 		value := raw_value.trim_space()
 		match name.trim_space() {
 			'outline_hidden' { prefs.outline_hidden = value == '1' }
+			'outline_wrap' { prefs.outline_wrap = value == '1' }
 			'toolbar_hidden' { prefs.toolbar_hidden = value == '1' }
 			'mode' { prefs.mode = markdown_mode_from_int(value.int()) }
 			'wrap' { prefs.wrap = wrap_mode_from_int(value.int()) }
@@ -194,6 +197,7 @@ fn load_prefs() Prefs {
 fn save_prefs(doc &Document) {
 	lines := [
 		'outline_hidden = ${int(doc.outline.hidden)}',
+		'outline_wrap = ${int(doc.outline.wrap_mode() == .character)}',
 		'toolbar_hidden = ${int(doc.toolbar.hidden)}',
 		'mode = ${int(doc.view.md.mode)}',
 		'wrap = ${int(doc.view.wrap_mode())}',
@@ -206,7 +210,8 @@ fn save_prefs(doc &Document) {
 	os.write_file(prefs_file(), lines.join('\n') + '\n') or { return }
 }
 
-const view_entries = [MenuEntry{'Outline', .toggle_outline}, MenuEntry{'Toolbar', .toggle_toolbar},
+const view_entries = [MenuEntry{'Outline', .toggle_outline}, MenuEntry{'Wrap outline', .toggle_outline_wrap},
+	MenuEntry{'Toolbar', .toggle_toolbar},
 	MenuEntry{'Source', .toggle_source}, MenuEntry{'Read only', .toggle_read_only},
 	MenuEntry{'Vim mode', .toggle_vim}]
 const wrap_entries = [MenuEntry{'Disabled', .wrap_none}, MenuEntry{'Character', .wrap_character},
@@ -224,8 +229,8 @@ fn ticked(name string, on bool) string {
 
 fn sync_view_menu(mut doc Document) {
 	mode := doc.view.md.mode
-	shown := [!doc.outline.hidden, !doc.toolbar.hidden, mode in [.source, .source_read],
-		mode in [.read, .source_read], doc.view.vim.enabled]
+	shown := [!doc.outline.hidden, doc.outline.wrap_mode() == .character, !doc.toolbar.hidden,
+		mode in [.source, .source_read], mode in [.read, .source_read], doc.view.vim.enabled]
 	for i, mut item in doc.view_items {
 		item.text = ticked(view_entries[i].label, shown[i])
 	}
@@ -477,6 +482,9 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 		.find { find_dialog(mut doc, mut app, false) }
 		.find_replace { find_dialog(mut doc, mut app, true) }
 		.toggle_outline { doc.outline.hidden = !doc.outline.hidden }
+		.toggle_outline_wrap {
+			doc.outline.set_wrap_mode(if doc.outline.wrap_mode() == .none { .character } else { .none })
+		}
 		.toggle_source {
 			mode := match doc.view.md.mode {
 				.edit { vtk.MarkdownMode.source }
@@ -532,7 +540,7 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 	sync_wrap_menu(mut doc)
 	sync_page_menu(mut doc)
 	sync_align_menu(mut doc)
-	if cmd in [.toggle_outline, .toggle_source, .toggle_read_only, .toggle_vim,
+	if cmd in [.toggle_outline, .toggle_outline_wrap, .toggle_source, .toggle_read_only, .toggle_vim,
 		.line_numbers, .ruler_top, .ruler_left, .wrap_none, .wrap_character, .wrap_word, .page_width,
 		.toggle_toolbar] {
 		save_prefs(doc)
@@ -633,6 +641,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	doc.view.md.ruler_left = prefs.ruler_left
 	doc.view.md.column_width = prefs.page_width
 	doc.outline.hidden = prefs.outline_hidden
+	doc.outline.set_wrap_mode(if prefs.outline_wrap { .character } else { .none })
 	doc.outline.set_context(doc)
 	doc.outline.changed = outline_hit
 	mut body := vtk.box(true)

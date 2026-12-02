@@ -198,15 +198,17 @@ pub fn (mut s Screen) text(x int, y int, text string, fg int, bg int, attr int) 
 	}
 }
 
-fn (s &Screen) line_width(text string) int {
-	mut end := text.len
+fn first_screen_line(text string) string {
 	for i in 0 .. text.len {
 		if text[i] == `\n` || text[i] == `\r` {
-			end = i
-			break
+			return text.substr_unsafe(0, i)
 		}
 	}
-	line := text.substr_unsafe(0, end)
+	return text
+}
+
+fn (s &Screen) line_width(text string) int {
+	line := first_screen_line(text)
 	if !s.ascii { return text_width(line) }
 	mut width := 0
 	for _ in line.runes_iterator() { width++ }

@@ -31,7 +31,9 @@ configured `md.tab_width` and recompute their stops on each display row.
 The default remains no wrapping for multiline controls and character wrapping
 for Markdown. Existing `wrap` and `md.no_wrap` flags remain supported. Entries
 are single-line controls and reject wrapping modes. VTK Word's View menu offers
-all three modes and stores its View settings in `~/.vtk-word.ini`. VTK Vim accepts
+all three modes for the document. **View → Wrap outline** toggles character
+wrapping for headings in the left sidebar, which start on one line each.
+Word stores these settings in `~/.vtk-word.ini`. VTK Vim accepts
 `:set nowrap`, `:set wrap` / `charwrap`, and
 `:set wordwrap`. The widgets example's Text tab demonstrates word wrapping.
 Rendered Markdown tables retain their separate column layout and wrapping.

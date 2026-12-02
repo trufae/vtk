@@ -11,12 +11,19 @@ pub enum TextWrapMode {
 
 // Keep wrap/md.no_wrap source compatible; the setter controls all three modes.
 pub fn (c &Ctl) wrap_mode() TextWrapMode {
-	if c.kind !in [.multiline, .markdown] || !(c.wrap || (c.kind == .markdown && !c.md.no_wrap)) { return .none }
+	if c.kind !in [.multiline, .markdown, .tree] || !(c.wrap || (c.kind == .markdown && !c.md.no_wrap)) { return .none }
 	return if c.wrap_words { .word } else { .character }
 }
 
 pub fn (mut c Ctl) set_wrap_mode(mode TextWrapMode) bool {
-	if c.destroyed || c.kind !in [.multiline, .markdown] { return false }
+	if c.destroyed || c.kind !in [.multiline, .markdown, .tree] { return false }
+	if c.kind == .tree {
+		if mode == .word { return false }
+		if mode != c.wrap_mode() {
+			c.top = 0
+			c.scroll_hold = false
+		}
+	}
 	c.wrap = mode != .none
 	c.wrap_words = mode == .word
 	if c.kind == .markdown { c.md.no_wrap = mode == .none }
