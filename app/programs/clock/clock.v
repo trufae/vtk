@@ -221,7 +221,7 @@ fn menu_item(mut menu vtk.Ctl, clock &Clock, title string, id ClockAction, optio
 fn new_clock(mut app vtk.App) &Clock {
 	mut clock := &Clock{
 		theme: app.theme
-		window: app.window('VTK Clock', window_width, window_height)
+		window: app.window('VTK Clock', window_width, window_height, application_id: 'vtk.clock')
 		// The preferred canvas fits inside the smallest window.
 		dial: vtk.canvas(minimum_width - 2, minimum_height - 4, paint_dial)
 		status: vtk.statusbar('')

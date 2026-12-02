@@ -625,7 +625,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 		path: path
 		saved: text
 		standalone: standalone
-		window: app.window('VTK Word', 78, 24)
+		window: app.window('VTK Word', 78, 24, application_id: 'vtk.word')
 		view: vtk.markdown(text)
 		outline: vtk.tree()
 		status: vtk.statusbar('')

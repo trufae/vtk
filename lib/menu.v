@@ -41,10 +41,13 @@ pub fn (mut c Ctl) menu_separator() {
 }
 
 pub fn (mut app App) open_menu(owner &Ctl, x int, y int) {
-	if !owner.visible() { return }
-	if w := owner.owner_window() {
-		if !same_app(w.app, &app) || app.blocker(w) != none { return }
-	}
+	window := owner.owner_window()
+	if !owner.visible() || app.blocker(window) != none { return }
+	if w := window { if !same_app(w.app, &app) { return } }
+	app.show_menu(owner, x, y)
+}
+
+fn (mut app App) show_menu(owner &Ctl, x int, y int) {
 	app.close_popups()
 	app.push_menu(owner, x, y)
 }
@@ -160,7 +163,9 @@ pub fn (mut app App) close_popups() {
 
 fn (app &App) can_access_popup(popup &Ctl) bool {
 	owner := popup.popup_owner or { return false }
-	return owner.visible() && app.can_access(owner)
+	if !owner.visible() || !app.can_access(owner) { return false }
+	if w := owner.owner_window() { return app.blocker(w) == none }
+	return true
 }
 
 fn (mut app App) layout_popups() {
@@ -356,7 +361,7 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 	}
 	if app.desktop_count > 1 {
 		mut desktops := menu.add_menu('Move to desktop')
-		desktops.disabled = w.modal
+		desktops.disabled = w.is_modal()
 		for desktop_id in 1 .. app.desktop_count + 1 {
 			mut item := desktops.menu_item('Desktop ${desktop_id}', window_desktop_action)
 			item.link = &w
@@ -364,7 +369,7 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 			item.disabled = desktop_id == w.desktop_id
 		}
 	}
-	app.open_menu(menu, x, y)
+	app.show_menu(menu, x, y)
 	if y == app.bar_y() && app.bar_height() > 0 && app.popups.len > 0 {
 		app.popup_at_bar = true
 		app.layout_popups()

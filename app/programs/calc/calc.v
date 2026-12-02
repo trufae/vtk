@@ -246,7 +246,7 @@ fn menu_item(mut menu vtk.Ctl, calc &Calculator, title string, id CalcAction, op
 fn new_calculator(mut app vtk.App) &Calculator {
 	mut calc := &Calculator{
 		theme: app.theme
-		window: app.window('VTK Calc', window_width, window_height)
+		window: app.window('VTK Calc', window_width, window_height, application_id: 'vtk.calc')
 		display: vtk.canvas(window_width - 2, 2, paint_display)
 	}
 	calc.window.set_size_limits(window_width, window_height, 0, 0)

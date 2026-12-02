@@ -2,17 +2,137 @@ module vtk
 
 import os
 
+fn test_explicit_modal_scopes_control_window_and_desktop_input() {
+	for scope in [ModalScope.window, .application, .desktop, .screen] {
+		mut app := new_app()
+		defer { app.fini() }
+		app.set_desktop_count(2)
+		app.register('Test launcher', fn (mut app App) { app.clipboard_set('launched') })
+		mut owner := app.window('Owner', 24, 6, application_id: 'editor')
+		mut peer := app.window('Peer', 24, 6, application_id: 'editor')
+		mut other := app.window('Peer', 24, 6, application_id: 'browser')
+		mut remote := app.window('Remote', 24, 6, application_id: 'editor')
+		assert app.move_window_to_desktop(mut remote, 2)
+		mut dialog := app.window('Dialog', 24, 6)
+		mut owner_field := entry('', 0)
+		mut peer_field := entry('', 0)
+		mut other_field := entry('', 0)
+		mut remote_field := entry('', 0)
+		owner.add(mut owner_field)
+		peer.add(mut peer_field)
+		other.add(mut other_field)
+		remote.add(mut remote_field)
+		app.set_focus(owner_field)
+		app.after(0, fn [scope, owner, peer, other, remote] (mut app App) {
+			mut modal := app.top_window() or { panic('expected modal window') }
+			assert (modal.get_modal_scope() or { panic('expected modal scope') }) == scope
+			assert same_ctl(modal.get_modal_owner(), owner)
+			desktop_locked := scope in [.desktop, .screen]
+			for i, w in [owner, peer, other] {
+				blocked := i == 0 || desktop_locked || (i == 1 && scope == .application)
+				app.set_focus(w.kids[0])
+				app.dispatch(Event{key: int(`x`)})
+				assert (w.kids[0].text == '') == blocked
+			}
+			for trigger in [
+				Event{kind: .mouse, button: .left, pressed: true, x: 1, y: app.bar_y()},
+				Event{key: int(`0`), ctrl: true},
+				Event{key: int(Key.f10), ctrl: true},
+				Event{key: int(`a`), alt: true},
+			] {
+				app.dispatch(trigger)
+				assert (app.app_popup == none) == (scope == .screen)
+				if scope != .screen { app.dispatch(Event{key: int(Key.enter)}) }
+				assert app.popups.len == 0
+			}
+			assert (app.clipboard_text() == 'launched') == (scope != .screen)
+			app.dispatch(Event{kind: .mouse, button: .right, pressed: true, x: app.width - 1, y: 1})
+			assert (app.popups.len == 0) == desktop_locked
+			app.close_popups()
+			assert app.switch_desktop(2) == !desktop_locked
+			if !desktop_locked {
+				assert app.get_active_desktop() == 2
+				app.dispatch(Event{kind: .paste, text: 'remote input'})
+				assert (remote.kids[0].text == '') == (scope == .application)
+				app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: remote.x, y: remote.y})
+				assert app.get_active_desktop() == if scope == .application { 1 } else { 2 }
+			}
+			modal.dialog_result = 1
+			assert app.close(mut modal)
+		})
+		assert app.modal_for(mut dialog, owner, scope: scope) == 1
+		assert dialog.get_modal_scope() == none && dialog.get_modal_owner() == none
+		app.dispatch(Event{key: int(`0`), ctrl: true})
+		assert app.app_popup != none
+		app.close_popups()
+		assert app.switch_desktop(1)
+		app.set_focus(owner_field)
+		app.dispatch(Event{key: int(`x`)})
+		assert owner_field.text == 'x'
+	}
+}
+
+fn test_ownerless_application_modal_blocks_new_windows_and_supports_nested_dialogs() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut document := app.window('Document', 30, 8, application_id: 'editor')
+	mut outside := app.window('Outside', 30, 8)
+	mut body := box(true)
+	mut dialog := app.dialog('Application modal', mut body, application_id: 'editor')
+	app.after(0, fn [mut document, mut outside] (mut app App) {
+		mut outer := app.top_window() or { panic('expected application modal') }
+		assert outer.get_modal_owner() == none
+		mut peer := app.window('New editor window', 30, 8, application_id: 'editor')
+		app.always_on_top(mut peer, true)
+		assert same_ctl(app.top_window(), outer)
+		app.raise(mut outside)
+		// The pinned peer and its modal remain stacked together.
+		assert app.blocker(outside) == none
+		app.always_on_top(mut peer, false)
+		app.raise(mut outside)
+		assert same_ctl(app.top_window(), outside)
+		mut nested := app.window('Window modal', 24, 6)
+		app.after(0, fn [outer, mut document] (mut app App) {
+			mut inner := app.top_window() or { panic('expected window modal') }
+			assert same_ctl(app.blocker(document), outer) && same_ctl(app.blocker(outer), inner)
+			app.raise(mut document)
+			assert same_ctl(app.top_window(), inner)
+			assert app.close(mut inner)
+		})
+		app.modal_for(mut nested, outer, scope: .window)
+		assert same_ctl(app.blocker(peer), outer)
+		assert app.close(mut outer)
+	})
+	app.modal_for(mut dialog, none, scope: .application)
+	assert app.blocker(document) == none
+}
+
+fn test_detaching_modal_owner_releases_scope_and_ends_the_dialog_loop() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut owner := app.window('Owner', 30, 8)
+	mut dialog := app.window('Modal', 24, 6)
+	app.after(0, fn [mut owner] (mut _ App) { owner.detach() })
+	app.after(150, fn (mut app App) { app.quit() })
+	dialog.dialog_result = 7
+	assert app.modal_for(mut dialog, owner, scope: .application) == -1
+	assert dialog.get_modal_scope() == none && dialog.get_modal_owner() == none && app.is_running()
+}
+
 fn close_nested_modal(mut app App) {
 	mut child := app.top_window() or { panic('expected a window') }
-	assert child.modal && child.modal_parent != none
+	assert child.is_modal() && child.modal_parent != none
 	assert same_ctl(app.blocker(child.modal_parent), child)
 	assert same_ctl(app.blocker(app.windows[0]), child)
+	app.dispatch(Event{key: int(`0`), ctrl: true})
+	assert app.app_popup == none
 	app.close(mut child)
 }
 
 fn check_settings_modality(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
-	assert settings.text == 'Settings' && settings.modal && settings.modal_owner == none
+	assert settings.text == 'Settings' && settings.modal_owner == none
+	assert (settings.get_modal_scope() or { panic('expected modal scope') }) == .screen
 	assert app.drag == none && app.scroll_drag == none && app.placement == none
 	assert app.popups.len == 0
 	app.redraw()
@@ -34,7 +154,8 @@ fn check_settings_modality(mut app App) {
 	mut created := app.window('New window', 24, 6)
 	mut field := entry('unchanged', 0)
 	created.add(mut field)
-	assert same_ctl(app.blocker(created), settings) && same_ctl(app.top_window(), settings)
+	assert same_ctl(app.blocker(created), settings)
+	assert same_ctl(app.top_window(), settings), '${app.windows}'
 	assert app.bar_windows().last() == created
 	app.always_on_top(mut created, true)
 	app.set_focus(field)
@@ -47,9 +168,9 @@ fn check_settings_modality(mut app App) {
 	assert app.popups.len == 0 && same_ctl(app.top_window(), settings)
 	app.minimize(mut settings)
 	assert !settings.minimized && same_ctl(app.blocker(created), settings)
-	mut nested := app.window('Nested application modal', 24, 6)
+	mut nested := app.window('Nested desktop modal', 24, 6)
 	app.after(0, close_nested_modal)
-	app.modal_for(mut nested, none)
+	app.modal_for(mut nested, none, scope: .desktop)
 	assert same_ctl(app.blocker(created), settings) && same_ctl(app.top_window(), settings)
 	app.close(mut created)
 	app.close(mut settings)

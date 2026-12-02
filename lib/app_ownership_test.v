@@ -167,7 +167,7 @@ fn test_modal_dialogs_reject_foreign_controls_without_entering_the_loop() {
 	first.dirty, second.dirty = false, false
 	assert second.modal_for(mut foreign, local) == -1
 	assert second.modal_for(mut local, owner) == -1
-	assert !foreign.modal && !local.modal && second.running
+	assert !foreign.is_modal() && !local.is_modal() && second.running
 	assert foreign.dialog_result == 42 && local.dialog_result == 42
 	actions := [
 		fn (mut app App, owner &Ctl) { app.msgbox_for(owner, 'Message', 'Text') },

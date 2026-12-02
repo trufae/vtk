@@ -3,8 +3,22 @@ module vtk
 import math
 import v.vmod
 
+pub enum ModalScope {
+	window
+	application
+	desktop
+	screen
+}
+
+@[params]
+pub struct ModalOptions {
+pub:
+	// Defaults to window scope with an owner, or screen scope without one.
+	scope ?ModalScope
+}
+
 fn (app &App) can_own_dialog(owner ?&Ctl) bool {
-	if window_owner := owner { return app.can_manage(window_owner) }
+	if w := owner { return w.kind == .window && same_app(w.app, app) && !w.closed }
 	return true
 }
 
@@ -21,10 +35,10 @@ fn dialog_button(text string, accepted bool) &Ctl {
 	return c
 }
 
-pub fn (mut app App) dialog(title string, mut body Ctl) &Ctl {
+pub fn (mut app App) dialog(title string, mut body Ctl, options WindowOptions) &Ctl {
 	body.measure()
 	area := app.work_area()
-	mut w := app.window(title, math.min(app.width, math.max(24, body.pw + 4)), math.min(area.h, math.max(6, body.ph + 4)))
+	mut w := app.window(title, math.min(app.width, math.max(24, body.pw + 4)), math.min(area.h, math.max(6, body.ph + 4)), options)
 	w.x = math.max(0, (app.width - w.w) / 2)
 	w.y = area.y + math.max(0, (area.h - w.h) / 2)
 	w.dismissable = true
@@ -34,38 +48,121 @@ pub fn (mut app App) dialog(title string, mut body Ctl) &Ctl {
 	return w
 }
 
-pub fn (mut app App) modal_for(mut dialog Ctl, owner ?&Ctl) int {
-	if !app.can_manage(&dialog) || dialog.modal || !app.can_own_dialog(owner) { return -1 }
+fn (mut app App) begin_modal(mut dialog Ctl, owner ?&Ctl, scope ModalScope) bool {
+	if !app.can_own_dialog(&dialog) || dialog.is_modal() || !app.can_own_dialog(owner)
+		|| dialog.hidden || dialog.disabled || (scope == .window && owner == none) { return false }
+	mut parent := app.blocker(owner)
+	if owner == none && scope == .application { parent = app.blocker(&dialog) }
+	if parent != none && parent.has_modal_ancestor(&dialog) { return false }
 	if window_owner := owner {
-		if window_owner.has_modal_ancestor(&dialog) { return -1 }
+		if window_owner.has_modal_ancestor(&dialog) { return false }
 		dialog.desktop_id = window_owner.desktop_id
 	}
+	if scope in [.desktop, .screen] || app.blocker(none) != none { dialog.desktop_id = app.active_desktop }
 	app.close_popups()
 	app.drag = none
 	app.scroll_drag = none
 	if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
-	dialog.modal_parent = app.blocker(owner)
+	app.title_click = none
+	app.clear_wheel()
+	app.next_modal_order++
+	dialog.modal_order = app.next_modal_order
+	dialog.modal_parent = parent
 	dialog.modal_owner = owner
-	dialog.modal = true
+	dialog.modal_scope = scope
 	dialog.dismissable = true
-	top := dialog.always_on_top
-	old_focus := app.focus
-	dialog.always_on_top = true
+	dialog.minimized = false
 	app.raise(mut dialog)
+	app.enforce_modal_input()
+	return true
+}
+
+// modal_for runs a dialog until it closes and returns its dialog_result.
+pub fn (mut app App) modal_for(mut dialog Ctl, owner ?&Ctl, options ModalOptions) int {
+	scope := options.scope or { if owner == none { ModalScope.screen } else { ModalScope.window } }
+	old_focus := app.focus
+	if !app.begin_modal(mut dialog, owner, scope) { return -1 }
+	order := dialog.modal_order
+	if order == 0 { return -1 }
 	$if vtk_snapshot ? {
 		if app.running && !dialog.closed { app.print_snapshot() }
 	} $else {
-		for app.running && !dialog.closed { app.advance(if app.driver.active { -1 } else { 20 }) }
+		for app.running && !dialog.closed && dialog.modal_order == order {
+			app.advance(if app.driver.active { -1 } else { 20 })
+		}
 	}
-	dialog.modal = false
-	dialog.modal_owner = none
-	dialog.modal_parent = none
-	dialog.always_on_top = top
+	cancelled := !dialog.closed && dialog.modal_order != order
+	if dialog.modal_order == order && same_app(dialog.app, &app) { dialog.clear_modality() }
 	if old := old_focus {
-		if old.visible() { app.set_focus(old) }
+		if same_ctl(old.owner_window(), app.input_window()) { app.set_focus(old) }
 	}
 	app.dirty = true
-	return dialog.dialog_result
+	return if cancelled { -1 } else { dialog.dialog_result }
+}
+
+fn (mut w Ctl) clear_modality() {
+	w.modal_scope = none
+	w.modal_order = 0
+	w.modal_owner, w.modal_parent = none, none
+}
+
+fn (mut app App) clear_modal_dependents(w &Ctl) {
+	for mut dialog in app.windows {
+		if same_ctl(dialog.modal_owner, w) || same_ctl(dialog.modal_parent, w) {
+			dialog.clear_modality()
+			app.clear_modal_dependents(dialog)
+		}
+	}
+}
+
+fn (app &App) blocker(w ?&Ctl) ?&Ctl {
+	mut result := ?&Ctl(none)
+	mut order := u64(0)
+	for d in app.windows {
+		if d.modal_order <= order || !d.blocks(w) { continue }
+		result, order = d, d.modal_order
+	}
+	return result
+}
+
+fn (w &Ctl) active_modal_scope() ?ModalScope {
+	if w.closed || w.minimized { return none }
+	return w.modal_scope
+}
+
+fn (app &App) start_menu_blocked() bool {
+	for w in app.windows {
+		scope := w.active_modal_scope() or { continue }
+		if scope == .screen { return true }
+	}
+	return false
+}
+
+fn (d &Ctl) blocks(w ?&Ctl) bool {
+	scope := d.active_modal_scope() or { return false }
+	// Only a newer modal can block an active modal, even when scopes overlap.
+	if w != none && w.modal_order >= d.modal_order { return false }
+	return match scope {
+		.window { w != none && same_ctl(d.modal_owner, w) }
+		.application { w != none && d.modal_application() == w.modal_application() }
+		.desktop, .screen { true }
+	}
+}
+
+fn (w &Ctl) modal_application() string {
+	if owner := w.modal_owner { return owner.modal_application() }
+	return w.application_id
+}
+
+fn (w &Ctl) has_modal_ancestor(ancestor &Ctl) bool {
+	if w == ancestor { return true }
+	if owner := w.modal_owner {
+		if owner.has_modal_ancestor(ancestor) { return true }
+	}
+	if parent := w.modal_parent {
+		if !same_ctl(w.modal_owner, parent) { return parent.has_modal_ancestor(ancestor) }
+	}
+	return false
 }
 
 fn dialog_body(body string) &Ctl {

@@ -15,6 +15,12 @@ to bring one forward, `app.move(mut window, x, y)` to reposition it, and
 `app.minimize`, `app.maximize`, `app.restore`, and `app.always_on_top` act
 on individual windows. `app.tile()` and `app.cascade()` arrange the workspace.
 
+On a shared VTK desktop, give each program an `application_id` and use it
+when creating each of its windows, for example
+`app.window('Document', 78, 24, application_id: 'my.editor')`. Windows with
+the same ID are grouped within that `vtk.App`. Windows created without an
+ID share the default group, which is sufficient for standalone apps.
+
 Windows drag by their title, resize from the frame and support minimize,
 maximize, restore, tile, cascade, size limits and always-on-top ordering.
 Double-click a title to maximize the window. Double-click again to restore it.
@@ -76,9 +82,9 @@ repeating callbacks on the event-loop thread. Save the returned ID for
 
 ## Dialogs
 
-Pass a window as `owner` to make a dialog modal to that window. Pass `none` to
-block input across the app while the dialog is open. Built-in dialogs run a
-nested event loop until dismissed.
+Built-in dialogs run a nested event loop until dismissed. With a window as
+`owner` they block that window. With `none` they block the entire VTK screen,
+including Start.
 
 | Call on `app` | Result |
 | --- | --- |
@@ -104,8 +110,8 @@ fn ask_name(mut button vtk.Ctl, mut app vtk.App) {
 }
 ```
 
-`app.prompt` and `app.msgbox` use the top window as owner. `app.confirm_quit()`
-prompts before requesting quit. Settings is application-modal.
+`app.prompt` and `app.msgbox` use the top window as owner. Settings and the
+confirmation from `app.confirm_quit()` are screen-modal.
 
 Both file dialogs leave the working directory unchanged. The save dialog
 returns a path for the caller to write and leaves overwrite confirmation to
@@ -118,9 +124,21 @@ editor keeps five paths in `vtk.ini`, and Files shows the combined list.
 
 For a custom dialog, build a control subtree and pass it to
 `app.dialog(title, mut body)`. Register a default button with
-`app.set_default_button(mut dialog, button)` and call
-`app.modal_for(mut dialog, owner)` to run the dialog and read its
-`dialog_result`. A button callback can set that value and close the dialog.
+`app.set_default_button(mut dialog, button)`. A button callback can set
+`dialog.dialog_result` and close the dialog. `app.modal_for` returns that
+result when the dialog closes.
+
+| Scope | Input blocked while the dialog is open |
+| --- | --- |
+| `app.modal_for(mut dialog, owner, scope: .window)` | The owner window. |
+| `app.modal_for(mut dialog, owner, scope: .application)` | All windows with the owner's application ID, across virtual desktops. Other applications and desktop controls remain usable. |
+| `app.modal_for(mut dialog, none, scope: .desktop)` | All windows and desktop controls, including virtual desktop switching. The Start button and its shortcuts remain usable. |
+| `app.modal_for(mut dialog, none, scope: .screen)` | All windows and desktop controls, including the Start button and its shortcuts. |
+
+Omit `scope` to use `.window` with an owner or `.screen` without one.
+For an ownerless application-modal dialog, set its `application_id` when
+calling `app.window` or `app.dialog`. Desktop and screen modals can also take
+an owner so closing the owner closes the dialog.
 
 ## Settings and themes
 
@@ -178,9 +196,10 @@ last remaining desktop.
 The window's `[=]` menu, also available from its appbar button, has a **Move to
 desktop** submenu when multiple desktops exist. Moving a window leaves the
 current desktop active. Raising an existing window on another desktop switches
-to it. Owned modal dialogs follow their owner. Application-modal dialogs prevent
-switching until dismissed. Tiling, cascading and shared-edge resizing keep
-desktops independent.
+to it. Owned modal dialogs follow their owner when the owner moves. Activating
+a blocked window brings its modal dialog forward, switching to the dialog's
+desktop if necessary. Desktop and screen modals prevent switching until dismissed.
+Tiling, cascading and shared-edge resizing keep desktops independent.
 
 ```v
 app.set_desktop_count(4)
@@ -198,7 +217,7 @@ requests return false. The default count is one.
 Set `app.clock_clicked` to handle clock presses in the desktop bar. The callback
 receives the mouse event and app. It receives one event per left, middle, or
 right press with zero-based screen coordinates. It works at either bar position
-while the clock is visible, and it respects application-modal dialogs.
+while the clock is visible, and it respects desktop and screen modals.
 
 ```v
 app.clock_clicked = fn (event vtk.Event, mut app vtk.App) {

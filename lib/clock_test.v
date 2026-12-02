@@ -57,7 +57,7 @@ fn test_clock_clicks_match_visible_clock_on_narrow_screens_and_respect_modals() 
 	mut app := new_app()
 	app.clock_clicked = clock_record
 	mut modal := app.window('Modal', 30, 8)
-	modal.modal = true
+	assert app.begin_modal(mut modal, none, .desktop)
 	app.dispatch(Event{ kind: .mouse, x: app.width - 1, y: app.bar_y(), button: .left, pressed: true })
 	assert app.notices.len == 0
 }

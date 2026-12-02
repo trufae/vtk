@@ -13,13 +13,26 @@ pub enum TileSide {
 	bottom
 }
 
-pub fn (mut app App) window(title string, width int, height int) &Ctl {
+@[params]
+pub struct WindowOptions {
+pub:
+	// Windows with the same ID in this App form one application.
+	application_id string
+}
+
+pub fn (mut app App) window(title string, width int, height int, options WindowOptions) &Ctl {
 	offset := (app.windows.count(it.desktop_id == app.active_desktop && !it.closed) * 2) % 10
 	app.next_window_order++
-	mut w := &Ctl{ kind: .window, app: app, desktop_id: app.active_desktop, text: title, x: 2 + offset, y: 1 + offset / 2, w: max(minimum_window_width, width), h: max(minimum_window_height, height), min_w: minimum_window_width, min_h: minimum_window_height, window_order: app.next_window_order }
+	mut w := &Ctl{ kind: .window, app: app, application_id: options.application_id, desktop_id: app.active_desktop, text: title, x: 2 + offset, y: 1 + offset / 2, w: max(minimum_window_width, width), h: max(minimum_window_height, height), min_w: minimum_window_width, min_h: minimum_window_height, window_order: app.next_window_order }
 	w.fit_window(app.work_area())
 	app.windows << w
-	app.raise(mut w)
+	if mut modal := app.blocker(w) {
+		if app.on_desktop(modal) { app.raise(mut modal) }
+	} else {
+		app.raise(mut w)
+	}
+	app.sources_dirty = true
+	app.dirty = true
 	return w
 }
 
@@ -44,26 +57,12 @@ fn (w &Ctl) on_frame(x int, y int) bool {
 	return x == w.x || x == w.x + w.w - 1 || y == w.y || y == w.y + w.h - 1
 }
 
-fn (app &App) blocker(w ?&Ctl) ?&Ctl {
-	desktop_id := if w == none { app.active_desktop } else { w.desktop_id }
+fn (app &App) input_window() ?&Ctl {
 	for i := app.windows.len - 1; i >= 0; i-- {
-		d := app.windows[i]
-		if !d.modal { continue }
-		if same_ctl(w, d) { return none }
-		if d.closed || d.minimized || d.desktop_id != desktop_id { continue }
-		// A nested dialog is allowed above the modal which owns it.
-		if w != none && w.has_modal_ancestor(d) { continue }
-		if d.modal_owner == none || same_ctl(d.modal_owner, w) { return d }
+		w := app.windows[i]
+		if app.paints_window(w) && !w.disabled && app.blocker(w) == none { return w }
 	}
 	return none
-}
-
-fn (w &Ctl) has_modal_ancestor(ancestor &Ctl) bool {
-	mut node := &Ctl(w)
-	for {
-		if node == ancestor { return true }
-		node = node.modal_parent or { node.modal_owner or { return false } }
-	}
 }
 
 fn (app &App) can_manage(w &Ctl) bool {
@@ -73,10 +72,12 @@ fn (app &App) can_manage(w &Ctl) bool {
 pub fn (mut app App) raise(mut w Ctl) {
 	if !app.can_manage(&w) { return }
 	if w.app == none { w.app = app; w.desktop_id = app.active_desktop }
-	if !app.on_desktop(&w) && !app.switch_desktop(w.desktop_id) { return }
 	if mut dialog := app.blocker(&w) {
 		app.raise(mut dialog)
 		return
+	}
+	if !app.on_desktop(&w) {
+		if !app.switch_desktop(w.desktop_id) || !same_app(w.app, &app) || w.closed { return }
 	}
 	if w.window_order == 0 {
 		app.next_window_order++
@@ -87,20 +88,20 @@ pub fn (mut app App) raise(mut w Ctl) {
 	w.minimized = false
 	mut at := app.windows.len
 	if !w.always_on_top {
-		for i, window in app.windows {
-			if window.always_on_top {
-				at = i
-				break
-			}
+		for i := app.windows.len - 1; i >= 0; i-- {
+			window := app.windows[i]
+			// A modal must stay above the windows it blocks, even when they are pinned.
+			if w.desktop_id == window.desktop_id && w.blocks(window) { break }
+			if window.always_on_top { at = i }
 		}
 	}
 	app.windows.insert(at, &w)
 	if previous < 0 { app.sources_dirty = true }
 	app.keep_window_reachable(mut w, app.work_area())
-	focused_here := if focus := app.focus {
-		same_ctl(focus.owner_window(), &w) && focus.visible()
-	} else { false }
+	focus_window := if focus := app.focus { focus.owner_window() } else { ?&Ctl(none) }
+	focused_here := app.focus != none && app.focus.visible() && same_ctl(focus_window, &w)
 	if !focused_here {
+		if focused := focus_window { if focused.is_modal() { app.clear_focus() } }
 		app.focus_first(&w)
 	}
 	app.dirty = true
@@ -141,7 +142,7 @@ fn (mut app App) close_windows(windows []&Ctl, all_windows bool) bool {
 	}
 	if approved.len > 0 {
 		app.close_popups()
-		if app.focus == none { app.focus_first(app.top_window()) }
+		if app.focus == none { app.focus_first(app.input_window()) }
 		app.dirty = true
 	}
 	return true
@@ -174,7 +175,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.terminal_workspace = none
 	c.prepare_submenu = none
 	c.selected_node, c.default_button = none, none
-	c.modal_owner, c.modal_parent, c.popup_owner = none, none, none
+	c.popup_owner = none
 	c.changed, c.submit, c.destroy = none, none, none
 	c.keyfn, c.mousefn = none, none
 	c.mouse_enter, c.mouse_leave = none, none
@@ -214,11 +215,11 @@ pub fn (mut app App) quit() {
 }
 
 pub fn (mut app App) minimize(mut w Ctl) {
-	if !app.can_manage(&w) || w.modal || app.blocker(&w) != none { return }
+	if !app.can_manage(&w) || w.is_modal() || app.blocker(&w) != none { return }
 	w.minimized = true
 	app.clear_hover_within(&w)
 	if app.focus != none && same_ctl(app.focus.owner_window(), &w) { app.focus = none }
-	if app.focus == none { app.focus_first(app.top_window()) }
+	if app.focus == none { app.focus_first(app.input_window()) }
 	app.dirty = true
 }
 
@@ -501,6 +502,14 @@ pub fn (mut app App) set_focus(c &Ctl) {
 	c.invalidate_paint()
 }
 
+fn (mut app App) clear_focus() {
+	previous := app.focus or { return }
+	app.focus = none
+	app.screen.cursor_x = -1
+	app.cursor_dirty = true
+	previous.invalidate_paint()
+}
+
 fn focusable(c &Ctl, mut found []&Ctl) {
 	if !c.visible() { return }
 	if c.focusable { found << c }
@@ -539,16 +548,16 @@ fn (mut app App) enforce_modal_input() {
 			app.placement_key(Event{ key: int(Key.escape) })
 		}
 	}
-	if app.focus != none && (!app.can_access(app.focus) || !app.focus.visible()) { app.focus = none }
-	if mut blocked := app.blocker(if app.focus == none { app.top_window() } else { app.focus.owner_window() }) {
-		app.raise(mut blocked)
+	if app.focus != none && (!app.can_access(app.focus) || !app.focus.visible()
+		|| app.blocker(app.focus.owner_window()) != none) {
+		app.clear_focus()
 	}
-	if app.focus == none { app.focus_first(app.top_window()) }
+	if app.focus == none { app.focus_first(app.input_window()) }
 }
 
 fn (mut app App) focus_next(back bool) {
 	mut found := []&Ctl{}
-	target := if app.focus != none { app.focus.owner_window() } else { app.top_window() }
+	target := if app.focus != none { app.focus.owner_window() } else { app.input_window() }
 	w := target or { return }
 	focusable(w, mut found)
 	if found.len == 0 { return }
@@ -563,7 +572,7 @@ fn (mut app App) focus_next(back bool) {
 }
 
 pub fn (mut app App) begin_placement(mut w Ctl, resize bool) {
-	if !app.can_manage(&w) || !app.on_desktop(&w) || w.maximized || w.minimized { return }
+	if !app.can_manage(&w) || !app.on_desktop(&w) || w.maximized || w.minimized || app.blocker(&w) != none { return }
 	app.keep_window_reachable(mut w, app.work_area())
 	app.placement = &w
 	app.placement_resize = resize

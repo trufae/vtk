@@ -34,7 +34,7 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	if options.directory.contains('\x00') { return error('terminal directory contains NUL') }
 	startup := TerminalOptions{ ...options, directory: os.abs_path(if options.directory == '' { '.' } else { options.directory }) }
 	mut pane := terminal(72, 18, startup)!
-	mut w := app.window(options.title, 77, 24)
+	mut w := app.window(options.title, 77, 24, application_id: 'vtk.terminal')
 	mut strip := tabs()
 	strip.reorderable = true
 	strip.focusable = false

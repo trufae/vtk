@@ -27,8 +27,7 @@ pub fn (mut app App) set_desktop_count(count int) {
 	app.dirty = true
 }
 
-// switch_desktop uses one-based desktop numbers. Application-modal dialogs
-// block switching; owner-modal dialogs stay on their owner's desktop.
+// switch_desktop uses one-based desktop numbers. Desktop and screen modals block switching.
 pub fn (mut app App) switch_desktop(desktop_id int) bool {
 	if desktop_id < 1 || desktop_id > app.desktop_count { return false }
 	if desktop_id == app.active_desktop { return true }
@@ -47,7 +46,7 @@ pub fn (mut app App) switch_desktop(desktop_id int) bool {
 // move_window_to_desktop keeps owned dialogs with their window. Moving a window
 // does not switch desktops; raising it later switches to its destination.
 pub fn (mut app App) move_window_to_desktop(mut w Ctl, desktop_id int) bool {
-	if w.kind != .window || !same_app(w.app, &app) || w.closed || w.modal
+	if w.kind != .window || !same_app(w.app, &app) || w.closed || w.is_modal()
 		|| desktop_id < 1 || desktop_id > app.desktop_count
 		|| app.blocker(none) != none {
 		return false

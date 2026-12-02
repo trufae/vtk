@@ -215,7 +215,7 @@ fn test_split_drag_cancels_on_lifecycle_changes_and_callbacks_can_destroy_it() {
 			'close' { mut window := panes.owner_window() or { panic('expected a window') }; app.close(mut window) }
 			'focus_out' { app.dispatch(Event{ kind: .focus_out }) }
 			'resize' { app.dispatch(Event{ kind: .resize, width: 90, height: 30 }) }
-			'modal' { mut dialog := app.window('Modal', 24, 6); dialog.modal = true }
+			'modal' { mut dialog := app.window('Modal', 24, 6); assert app.begin_modal(mut dialog, none, .desktop) }
 			'callback' { panes.changed = split_destroy_on_resize }
 			else {}
 		}

@@ -135,7 +135,7 @@ fn test_control_number_selects_tabs_from_page_content_or_elsewhere_in_the_window
 	assert pages.value == 0 && probe.changes == 2 && inside.visible()
 	assert same_ctl(app.focus, outside)
 	mut dialog := app.window('Modal', 20, 6)
-	dialog.modal = true
+	assert app.begin_modal(mut dialog, none, .desktop)
 	app.dispatch(input.feed('\x1b[57;5u')[0])
 	assert pages.value == 0 && probe.changes == 2
 }
@@ -309,7 +309,7 @@ fn test_tab_drag_is_cancelled_when_disabled_or_its_page_is_no_longer_available()
 			'focus_out' { app.dispatch(Event{ kind: .focus_out }) }
 			'resize' { app.dispatch(Event{ kind: .resize, width: 90, height: 30 }) }
 			'select_other' { pages.set_value(1) }
-			'modal' { mut dialog := app.window('Modal', 24, 6); dialog.modal = true; dialog.modal_owner = w }
+			'modal' { mut dialog := app.window('Modal', 24, 6); assert app.begin_modal(mut dialog, w, .window) }
 			else {}
 		}
 		before := pages.kids.clone()

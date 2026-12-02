@@ -50,8 +50,8 @@ fn test_modal_requests_reject_nonwindow_owners_and_dependency_cycles() {
 	app.after(0, fn (mut app App) { app.quit() })
 	assert app.modal_for(mut child, field) == -1
 	assert app.modal_for(mut owner, owner) == -1
-	child.modal_owner = owner
-	child.modal = true
+	assert app.modal_for(mut child, none, scope: .window) == -1
+	assert app.begin_modal(mut child, owner, .window)
 	assert app.modal_for(mut owner, child) == -1
 	assert app.modal_for(mut child, none) == -1
 	assert !owner.is_modal() && app.is_running()

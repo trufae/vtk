@@ -310,6 +310,7 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	key := lower_key(e.key)
+	window := app.input_window()
 	ctrl_only := e.ctrl && !e.alt && !e.shift
 	ctrl_start := ctrl_only && key == `s`
 	if app.desktop && ((ctrl_only && key in [int(`0`), int(Key.f10)])
@@ -318,12 +319,12 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	if (e.ctrl || e.alt) && app.popups.len == 0 {
-		if mut w := app.top_window() {
+		if mut w := window {
 			if app.terminal_window_key(mut w, e) { return }
 		}
 	}
 	if ctrl_only && key == `w` {
-		if mut w := app.top_window() {
+		if mut w := window {
 			app.window_menu(mut w, w.x + 1, w.y + 1)
 			return
 		}
@@ -358,7 +359,6 @@ pub fn (mut app App) dispatch(e Event) {
 		}
 		return
 	}
-	window := app.top_window()
 	if mut w := window {
 		mut move, mut resize := app.move_key.matches(e), app.resize_key.matches(e)
 		if !move && !resize && e.ctrl != e.alt && !e.shift
@@ -739,12 +739,12 @@ fn (mut app App) mouse(e Event) {
 	for mut n in app.notices {
 		if n.closed { continue }
 		if n.rect.contains(e.x, e.y) {
-			if e.pressed && e.button == .left && e.x >= n.rect.x + n.rect.w - 4 { n.closed = true }
+			if e.pressed && e.button == .left && e.x >= n.rect.x + n.rect.w - 4 && app.blocker(none) == none { n.closed = true }
 			return
 		}
 	}
 	mut w := app.window_at(e.x, e.y) or {
-		if e.pressed && e.button == .right && app.desktop { app.app_menu(e.x, e.y) }
+		if e.pressed && e.button == .right && app.blocker(none) == none { app.app_menu(e.x, e.y) }
 		return
 	}
 	if mut blocked := app.blocker(w) {

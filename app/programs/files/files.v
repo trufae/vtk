@@ -854,7 +854,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	app.overlay = draw_overlay
 	resolved := os.real_path(path)
 	start := if os.is_dir(resolved) { resolved } else { os.home_dir() }
-	mut win := app.window('Files', 84, 24)
+	mut win := app.window('Files', 84, 24, application_id: 'vtk.files')
 	win.destroy = window_destroyed
 	win.set_size_limits(40, 8, 0, 0)
 

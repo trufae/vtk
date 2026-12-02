@@ -307,7 +307,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 
 fn create_view(mut app vtk.App, book Book) &BookView {
 	width, height := app.size()
-	mut window := app.window('VTK Sheets', width, height - 1)
+	mut window := app.window('VTK Sheets', width, height - 1, application_id: 'vtk.spread')
 	mut body := vtk.box(true)
 	mut toolbar := vtk.flow()
 	mut tabs := vtk.tabs()

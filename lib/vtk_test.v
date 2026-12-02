@@ -270,13 +270,14 @@ fn test_vim_utf8_edits_visual_and_undo_group() {
 
 fn modal_close_hook(mut app App) {
 	mut dialog := app.top_window() or { panic('expected a window') }
-	assert dialog.modal
+	assert dialog.is_modal()
 	if dialog.modal_owner != none {
 		assert same_ctl(app.blocker(dialog.modal_owner), dialog)
 		mut other := app.window('Independent window', 24, 6)
 		assert app.blocker(other) == none
 		app.close(mut other)
 	} else {
+		assert (dialog.get_modal_scope() or { panic('expected modal scope') }) == .screen
 		mut other := app.window('Blocked new window', 24, 6)
 		assert same_ctl(app.blocker(other), dialog)
 		assert same_ctl(app.top_window(), dialog)
@@ -286,16 +287,16 @@ fn modal_close_hook(mut app App) {
 	app.close(mut dialog)
 }
 
-fn test_modal_owners_application_modality_and_timer_reentrancy() {
+fn test_modal_defaults_and_timer_reentrancy() {
 	mut app := new_app()
 	mut owner := app.window('Owner', 30, 8)
 	mut dialog := app.window('Dialog', 24, 6)
 	app.after(0, modal_close_hook)
 	assert app.modal_for(mut dialog, owner) == 42
-	assert !dialog.modal
-	mut application_dialog := app.window('Application modal', 24, 6)
+	assert !dialog.is_modal()
+	mut screen_dialog := app.window('Screen modal', 24, 6)
 	app.after(0, modal_close_hook)
-	assert app.modal_for(mut application_dialog, none) == 42
+	assert app.modal_for(mut screen_dialog, none) == 42
 	assert app.running
 }
 

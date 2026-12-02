@@ -24,7 +24,8 @@ pub fn (c &Ctl) is_closed() bool { return c.closed }
 pub fn (c &Ctl) is_minimized() bool { return c.minimized }
 pub fn (c &Ctl) is_maximized() bool { return c.maximized }
 pub fn (c &Ctl) is_always_on_top() bool { return c.always_on_top }
-pub fn (c &Ctl) is_modal() bool { return c.modal }
+pub fn (c &Ctl) is_modal() bool { return c.modal_scope != none }
+pub fn (c &Ctl) get_modal_scope() ?ModalScope { return c.modal_scope }
 pub fn (c &Ctl) get_desktop_id() int { return c.desktop_id }
 pub fn (c &Ctl) preferred_size() (int, int) { return c.pw, c.ph }
 

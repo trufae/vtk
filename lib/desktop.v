@@ -49,6 +49,10 @@ fn (app &App) bar_start_rect() Rect {
 	return Rect{0, app.bar_y(), min(7, app.width), int(app.desktop)}
 }
 
+fn (app &App) bar_start_at(x int, y int) bool {
+	return app.bar_start_rect().contains(x, y) && !app.bar_clock_rect().contains(x, y)
+}
+
 fn (app &App) bar_desktops_rect() Rect {
 	if !app.desktop || app.bar_height() == 0 { return Rect{} }
 	clock_width := if app.bar_clock { 6 } else { 0 }
@@ -72,10 +76,11 @@ fn (mut app App) draw_bar() {
 	t := app.theme
 	y := app.bar_y()
 	app.screen.fill(Rect{0, y, app.width, 1}, ` `, t.bar_fg, t.bar_bg)
-	hover := app.mouse_y == y && app.placement == none && app.popups.len == 0 && app.blocker(none) == none
+	bar_hover := app.mouse_y == y && app.placement == none && app.popups.len == 0
+	hover := bar_hover && app.blocker(none) == none
 	if app.desktop {
 		app.draw_bar_button(app.bar_start_rect(), '[Start]', bold, app.app_popup != none,
-			hover && !app.pointer_in(app.bar_clock_rect()))
+			bar_hover && app.bar_start_at(app.mouse_x, app.mouse_y) && !app.start_menu_blocked())
 		old := app.screen.set_clip(app.bar_desktops_rect())
 		for i in 1 .. app.desktop_count + 1 {
 			active := i == app.active_desktop
@@ -158,7 +163,7 @@ fn desktop_action(mut c Ctl, mut app App) {
 }
 
 pub fn (mut app App) app_menu(x int, y int) {
-	if !app.desktop || app.blocker(none) != none { return }
+	if !app.desktop || app.start_menu_blocked() { return }
 	anchored := x == 0 && y == app.bar_y() && app.bar_height() > 0
 	if anchored && app.app_popup != none {
 		app.close_popups()
@@ -182,7 +187,7 @@ pub fn (mut app App) app_menu(x int, y int) {
 	settings.data = 1
 	mut quit := menu.menu_item('Quit', desktop_action)
 	quit.data = 2
-	app.open_menu(menu, x, y)
+	app.show_menu(menu, x, y)
 	if anchored && app.popups.len > 0 {
 		app.app_popup = app.popups[0]
 		app.popup_at_bar = true
@@ -192,6 +197,10 @@ pub fn (mut app App) app_menu(x int, y int) {
 
 fn (mut app App) bar_mouse(e Event) bool {
 	if app.bar_height() == 0 || e.y != app.bar_y() { return false }
+	if e.pressed && !e.motion && e.button in [.left, .middle, .right] && app.bar_start_at(e.x, e.y) {
+		app.app_menu(0, e.y)
+		return true
+	}
 	if app.blocker(none) != none { return true }
 	if e.button in [.wheel_left, .wheel_right] { return true }
 	if e.button in [.wheel_up, .wheel_down] {
@@ -214,10 +223,6 @@ fn (mut app App) bar_mouse(e Event) bool {
 				f(e, mut app)
 			}
 		}
-		return true
-	}
-	if app.bar_start_rect().contains(e.x, e.y) {
-		app.app_menu(0, e.y)
 		return true
 	}
 	if e.button == .left && app.bar_desktops_rect().contains(e.x, e.y) {
@@ -625,6 +630,6 @@ pub fn (mut app App) settings_dialog() {
 	row.add(mut close)
 	body.add(mut row)
 	mut w := app.dialog('Settings', mut body)
-	app.modal_for(mut w, none)
+	app.modal_for(mut w, none, scope: .screen)
 	app.destroy_ctl(mut w)
 }

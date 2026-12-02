@@ -131,8 +131,7 @@ fn test_desktop_reduction_keeps_windows_and_modal_families_together() {
 	app.set_desktop_count(4)
 	mut owner := app.window('Owner', 30, 8)
 	mut owned := app.window('Owned modal', 30, 8)
-	owned.modal = true
-	owned.modal_owner = owner
+	assert app.begin_modal(mut owned, owner, .window)
 	assert app.move_window_to_desktop(mut owner, 4)
 	assert owner.desktop_id == 4 && owned.desktop_id == 4 && app.top_window() == none
 	assert app.switch_desktop(4) && same_ctl(app.top_window(), owned)
@@ -140,8 +139,8 @@ fn test_desktop_reduction_keeps_windows_and_modal_families_together() {
 	app.set_desktop_count(2)
 	assert app.desktop_count == 2 && app.active_desktop == 2
 	assert owner.desktop_id == 2 && owned.desktop_id == 2 && same_ctl(app.top_window(), owned)
-	mut global := app.window('Application modal', 30, 8)
-	global.modal = true
+	mut global := app.window('Desktop modal', 30, 8)
+	assert app.begin_modal(mut global, none, .desktop)
 	assert !app.switch_desktop(1)
 	assert !app.move_window_to_desktop(mut owner, 1)
 	app.set_desktop_count(1)

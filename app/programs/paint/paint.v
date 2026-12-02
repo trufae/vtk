@@ -835,7 +835,7 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	mut drawing := &Drawing{
 		layers: initial_layers.clone()
 		layer_panel: new_layer_panel()
-		window: app.window(app_name, 78, 23)
+		window: app.window(app_name, 78, 23, application_id: 'vtk.paint')
 		mode_picker: picker(mode_names)
 		tool_picker: picker(tool_names)
 		fill_toggle: vtk.checkbox('Fill', false)

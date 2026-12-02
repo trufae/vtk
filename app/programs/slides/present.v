@@ -29,7 +29,7 @@ fn present_slide(mut deck Deck, start int, mut app vtk.App) {
 	deck.clear_transition(mut app)
 	deck.presentation_index = vtk.clamp(start, 0, deck.slides.len - 1)
 	width, height := app.size()
-	mut window := app.window('VTK Slides - presentation', width, height - 1)
+	mut window := app.window('VTK Slides - presentation', width, height - 1, application_id: application_id)
 	window.controls = vtk.window_close
 	window.dismissable = true
 	window.set_context(&deck)

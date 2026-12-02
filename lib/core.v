@@ -164,8 +164,11 @@ mut:
 	default_button ?&Ctl
 	popup_owner   ?&Ctl
 	menu          ?&Ctl
-	modal         bool
+	application_id string
+	modal_scope   ?ModalScope
 	modal_owner   ?&Ctl
+	modal_parent  ?&Ctl
+	modal_order   u64
 	hovered       bool
 	desktop_id    int = 1
 	x             int
@@ -192,7 +195,6 @@ mut:
 	terminal_workspace ?&TerminalWindow
 	// Only roots (windows and standalone menus) retain the owning app.
 	app           ?&App
-	modal_parent  ?&Ctl
 	window_order  int
 	date_value    time.Time
 	click_time    i64
@@ -311,8 +313,10 @@ pub fn (mut c Ctl) detach() {
 			at := app.windows.index(&c)
 			if at >= 0 { app.windows.delete(at) }
 			app.window_layout = WindowLayout{}
+			c.clear_modality()
+			app.clear_modal_dependents(&c)
 		}
-		if app.focus == none { app.focus_first(app.top_window()) }
+		if app.focus == none { app.focus_first(app.input_window()) }
 	}
 }
 
@@ -513,6 +517,7 @@ mut:
 	settings_path    string
 	bar_offset       int
 	next_window_order int
+	next_modal_order  u64
 	app_popup        ?&Ctl
 	popup_at_bar     bool
 	mouse_x          int = -1

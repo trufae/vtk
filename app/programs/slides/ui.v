@@ -7,6 +7,8 @@ import os
 import vtk
 import vtk.app.programs.common
 
+const application_id = 'vtk.slides'
+
 const recent_scope = 'slides'
 
 const app_name = 'VtkSlides'
@@ -663,7 +665,7 @@ fn new_deck(mut app vtk.App, path string) {
 	}
 	width, height := app.size()
 	mut deck := new_deck_state(app.window('VTK Slides', if width > 20 { width } else { 100 },
-		if height > 10 { height - 1 } else { 30 }))
+		if height > 10 { height - 1 } else { 30 }, application_id: application_id))
 	deck.slides = slides
 	deck.path = path
 	deck.transition = transition

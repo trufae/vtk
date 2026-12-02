@@ -211,14 +211,14 @@ fn test_hover_respects_occlusion_modals_popups_notices_and_clipping() {
 	front.x = 24
 	front.w = 20
 	front.h = 6
-	front.modal = true
+	assert app.begin_modal(mut front, none, .desktop)
 	app.redraw()
 	assert (app.hovered_ctl() == none)
 	order := app.windows.clone()
 	focus := app.focus
 	pointer_move(mut app, one.x, one.y)
 	assert app.windows == order && same_ctl(app.focus, focus)
-	front.modal = false
+	front.clear_modality()
 	mut menu := context_menu()
 	mut item := menu.menu_item('Action', count_click)
 	app.open_menu(menu, one.x - 1, one.y - 1)
