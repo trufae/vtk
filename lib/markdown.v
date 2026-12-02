@@ -126,8 +126,11 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 		} else if row.heading_level > 0 {
 			if row.heading_level > 1 {
 				markers_at := offset + indent
-				for i in 0 .. row.heading_level {
-					row.glyphs << Glyph{r: `#`, at: markers_at + i, end: markers_at + i + 1, element: .heading_marker}
+				marker_count := row.heading_level - 1
+				for i in 0 .. marker_count {
+					// The last visible marker covers the hidden hash as well.
+					end := markers_at + i + 1 + int(i == marker_count - 1)
+					row.glyphs << Glyph{r: `#`, at: markers_at + i, end: end, element: .heading_marker}
 				}
 				if heading_start < heading_end {
 					row.glyphs << Glyph{r: ` `, at: markers_at + row.heading_level, end: offset + heading_start, element: .heading_marker}

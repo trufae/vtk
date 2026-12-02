@@ -138,19 +138,19 @@ fn test_wrapped_markdown_heading_markers_keep_mouse_selection_on_source_bytes() 
 	app.set_focus(md)
 	md.layout(Rect{window.x + 1, window.y + 1, 12, 4})
 	app.draw_editor(mut md)
-	rows := app.screen.snapshot().split('\n')
-	assert rows[md.y].contains('## café')
-	assert rows[md.y + 1].contains('   useful')
-	assert rows[md.y + 2].contains('   guide')
-	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: md.x + 1, y: md.y})
-	assert md.caret_position() == 1
-	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, motion: true, x: md.x + 3, y: md.y + 1})
-	app.dispatch(Event{kind: .mouse, button: .left, x: md.x + 3, y: md.y + 1})
-	assert app.copy_focus() && app.clipboard_text() == '# café '
+	for i, expected in ['# café', '  useful', '  guide'] {
+		at := (md.y + i) * app.screen.width + md.x
+		assert app.screen.cells[at..at + md.w].map(it.glyph).join('').trim_right(' ') == expected
+	}
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: md.x, y: md.y})
+	assert md.caret_position() == 0
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, motion: true, x: md.x + 2, y: md.y + 1})
+	app.dispatch(Event{kind: .mouse, button: .left, x: md.x + 2, y: md.y + 1})
+	assert app.copy_focus() && app.clipboard_text() == '## café '
 
 	md.set_text('#### elephant')
 	md.w = 9
-	assert wrap_row_text(md.editor_rows()[0]) == '#### elep'
+	assert wrap_row_text(md.editor_rows()[0]) == '### eleph'
 }
 
 fn test_mode_changes_preserve_edit_history_selection_readonly_and_resize_correctly() {

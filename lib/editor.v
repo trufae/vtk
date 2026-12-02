@@ -359,8 +359,8 @@ fn wrap_rows(lines []TextRow, key EditorRowsKey) []TextRow {
 	for row in lines {
 		if row.no_wrap || row.glyphs.len == 0 { result << row; continue }
 		width := if row.align == .none { key.width } else { max(1, key.width - markdown_align_indent) }
-		// In the rendered view, leave room for a wide character after the indent.
-		indent := row.heading_level + 1
+		// Rendered prefixes use one fewer hash plus a space. Leave room for a wide character.
+		indent := row.heading_level
 		hanging := row.heading_level > 1 && row.align == .none && width >= indent + 2
 			&& key.markdown_mode in [.edit, .read]
 		mut start := 0

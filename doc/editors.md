@@ -66,8 +66,9 @@ Set `md.no_wrap` for natural table widths and horizontal scrolling. An explicit
 `md.column_width` caps the table and shrinks its columns to fit. Table borders
 are display glyphs. Selection, mouse hit testing, and copying use the
 original UTF-8 Markdown source. Fenced examples and source modes stay literal.
-Rendered Markdown uses a tinted band for top-level titles and shows opening
-hash marks on subheadings. Source modes show the original heading syntax.
+Rendered Markdown uses a tinted band for top-level titles. Subheadings show
+one fewer hash than their source, so `##` renders as `#` and `###` as `##`.
+Source modes show the original heading syntax.
 VTK Word nests outline entries under the nearest preceding heading of a higher
 level. Select an entry to jump to its source line.
 `vtk.markdown_headings(text)` returns heading titles, levels, and source byte
