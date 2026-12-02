@@ -176,6 +176,41 @@ fn test_start_shortcuts_preserve_save_handlers_and_work_from_a_window() {
 
 fn menu_test_launcher_action(mut _ Ctl, mut app App) { menu_test_launcher(mut app) }
 
+fn test_menu_shortcuts_share_the_right_edge_with_long_items_and_after_resize() {
+	mut app := new_app()
+	app.desktop = false
+	mut menu := context_menu()
+	menu.menu_item('New', menu_test_launcher_action, shortcut: 'Ctrl-N')
+	menu.menu_item('Save a copy...', menu_test_launcher_action, shortcut: 'Ctrl-Shift-S')
+	menu.menu_item('Rename', menu_test_launcher_action, shortcut: 'F2')
+	menu.menu_separator()
+	menu.add_menu('Open a much longer recent file list')
+	app.open_menu(menu, 4, 3)
+	app.redraw()
+	p := app.popups[0]
+	arrow := (p.y + 5) * app.width + p.x + p.w - 2
+	assert app.screen.cells[arrow].glyph == '▸'
+	for width in [app.width, 22] {
+		app.dispatch(Event{ kind: .resize, width: width, height: app.height })
+		app.redraw()
+		for i, shortcut in ['Ctrl-N', 'Ctrl-Shift-S', 'F2'] {
+			start := (p.y + 1 + i) * app.width + p.x + 2
+			end := start + p.w - 4
+			key_start := end - shortcut.len
+			assert app.screen.cells[key_start..end].map(it.glyph).join('') == shortcut
+			assert app.screen.cells[key_start - 1].glyph == ' '
+			assert app.screen.cells[end].glyph == ' '
+		}
+		start := (p.y + 2) * app.width + p.x + 2
+		label := if width == 22 { 'Save ' } else { 'Save a copy...' }
+		assert app.screen.cells[start..start + label.len].map(it.glyph).join('') == label
+	}
+	app.dispatch(Event{ kind: .resize, width: 9, height: app.height })
+	app.redraw()
+	start := (p.y + 1) * app.width + p.x + 2
+	assert app.screen.cells[start..start + 5].map(it.glyph).join('') == 'New  '
+}
+
 fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	mut app := new_app()
 	defer { app.fini() }

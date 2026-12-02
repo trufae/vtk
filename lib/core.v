@@ -157,6 +157,7 @@ pub mut:
 mut:
 	callback_context ?ControlContext
 	prepare_submenu ?Callback
+	menu_shortcut string
 	parent        ?&Ctl
 	kids          []&Ctl
 	selected_node ?&Ctl
@@ -188,6 +189,7 @@ mut:
 	always_on_top bool
 	saved         Rect
 	term          ?&Terminal
+	terminal_workspace ?&TerminalWindow
 	// Only roots (windows and standalone menus) retain the owning app.
 	app           ?&App
 	modal_parent  ?&Ctl

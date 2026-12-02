@@ -20,8 +20,7 @@ mut:
 	standalone_window ?&Ctl
 	keep_open     bool
 	pty         Pty
-	saved_x     int
-	saved_y     int
+	saved_cursor TerminalCursor
 	top         int
 	bottom      int
 	fg          int = white
@@ -35,8 +34,19 @@ mut:
 	mouse_mode  int
 	mouse_sgr   bool
 	mouse_button MouseButton
+	focus_order u64
+	bracketed_paste bool
+	alternate   bool
+	other_cells []Cell
+	other_saved_cursor TerminalCursor
+	normal_cursor ?TerminalCursor
+	history     [][]Cell
+	history_head int
+	history_limit int = terminal_scrollback_lines
+	view_offset int
 	damage_top  int
 	damage_end  int
+	view_damaged bool
 }
 
 pub fn new_terminal(cols int, rows int) &Terminal {
@@ -45,15 +55,16 @@ pub fn new_terminal(cols int, rows int) &Terminal {
 	return t
 }
 
-// TerminalOptions configures the child shell and standalone terminal window.
+// TerminalOptions configures each shell in a terminal control or window.
 // An empty directory inherits the application's current directory.
 @[params]
 pub struct TerminalOptions {
 pub:
 	directory string
 	title     string = 'Terminal'
-	keep_open bool // Keep a standalone terminal window open after the shell exits.
+	keep_open bool // Keep exited panes visible in a standalone window.
 	on_exit   ?Callback // Called once when the event loop observes the child exit.
+	scrollback int = terminal_scrollback_lines // Saved lines per pane. Zero disables history.
 }
 
 pub fn terminal(cols int, rows int, options TerminalOptions) !&Ctl {
@@ -62,34 +73,35 @@ pub fn terminal(cols int, rows int, options TerminalOptions) !&Ctl {
 	mut t := new_terminal(cols, rows)
 	t.pty = spawn_pty(t.cols, t.rows, directory)!
 	t.on_exit = options.on_exit
-	return &Ctl{ kind: .terminal, term: t, pw: cols, ph: rows, intrinsic_w: cols, intrinsic_h: rows, expand: true, focusable: true }
-}
-
-pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
-	mut control := terminal(72, 18, options)!
-	mut term := control.term or { return error('missing terminal state') }
-	mut w := app.window(options.title, 74, 20)
-	w.add(mut control)
-	term.standalone_window = w
-	term.keep_open = options.keep_open
-	app.set_focus(control)
-	return w
+	t.keep_open = options.keep_open
+	t.history_limit = math.max(0, options.scrollback)
+	width := cols + int(t.history_limit > 0)
+	return &Ctl{ kind: .terminal, term: t, pw: width, ph: rows, intrinsic_w: cols, intrinsic_h: rows,
+		expand: true, focusable: true, scrollbar: t.history_limit > 0 }
 }
 
 pub fn (mut t Terminal) resize(cols int, rows int) {
 	w, h := math.max(2, cols), math.max(1, rows)
 	if w == t.cols && h == t.rows { return }
-	mut cells := []Cell{len: w * h}
-	for y in 0 .. math.min(h, t.rows) {
-		for x in 0 .. math.min(w, t.cols) { cells[y * w + x] = t.cells[y * t.cols + x] }
+	// Keep the cursor visible on a height decrease and save the displaced rows.
+	start := math.max(0, t.cy + 1 - h)
+	t.save_rows(t.cells, start)
+	t.cells = resized_terminal_grid(t.cells, t.cols, t.rows, w, h, start)
+	if t.other_cells.len > 0 {
+		mut other_start := 0
+		if cursor := t.normal_cursor {
+			other_start = math.max(0, cursor.y + 1 - h)
+			t.store_history(t.other_cells, other_start)
+			t.normal_cursor = TerminalCursor{ ...cursor, y: cursor.y - other_start }
+		}
+		t.other_cells = resized_terminal_grid(t.other_cells, t.cols, t.rows, w, h, other_start)
 	}
 	t.cols = w
 	t.rows = h
-	t.cells = cells
 	t.top = 0
 	t.bottom = h - 1
 	t.cx = clamp(t.cx, 0, w - 1)
-	t.cy = clamp(t.cy, 0, h - 1)
+	t.cy = clamp(t.cy - start, 0, h - 1)
 	t.pty.resize(w, h)
 }
 
@@ -111,25 +123,24 @@ fn (mut t Terminal) clear_range(row int, from int, to int) {
 	}
 }
 
-fn (mut t Terminal) scroll_region(lines int) {
+fn (mut t Terminal) scroll_region(lines int, save bool) {
 	if lines == 0 { return }
 	t.damage_rows(t.top, t.bottom + 1)
 	n := math.min(math.abs(lines), t.bottom - t.top + 1)
+	start, end, shift := t.top * t.cols, (t.bottom + 1) * t.cols, n * t.cols
+	length := (end - start - shift) * int(sizeof(Cell))
 	if lines > 0 {
-		for y in t.top .. t.bottom + 1 - n {
-			for x in 0 .. t.cols { t.cells[y * t.cols + x] = t.cells[(y + n) * t.cols + x] }
-		}
-		for y in t.bottom + 1 - n .. t.bottom + 1 { t.clear_range(y, 0, t.cols) }
-	} else if lines < 0 {
-		for y := t.bottom; y >= t.top + n; y-- {
-			for x in 0 .. t.cols { t.cells[y * t.cols + x] = t.cells[(y - n) * t.cols + x] }
-		}
-		for y in t.top .. t.top + n { t.clear_range(y, 0, t.cols) }
+		if save && t.top == 0 && t.bottom == t.rows - 1 { t.save_rows(t.cells, n) }
+		if length > 0 { unsafe { vmemmove(&t.cells[start], &t.cells[start + shift], length) } }
+		t.blank_cells(end - shift, end)
+	} else {
+		if length > 0 { unsafe { vmemmove(&t.cells[start + shift], &t.cells[start], length) } }
+		t.blank_cells(start, start + shift)
 	}
 }
 
 fn (mut t Terminal) newline() {
-	if t.cy == t.bottom { t.scroll_region(1) } else { t.cy = math.min(t.rows - 1, t.cy + 1) }
+	if t.cy == t.bottom { t.scroll_region(1, true) } else { t.cy = math.min(t.rows - 1, t.cy + 1) }
 }
 
 fn (mut t Terminal) put(r rune) {
@@ -212,6 +223,11 @@ pub fn (mut t Terminal) feed(bytes string) {
 					}
 					continue
 				}
+				if byte < 128 {
+					t.utf8_buffer = ''
+					t.put(rune(byte))
+					continue
+				}
 				t.utf8_buffer += byte.ascii_str()
 				if t.utf8_buffer.len >= utf8_char_len(t.utf8_buffer[0]) {
 					r, _ := utf8.decode_rune_at(t.utf8_buffer, 0)
@@ -230,25 +246,21 @@ pub fn (mut t Terminal) feed(bytes string) {
 						t.state = 3
 						t.osc_escape = false
 					}
-					`7` {
-						t.saved_x = t.cx
-						t.saved_y = t.cy
-					}
-					`8` {
-						t.cx = clamp(t.saved_x, 0, t.cols - 1)
-						t.cy = clamp(t.saved_y, 0, t.rows - 1)
-					}
+					`7` { t.saved_cursor = t.current_cursor() }
+					`8` { t.restore_cursor(t.saved_cursor) }
 					`D` { t.newline() }
 					`E` {
 						t.cx = 0
 						t.newline()
 					}
 					`M` {
-						if t.cy == t.top { t.scroll_region(-1) } else { t.cy = math.max(0, t.cy - 1) }
+						if t.cy == t.top { t.scroll_region(-1, false) } else { t.cy = math.max(0, t.cy - 1) }
 					}
 					`c` {
+						t.switch_screen(1049, false)
 						t.mouse_mode = 0
 						t.mouse_sgr = false
+						t.bracketed_paste = false
 						t.fg = white
 						t.bg = black
 						t.attr = 0
@@ -287,9 +299,18 @@ fn param(params []int, i int, fallback int) int {
 
 fn (mut t Terminal) csi(final u8) {
 	private := t.sequence.starts_with('?')
-	seq := t.sequence.trim_left('?')
-	mut p := []int{}
-	for part in seq.split(';') { p << part.int() }
+	mut p := [0]
+	for i in int(private) .. t.sequence.len {
+		ch := t.sequence[i]
+		if ch == `;` {
+			p << 0
+		} else if ch >= `0` && ch <= `9` {
+			last := p.len - 1
+			p[last] = math.min(65535, p[last] * 10 + int(ch - `0`))
+		} else {
+			return
+		}
+	}
 	n := param(p, 0, 1)
 	match final {
 		`A` { t.cy = math.max(0, t.cy - n) }
@@ -311,7 +332,9 @@ fn (mut t Terminal) csi(final u8) {
 			t.cx = clamp(param(p, 1, 1) - 1, 0, t.cols - 1)
 		}
 		`J` {
-			if p[0] in [2, 3] {
+			if p[0] == 3 {
+				if !t.alternate { t.clear_history() }
+			} else if p[0] == 2 {
 				for y in 0 .. t.rows { t.clear_range(y, 0, t.cols) }
 			} else if p[0] == 1 {
 				for y in 0 .. t.cy { t.clear_range(y, 0, t.cols) }
@@ -341,21 +364,15 @@ fn (mut t Terminal) csi(final u8) {
 				t.cy = 0
 			}
 		}
-		`s` {
-			t.saved_x = t.cx
-			t.saved_y = t.cy
-		}
-		`u` {
-			t.cx = clamp(t.saved_x, 0, t.cols - 1)
-			t.cy = clamp(t.saved_y, 0, t.rows - 1)
-		}
-		`S` { t.scroll_region(n) }
-		`T` { t.scroll_region(-n) }
+		`s` { t.saved_cursor = t.current_cursor() }
+		`u` { t.restore_cursor(t.saved_cursor) }
+		`S` { t.scroll_region(n, true) }
+		`T` { t.scroll_region(-n, false) }
 		`L`, `M` {
 			if t.cy >= t.top && t.cy <= t.bottom {
 				old := t.top
 				t.top = t.cy
-				t.scroll_region(if final == `L` { -n } else { n })
+				t.scroll_region(if final == `L` { -n } else { n }, false)
 				t.top = old
 			}
 		}
@@ -381,10 +398,10 @@ fn (mut t Terminal) csi(final u8) {
 						if final == `h` { t.mouse_mode = mode } else if t.mouse_mode == mode { t.mouse_mode = 0 }
 					}
 					if mode == 1006 { t.mouse_sgr = final == `h` }
-					if mode in [47, 1047, 1049] && final == `h` {
-						for y in 0 .. t.rows { t.clear_range(y, 0, t.cols) }
-						t.cx = 0
-						t.cy = 0
+					if mode == 2004 { t.bracketed_paste = final == `h` }
+					if mode in [47, 1047, 1049] { t.switch_screen(mode, final == `h`) }
+					if mode == 1048 {
+						if final == `h` { t.saved_cursor = t.current_cursor() } else { t.restore_cursor(t.saved_cursor) }
 					}
 				}
 			}
@@ -543,10 +560,12 @@ fn (mut app App) terminal_exited(mut c Ctl) {
 	app.sources_dirty = true
 	app.dirty = true
 	if same_ctl(app.drag, &c) { app.drag = none }
-	if mut w := window { w.set_text('[exited] ${w.text}') }
+	if mut w := window { app.mark_terminal_exit(mut w, c) }
 	if f := callback { f(mut c, mut app) }
 	if mut w := window {
-		if !t.keep_open && !w.closed && same_app(w.app, &app) && same_ctl(c.parent, w) { app.close(mut w) }
+		if !t.keep_open && !w.closed && same_app(w.app, &app) && same_ctl(c.owner_window(), w) {
+			app.close_terminal_pane(mut w, mut c)
+		}
 	}
 }
 
@@ -558,7 +577,9 @@ fn (mut app App) pump_terminal(mut c Ctl) {
 	alive := t.pty.alive()
 	if alive { t.flush_input() }
 	t.damage_end = 0
+	t.view_damaged = false
 	x, y, hidden := t.cx, t.cy, t.cursor_hidden
+	history, offset := t.history_size(), t.view_offset
 	mut budget := 65536
 	for budget > 0 {
 		bytes := t.pty.read(math.min(16384, budget))
@@ -576,11 +597,14 @@ fn (mut app App) pump_terminal(mut c Ctl) {
 	if w := c.owner_window() {
 		if app.covered_by_window(app.windows.index(w) + 1, r) { return }
 	}
-	if t.damage_end > 0 {
-		affected := Rect{c.x, c.y + t.damage_top, c.w, t.damage_end - t.damage_top}
-		app.invalidate_area(affected.intersection(r))
+	if history != t.history_size() || offset != t.view_offset || t.view_damaged {
+		app.invalidate_area(c.content_rect().intersection(r))
+	} else if t.damage_end > 0 {
+		area := c.terminal_rect()
+		affected := Rect{area.x, area.y + t.damage_top + offset, area.w, t.damage_end - t.damage_top}
+		app.invalidate_area(affected.intersection(area).intersection(r))
 	}
-	if same_ctl(app.focus, &c) && (x != t.cx || y != t.cy || hidden != t.cursor_hidden) {
+	if same_ctl(app.focus, &c) && (x != t.cx || y != t.cy || hidden != t.cursor_hidden || offset != t.view_offset) {
 		app.update_terminal_cursor(c)
 		app.cursor_dirty = true
 	}
@@ -593,30 +617,35 @@ fn (mut app App) close_terminals(mut c Ctl) {
 }
 
 fn (mut app App) draw_terminal(mut c Ctl) {
-	mut term := c.term or { return }
-	term.resize(c.w, c.h)
+	term := c.term or { return }
+	area := c.terminal_rect()
 	first := math.max(0, math.max(app.screen.clip.y, app.screen.paint_y) - c.y)
 	end := math.min(math.min(c.h, term.rows), math.min(app.screen.clip.y + app.screen.clip.h, app.screen.paint_end) - c.y)
-	for y in first .. end {
-		for x in 0 .. math.min(c.w, term.cols) {
-			cell := term.cells[y * term.cols + x]
-			if !cell.continuation {
-				wide := x + 1 < term.cols && term.cells[y * term.cols + x + 1].continuation
-				app.screen.put_grapheme(c.x + x, c.y + y, cell.glyph, 1 + int(wide), cell.fg, cell.bg, cell.attr)
-				if wide && app.screen.ascii && x + 1 < c.w {
+	if area.w > 0 {
+		for y in first .. end {
+			row := term.view_row(y)
+			for x in 0 .. area.w {
+				cell := if x < row.len { row[x] } else { Cell{} }
+				if cell.continuation { continue }
+				wide := x + 1 < row.len && row[x + 1].continuation
+				glyph := if wide && x + 1 == area.w { ' ' } else { cell.glyph }
+				app.screen.put_grapheme(c.x + x, c.y + y, glyph, 1 + int(wide && x + 1 < area.w), cell.fg, cell.bg, cell.attr)
+				if wide && app.screen.ascii && x + 1 < area.w {
 					app.screen.put(c.x + x + 1, c.y + y, ` `, cell.fg, cell.bg, 0)
 				}
 			}
 		}
 	}
+	app.draw_scrollbar(c, term.history_size() + c.h, c.h, 0)
 	if same_ctl(app.focus, &c) { app.update_terminal_cursor(c) }
 }
 
 fn (mut app App) update_terminal_cursor(c &Ctl) {
 	term := c.term or { return }
-	x, y := c.x + math.min(c.w - 1, term.cx), c.y + term.cy
+	area := c.terminal_rect()
+	x, y := area.x + math.min(area.w - 1, term.cx), area.y + term.cy
 	app.screen.cursor_x = -1
-	if c.disabled || term.exited || term.cursor_hidden || app.popups.len > 0
+	if c.disabled || term.exited || term.cursor_hidden || term.view_offset != 0 || app.popups.len > 0 || !area.contains(x, y)
 		|| !same_ctl(c.owner_window(), app.top_window()) || !app.visible_paint_rect(c).contains(x, y) { return }
 	app.screen.cursor_x, app.screen.cursor_y = x, y
 	app.screen.cursor_shape = .block

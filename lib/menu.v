@@ -22,8 +22,15 @@ pub fn (mut c Ctl) add_menu(title string) &Ctl {
 	return menu
 }
 
-pub fn (mut c Ctl) menu_item(title string, action Callback) &Ctl {
-	mut item := &Ctl{ kind: .menuitem, text: title, changed: action }
+@[params]
+pub struct MenuItemOptions {
+pub:
+	shortcut string
+}
+
+// menu_item adds a command with an optional right-aligned shortcut hint.
+pub fn (mut c Ctl) menu_item(title string, action Callback, options MenuItemOptions) &Ctl {
+	mut item := &Ctl{ kind: .menuitem, text: title, changed: action, menu_shortcut: options.shortcut }
 	c.add(mut item)
 	return item
 }
@@ -49,18 +56,12 @@ fn (mut app App) push_menu(owner &Ctl, x int, y int) {
 		if previous != &app { previous.clear_hover_within(root) }
 	}
 	root.app = app
-	mut width := 8
-	for item in owner.kids { width = max(width, text_width(item.text) + 4) }
-	w := min(app.width, width)
-	h := min(app.height, owner.kids.len + 2)
 	mut p := &Ctl{
 		kind:  .popup
 		app:   app
 		popup_owner: owner
-		x:     clamp(x, 0, app.width - w)
-		y:     clamp(y, 0, app.height - h)
-		w:     w
-		h:     h
+	x:     x
+	y:     y
 		value: if owner.kind == .combo {
 			max(0, owner.value)
 		} else {
@@ -146,7 +147,13 @@ fn (mut app App) layout_popups() {
 	for i, mut p in app.popups {
 		owner := p.popup_owner or { continue }
 		mut width := 8
-		for item in owner.kids { width = max(width, text_width(item.text) + 4) }
+		for item in owner.kids {
+			mut row_width := app.screen.line_width(item.text)
+			if item.menu_shortcut != '' && owner.kind != .combo {
+				row_width += 2 + app.screen.line_width(item.menu_shortcut)
+			}
+			width = max(width, row_width + 4)
+		}
 		p.w = min(app.width, width)
 		p.h = min(height, owner.kids.len + 2)
 		if i == 0 && anchored {
@@ -246,6 +253,8 @@ fn (mut app App) draw_popups() {
 		app.screen.fill(p.rect(), ` `, t.fg, t.bg)
 		app.screen.frame(p.rect(), false, t.frame, t.bg)
 		old := app.screen.set_clip(Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2})
+		label_x := p.x + 2
+		content_width := p.w - 4
 		for i := p.top; i < owner.kids.len && i < p.top + p.h - 2; i++ {
 			item := owner.kids[i]
 			y := p.y + 1 + i - p.top
@@ -262,14 +271,19 @@ fn (mut app App) draw_popups() {
 			} else {
 				` `
 			}, fg, bg)
-			if item.kind != .separator {
-				if owner.kind == .combo {
-					app.screen.aligned_text(p.x + 2, y, p.w - 4, item.text, owner.text_align, fg, bg, 0)
-				} else {
-					app.screen.text(p.x + 2, y, item.text, fg, bg, 0)
-				}
-				if item.kind == .menu { app.screen.text(p.x + p.w - 2, y, '▸', fg, bg, 0) }
+			if item.kind == .separator { continue }
+			if owner.kind == .combo {
+				app.screen.aligned_text(label_x, y, content_width, item.text, owner.text_align, fg, bg, 0)
+				continue
 			}
+			shortcut_width := app.screen.line_width(item.menu_shortcut)
+			mut label_width := content_width
+			if shortcut_width > 0 && shortcut_width + 2 <= content_width {
+				label_width -= shortcut_width + 1
+				app.screen.text(label_x + label_width + 1, y, item.menu_shortcut, fg, bg, 0)
+			}
+			app.screen.aligned_text(label_x, y, label_width, item.text, .left, fg, bg, 0)
+			if item.kind == .menu { app.screen.text(p.x + p.w - 2, y, '▸', fg, bg, 0) }
 		}
 		app.screen.restore_clip(old)
 	}

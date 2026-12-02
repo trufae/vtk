@@ -171,7 +171,7 @@ pub fn (mut c Ctl) measure() {
 			h = 6
 		}
 		.canvas, .terminal {
-			w = c.intrinsic_w
+			w = c.intrinsic_w + int(c.kind == .terminal && c.scrollbar)
 			h = c.intrinsic_h
 		}
 		else {
@@ -203,9 +203,14 @@ fn (c &Ctl) grid_dims() ([]int, []int) {
 
 fn (mut c Ctl) layout(r Rect) {
 	c.layout_bounds(r)
-	if c.term != none { c.term.resize(c.w, c.h) }
+	if mut term := c.term {
+		area := c.terminal_rect()
+		if area.w > 0 && area.h > 0 { term.resize(area.w, area.h) }
+		return
+	}
 	mut kids := c.content_kids()
-	if kids.len == 0 { return }
+	// Removing the active tab can leave only hidden pages until layout selects one.
+	if kids.len == 0 && (c.kind != .tabs || c.kids.len == 0) { return }
 	match c.kind {
 		.window {
 			y := c.y + 1

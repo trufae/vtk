@@ -156,6 +156,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.kids = []
 	c.link = none
 	c.callback_context = none
+	c.terminal_workspace = none
 	c.prepare_submenu = none
 	c.selected_node, c.default_button = none, none
 	c.modal_owner, c.modal_parent, c.popup_owner = none, none, none
@@ -440,6 +441,14 @@ pub fn (mut app App) set_focus(c &Ctl) {
 	if same_ctl(app.focus, c) { return }
 	old := app.focus
 	app.focus = c
+	if mut term := c.term {
+		if w := term.standalone_window {
+			if mut workspace := w.terminal_workspace {
+				workspace.focus_order++
+				term.focus_order = workspace.focus_order
+			}
+		}
+	}
 	app.screen.cursor_x = -1
 	app.cursor_dirty = true
 	if previous := old { previous.invalidate_paint() }
@@ -455,6 +464,15 @@ fn focusable(c &Ctl, mut found []&Ctl) {
 fn (mut app App) focus_first(window ?&Ctl) {
 	w := window or { return }
 	if !app.can_access(w) || !w.visible() || app.blocker(w) != none { return }
+	if workspace := w.terminal_workspace {
+		strip := workspace.strip
+		if strip.value >= 0 && strip.value < strip.kids.len {
+			if pane := strip.kids[strip.value].preferred_terminal() {
+				app.set_focus(pane)
+				return
+			}
+		}
+	}
 	mut found := []&Ctl{}
 	focusable(w, mut found)
 	if found.len > 0 { app.focus = found[0] }

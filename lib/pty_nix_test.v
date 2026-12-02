@@ -157,14 +157,14 @@ fn test_terminal_options_start_shells_in_independent_directories() ! {
 	defer { app.close(mut second) }
 	assert first.text == 'Shell: topic' && second.text == 'Shell: main'
 	assert os.getwd() == cwd
-	mut first_term := first.kids[0].term or { panic('expected a terminal') }
+	mut first_term := (first.preferred_terminal() or { panic('expected a pane') }).term or { panic('expected a terminal') }
 	assert terminal_test_output(mut first_term.pty).trim_space() == 'VTK-CWD:${os.real_path(worktree)}'
-	mut second_term := second.kids[0].term or { panic('expected a terminal') }
+	mut second_term := (second.preferred_terminal() or { panic('expected a pane') }).term or { panic('expected a terminal') }
 	assert terminal_test_output(mut second_term.pty).trim_space() == 'VTK-CWD:${os.real_path(directory)}'
 	mut inherited := app.terminal_window()!
 	defer { app.close(mut inherited) }
 	assert inherited.text == 'Terminal'
-	mut inherited_term := inherited.kids[0].term or { panic('expected a terminal') }
+	mut inherited_term := (inherited.preferred_terminal() or { panic('expected a pane') }).term or { panic('expected a terminal') }
 	assert terminal_test_output(mut inherited_term.pty).trim_space() == 'VTK-CWD:${os.real_path(cwd)}'
 	mut embedded := terminal(40, 8, directory: '.')!
 	mut embedded_term := embedded.term or { panic('expected a terminal') }
@@ -226,11 +226,11 @@ fn test_terminal_window_handles_ctrl_d_and_preserves_final_output() ! {
 		w.set_text('Renamed shell')
 		w.closing = fn [mode] (mut window Ctl, mut _ App) bool {
 			assert window.text == '[exited] Renamed shell'
-			assert window.kids[0].data == 1
+			assert (window.preferred_terminal() or { panic('expected a pane') }).data == 1
 			window.data++
 			return mode != 'veto'
 		}
-		control := w.kids[0]
+		control := w.preferred_terminal() or { panic('expected a pane') }
 		app.dispatch(Event{kind: .key, key: `d`, ctrl: true})
 		wait_for_terminal_exit(mut app, control)
 		app.step(0)
@@ -256,7 +256,7 @@ fn test_reparented_terminal_notifies_its_current_app_and_keeps_its_window() ! {
 		assert same_app(control.root().app, &owner) && (control.term or { panic('expected term') }).has_exited()
 		control.data++
 	})!
-	mut control := original.kids[0]
+	mut control := original.preferred_terminal() or { panic('expected a pane') }
 	first.step(0)
 	mut second := new_app()
 	defer { second.fini() }
@@ -276,6 +276,70 @@ fn wait_for_terminal_exit(mut app App, control &Ctl) {
 	deadline := time.ticks() + 3000
 	for !term.has_exited() && time.ticks() < deadline { app.step(5) }
 	assert term.has_exited()
+}
+
+fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
+	previous_shell := os.getenv_opt('SHELL')
+	os.setenv('SHELL', '/bin/sh', true)
+	defer {
+		if value := previous_shell { os.setenv('SHELL', value, true) } else { os.unsetenv('SHELL') }
+	}
+	mut app := new_app()
+	defer { app.fini() }
+	app.desktop = false
+	app.dispatch(Event{kind: .resize, width: 110, height: 36})
+	mut w := app.terminal_window()!
+	strip := (w.terminal_workspace or { panic('expected a tab strip') }).strip
+	first := app.focused_ctl() or { panic('expected focus') }
+	first_term := first.term or { panic('expected a shell') }
+	app.dispatch(Event{key: `t`, ctrl: true})
+	second := app.focused_ctl() or { panic('expected focus') }
+	assert strip.kids.len == 2 && strip.value == 1
+	assert first != second && first_term.pty.alive()
+
+	app.dispatch(Event{key: int(Key.f10)})
+	app.redraw()
+	assert app.snapshot().contains('New Tab') && app.snapshot().contains('Ctrl+T')
+	app.dispatch(Event{key: int(Key.right)})
+	app.dispatch(Event{key: int(Key.enter)})
+	mut split_pane := app.focused_ctl() or { panic('expected focus') }
+	mut outer := split_pane.parent or { panic('expected a split') }
+	assert outer.kind == .split && outer.resizable && !outer.vertical
+	assert outer.kids == [second, split_pane]
+	divider := outer.split_divider()
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: divider.x, y: divider.y})
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, motion: true, x: divider.x + 4, y: divider.y})
+	app.dispatch(Event{kind: .mouse, button: .left, x: divider.x + 4, y: divider.y})
+	assert split_pane.w < second.w
+	app.dispatch(Event{key: `h`, alt: true})
+	third := app.focused_ctl() or { panic('expected focus') }
+	assert (third.parent or { panic('expected a split') }).vertical
+	assert (third.term or { panic('expected a shell') }).pty.alive()
+
+	app.dispatch(Event{key: int(Key.page_up), ctrl: true})
+	assert same_ctl(app.focused_ctl(), first)
+	tab := strip.kids[1]
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: tab.tab_x + 2, y: strip.y})
+	app.dispatch(Event{kind: .mouse, button: .left, x: tab.tab_x + 2, y: strip.y})
+	assert same_ctl(app.focused_ctl(), third)
+	app.dispatch(Event{key: int(Key.left), alt: true})
+	assert same_ctl(app.focused_ctl(), split_pane)
+	app.dispatch(Event{key: `d`, ctrl: true})
+	wait_for_terminal_exit(mut app, split_pane)
+	assert same_ctl(third.parent, outer) && same_ctl(app.focused_ctl(), third)
+	app.dispatch(Event{key: `w`, ctrl: true})
+	assert (third.term or { panic('expected terminal state') }).has_exited()
+	assert same_ctl(app.focused_ctl(), second)
+
+	app.dispatch(Event{key: `n`, ctrl: true})
+	new_window := app.top_window() or { panic('expected a second window') }
+	assert new_window != w && app.window_list().len == 2
+	app.dispatch(Event{key: int(Key.tab), ctrl: true})
+	assert same_ctl(app.top_window(), w) && same_ctl(app.focused_ctl(), second)
+	app.dispatch(Event{key: `w`, alt: true})
+	assert strip.kids.len == 1 && same_ctl(app.focused_ctl(), first)
+	assert (second.term or { panic('expected terminal state') }).has_exited()
+	assert first_term.pty.alive() && !w.closed
 }
 
 fn test_window_lifecycle_paths_close_live_terminal_processes() {

@@ -167,16 +167,38 @@ position visible because the protocol has no portable pointer-exit event.
 
 The terminal control uses a Unix PTY or Windows ConPTY. Its xterm subset
 supports cursor movement, erasing, insert/delete, scroll regions, SGR,
-16/256/RGB colors, and UTF-8. VTK polls output in bounded batches and
-releases the child process and PTY when the window closes.
+16/256/RGB colors, UTF-8, the alternate screen, and bracketed paste. VTK polls
+output in bounded batches and releases the child process and PTY when its pane
+closes.
 
 Applications can request X10, normal, button-motion or any-motion mouse
 tracking (modes 9, 1000, 1002 and 1003), with legacy or SGR (1006) reports.
-Clicks, drags and wheel events use coordinates relative to the terminal's
-content area. When tracking is disabled, wheel events follow normal widget
-scrolling behavior.
+Clicks, drags and wheel events use coordinates relative to the terminal grid.
+The right scrollbar sits outside that grid. Each pane keeps up to 2,000 lines
+of scrollback by default. Change the limit with `scrollback` or set it to zero
+to disable history and hide the scrollbar. Scroll with the wheel, drag the
+scrollbar, or use Shift-PgUp, Shift-PgDn, Shift-Home, and Shift-End. Shift-wheel
+scrolls through history when a program has enabled mouse reporting on the
+primary screen. Typing or pasting returns to live output. The alternate screen
+has no scrollback.
 
-Use `app.terminal_window()` for a standalone shell window, or create a
+Use `app.terminal_window()` for a window with tabs, panes, and File and Panes
+menus. Each pane has an independent shell and scrollback. Click a tab to switch
+to it, drag a tab to reorder it, or drag a split divider to resize its panes.
+The terminal window supports these shortcuts.
+
+| Shortcut | Action |
+|---|---|
+| Ctrl-T | New tab |
+| Ctrl-N | New terminal window |
+| Ctrl-PgUp / Ctrl-PgDn | Previous / next tab |
+| Alt-V / Alt-H | Split side by side / stack panes |
+| Alt-Left / Alt-Right | Previous / next pane |
+| Ctrl-W | Close the focused pane |
+| Alt-W | Close the current tab |
+| F10 | Open the menu bar |
+
+To embed a single shell, create a
 control with `vtk.terminal(cols, rows, options)` and attach it to a layout.
 Both constructors return errors on startup failure. Pass a directory and
 title when opening a shell for a specific workspace.
@@ -189,17 +211,19 @@ mut window := app.terminal_window(
 window.set_text('Shell: renamed')
 ```
 
-`app.terminal_window()` inherits the application's
-current directory and uses `Terminal` as the title. The directory is applied to
-the child process without changing the application's working directory. Relative
+`app.terminal_window()` inherits the application's current directory at startup
+and uses `Terminal` as the title. New tabs, panes, and windows opened from that
+window use the same starting directory. The directory is applied to the child
+process without changing the application's working directory. Relative
 paths resolve against the application's current directory. VTK passes paths
 directly to the OS, so spaces and quotes need no shell escaping. Directory and
 shell startup failures return an error before creating a window. Embedded
 controls can also set the directory with `vtk.terminal(72, 18, directory: worktree)!`.
 
-When its shell exits, a standalone terminal window adds `[exited]` to its title
-and requests a normal window close. Set `keep_open: true` to keep the window and
-its final output visible. A window's `closing` callback can also veto the close.
+When a shell exits, its pane closes and the remaining panes fill the available
+space. When the last shell exits, the window adds `[exited]` to its title and
+requests a normal window close. Set `keep_open: true` to retain the pane and its
+final output. A window's `closing` callback can also veto the window close.
 Embedded terminals leave their containing window open.
 
 Both constructors accept an `on_exit` callback with the signature

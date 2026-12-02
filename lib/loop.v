@@ -296,7 +296,7 @@ pub fn (mut app App) dispatch(e Event) {
 				}
 			}
 			if c.kind == .terminal {
-				if mut term := c.term { term.write(e.text) }
+				c.terminal_paste(e.text)
 			} else if c.kind == .table && c.table.pasteable {
 				c.table_paste(e.text) or { app.notify(err.msg(), 3000) }
 			} else if c.kind in [.entry, .multiline, .markdown] {
@@ -317,6 +317,11 @@ pub fn (mut app App) dispatch(e Event) {
 		app.app_menu(0, app.bar_y())
 		return
 	}
+	if (e.ctrl || e.alt) && app.popups.len == 0 {
+		if mut w := app.top_window() {
+			if app.terminal_window_key(mut w, e) { return }
+		}
+	}
 	if ctrl_only && key == `w` {
 		if mut w := app.top_window() {
 			app.window_menu(mut w, w.x + 1, w.y + 1)
@@ -330,7 +335,7 @@ pub fn (mut app App) dispatch(e Event) {
 	if e.ctrl && lower_key(e.key) == `c` {
 		if mut c := app.focus {
 			if c.kind == .terminal {
-				if mut term := c.term { term.key(e) }
+				c.terminal_key(e)
 				return
 			}
 			if c.kind == .canvas && c.visible() {
@@ -403,7 +408,8 @@ pub fn (mut app App) dispatch(e Event) {
 				if f(mut c, e, mut app) { return }
 			}
 			if app.widget_key(mut c, e) {
-				if c.kind in [.entry, .multiline, .markdown, .table, .terminal] {
+				if c.kind == .terminal { return }
+				if c.kind in [.entry, .multiline, .markdown, .table] {
 					c.invalidate_paint()
 				} else {
 					app.dirty = true
@@ -436,7 +442,7 @@ fn (mut app App) widget_key(mut c Ctl, event Event) bool {
 	}
 	match c.kind {
 		.terminal {
-			if mut term := c.term { term.key(e) }
+			c.terminal_key(e)
 			return true
 		}
 		.date_picker { return c.date_picker_key(e, mut app) }
@@ -568,10 +574,11 @@ pub fn (mut app App) scroll_ctl(mut c Ctl, rows int) bool {
 			return true
 		}
 	}
-	if c.kind !in [.scroll, .table, .tree, .multiline, .markdown] || (c.kind == .scroll && c.kids.len == 0) {
+	if c.kind !in [.scroll, .table, .tree, .multiline, .markdown, .terminal] || (c.kind == .scroll && c.kids.len == 0) {
 		return false
 	}
 	total, viewport := c.scroll_dimensions()
+	if c.kind == .terminal && total <= viewport { return false }
 	return c.scroll_rows(rows, total, viewport)
 }
 
@@ -631,8 +638,9 @@ fn (mut app App) mouse(e Event) {
 		} else {
 			0
 		}
-		top := clamp((e.y - c.y - inset) * max(0, app.scroll_total - app.scroll_view) / max(1, app.scroll_view - 1), 0, app.scroll_total - app.scroll_view)
-		c.scroll_rows(top - c.top, app.scroll_total, app.scroll_view)
+		total, view := if c.kind == .terminal { c.scroll_dimensions() } else { app.scroll_total, app.scroll_view }
+		top := clamp((e.y - c.y - inset) * max(0, total - view) / max(1, view - 1), 0, total - view)
+		c.scroll_rows(top - c.scroll_position(), total, view)
 		return
 	}
 	if mut c := app.drag {
@@ -847,7 +855,8 @@ fn (mut app App) mouse(e Event) {
 	}
 	mut c := w.hit(e.x, e.y) or { return }
 	if !c.visible() { return }
-	if c.kind == .terminal && c.term != none && c.term.mouse_mode != 0 && c.content_rect().contains(e.x, e.y) {
+	if c.kind == .terminal && c.term != none && c.term.mouse_mode != 0 && c.term.view_offset == 0
+		&& c.terminal_rect().contains(e.x, e.y) && !(e.shift && e.button.is_wheel() && c.term.history_size() > 0) {
 		mut term := c.term or { return }
 		if e.pressed && !e.motion && e.button == .left { app.set_focus(c) }
 		term.mouse(e, e.x - c.x, e.y - c.y)
@@ -901,7 +910,7 @@ fn (mut app App) mouse(e Event) {
 			app.scroll_total = total
 			app.scroll_view = view
 			top := clamp((e.y - c.y) * max(0, total - view) / max(1, view - 1), 0, total - view)
-			c.scroll_rows(top - c.top, total, view)
+			c.scroll_rows(top - c.scroll_position(), total, view)
 			return
 		}
 	}

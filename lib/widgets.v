@@ -77,6 +77,14 @@ pub fn (mut c Ctl) set_value(value int) {
 }
 
 pub fn (mut c Ctl) scroll_rows(rows int, total int, viewport int) bool {
+	if mut term := c.term {
+		offset := clamp(term.view_offset - rows, 0, term.history_size())
+		if offset != term.view_offset {
+			term.view_offset = offset
+			c.invalidate_paint()
+		}
+		return true
+	}
 	top := clamp(c.top + rows, 0, total - max(1, viewport))
 	if top != c.top || !c.scroll_hold {
 		c.top = top
@@ -305,8 +313,13 @@ fn (mut app App) draw_scrollbar(c &Ctl, total int, viewport int, inset int) {
 	t := app.theme
 	app.screen.fill(Rect{c.x + c.w - 1, c.y + inset, 1, viewport}, `░`, t.dim, t.bg)
 	thumb := max(1, viewport * viewport / max(viewport, total))
-	at := if total > viewport { c.top * (viewport - thumb) / max(1, total - viewport) } else { 0 }
+	at := if total > viewport { c.scroll_position() * (viewport - thumb) / max(1, total - viewport) } else { 0 }
 	app.screen.fill(Rect{c.x + c.w - 1, c.y + inset + at, 1, thumb}, `█`, t.frame, t.bg)
+}
+
+fn (c &Ctl) scroll_position() int {
+	if term := c.term { return term.history_size() - term.view_offset }
+	return c.top
 }
 
 fn (mut c Ctl) scroll_dimensions() (int, int) {
@@ -314,6 +327,10 @@ fn (mut c Ctl) scroll_dimensions() (int, int) {
 		.table { return c.row_count, max(1, c.h - 1) }
 		.tree { return c.tree_rows().len, c.h }
 		.multiline, .markdown { return c.editor_rows().len, c.editor_height() }
+		.terminal {
+			if term := c.term { return term.history_size() + c.h, c.h }
+			return 0, 0
+		}
 		.scroll {
 			total := if c.kids.len > 0 { c.kids[0].ph } else { 0 }
 			return total, c.h

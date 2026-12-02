@@ -24,7 +24,7 @@ container's dedicated method, such as `add_tab` for tabs.
 | Bars | `vtk.toolbar()`, `vtk.statusbar(text)` |
 | [Canvas](terminal.md#custom-drawing) | `vtk.canvas(width, height, paint)` |
 | [Chart](charts.md) | `vtk.chart(options)`, `control.set_chart(options)` |
-| Menus | `window.add_menu(title)`, `menu.menu_item(title, callback)` |
+| Menus | `window.add_menu(title)`, `menu.menu_item(title, callback, shortcut: 'Ctrl-N')` |
 | Context menu | `vtk.context_menu()`, `control.set_menu(mut menu)`, `app.open_menu(menu, x, y)` |
 
 Numeric controls use `low` and `high` as bounds. `value` stores the current
@@ -32,6 +32,9 @@ number or selection index. Choices start with `value == -1`. Comboboxes use
 `text_align = .left`, `.center`, or `.right` for both the selected value and
 dropdown items. Alignment uses terminal cell widths and leaves the dropdown
 arrow fixed on the right.
+
+The optional `shortcut` on a menu item is a right-aligned display hint.
+Handle the corresponding key in the window or control's key callback.
 
 For trees, pass `none` as the parent of a root node. Use each node's `expanded`
 flag to open branches. `tree_select(node)` schedules a redraw without firing

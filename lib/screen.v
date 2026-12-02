@@ -198,11 +198,25 @@ pub fn (mut s Screen) text(x int, y int, text string, fg int, bg int, attr int) 
 	}
 }
 
+fn (s &Screen) line_width(text string) int {
+	mut end := text.len
+	for i in 0 .. text.len {
+		if text[i] == `\n` || text[i] == `\r` {
+			end = i
+			break
+		}
+	}
+	line := text.substr_unsafe(0, end)
+	if !s.ascii { return text_width(line) }
+	mut width := 0
+	for _ in line.runes_iterator() { width++ }
+	return width
+}
+
 // Align inside a clipped content row, using the same cell widths as text().
 fn (mut s Screen) aligned_text(x int, y int, width int, text string, align TextAlign, fg int, bg int, attr int) {
 	if width <= 0 { return }
-	line := text.all_before('\n').all_before('\r')
-	columns := if align == .left { 0 } else if s.ascii { line.runes().len } else { text_width(line) }
+	columns := if align == .left { 0 } else { s.line_width(text) }
 	spare := math.max(0, width - columns)
 	offset := match align {
 		.left { 0 }
