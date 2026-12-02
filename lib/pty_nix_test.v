@@ -334,6 +334,22 @@ fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
 	app.dispatch(Event{key: `n`, ctrl: true})
 	new_window := app.top_window() or { panic('expected a second window') }
 	assert new_window != w && app.window_list().len == 2
+	new_pane := app.focused_ctl() or { panic('expected the new shell to have focus') }
+	app.dispatch(Event{key: int(Key.f10)})
+	app.dispatch(Event{key: int(Key.right)})
+	app.dispatch(Event{key: int(Key.right)})
+	app.redraw()
+	assert app.snapshot().contains('About')
+	app.after(0, fn [new_window] (mut app App) {
+		dialog := app.top_window() or { panic('expected an About dialog') }
+		assert dialog.text == 'About Terminal' && same_ctl(dialog.modal_owner, new_window)
+		app.redraw()
+		assert app.snapshot().contains('Terminal version ${terminal_app_version}')
+		app.dispatch(Event{key: int(Key.enter)})
+	})
+	app.dispatch(Event{key: int(Key.enter)})
+	assert same_ctl(app.top_window(), new_window) && same_ctl(app.focused_ctl(), new_pane)
+	assert app.window_list().len == 2
 	app.dispatch(Event{key: int(Key.tab), ctrl: true})
 	assert same_ctl(app.top_window(), w) && same_ctl(app.focused_ctl(), second)
 	app.dispatch(Event{key: `w`, alt: true})

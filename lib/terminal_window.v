@@ -2,6 +2,8 @@ module vtk
 
 import os
 
+const terminal_app_version = '0.1.0'
+
 @[heap]
 struct TerminalWindow {
 	strip   &Ctl
@@ -24,6 +26,7 @@ enum TerminalAction {
 	close_pane
 	previous_pane
 	next_pane
+	about
 }
 
 pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
@@ -54,6 +57,8 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	panes.terminal_menu_item('Previous Pane', .previous_pane, shortcut: 'Alt+Left')
 	panes.terminal_menu_item('Next Pane', .next_pane, shortcut: 'Alt+Right')
 	panes.terminal_menu_item('Close Pane', .close_pane, shortcut: 'Ctrl+W')
+	mut help := w.add_menu('Help')
+	help.terminal_menu_item('About', .about)
 	workspace.add_terminal_tab(mut w, mut pane)
 	w.measure()
 	w.layout(w.rect())
@@ -154,6 +159,10 @@ fn (mut app App) terminal_action(mut w Ctl, action TerminalAction) {
 	}
 	if action == .close_window {
 		app.close(mut w)
+		return
+	}
+	if action == .about {
+		app.about_for(w, 'Terminal', terminal_app_version)
 		return
 	}
 	if action == .new_tab {

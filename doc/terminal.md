@@ -200,10 +200,11 @@ has no scrollback.
 Terminal scrollback uses the shared VTK mouse wheel step. Programs with
 mouse reporting enabled receive wheel reports directly. [Wheel settings](application.md#settings-and-themes)
 
-Use `app.terminal_window()` for a window with tabs, panes, and File and Panes
-menus. Each pane has an independent shell and scrollback. Click a tab to switch
-to it, drag a tab to reorder it, or drag a split divider to resize its panes.
-The terminal window supports these shortcuts.
+Use `app.terminal_window()` for a window with tabs, panes, and File, Panes, and
+Help menus. **Help → About** shows the Terminal and VTK versions. Each pane has
+an independent shell and scrollback. Click a tab to switch to it, drag a tab to
+reorder it, or drag a split divider to resize its panes. The terminal window
+supports these shortcuts.
 
 | Shortcut | Action |
 |---|---|
