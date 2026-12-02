@@ -1,6 +1,9 @@
 module desktop
 
+import io.util
+import os
 import vtk
+import vtk.app.programs.common
 
 fn contains_terminal(control &vtk.Ctl) bool {
 	if control.kind == .terminal { return true }
@@ -92,4 +95,24 @@ fn test_clock_reuses_existing_window_even_when_renamed() {
 	assert new_clock != other && new_clock != cover && new_clock != clock_window
 	assert !new_clock.is_closed()
 	app.fini()
+}
+
+fn test_launch_request_opens_relative_file_on_the_existing_desktop() ! {
+	directory := util.temp_dir(pattern: 'vtk-launch-')!
+	defer { os.rmdir_all(directory) or {} }
+	os.write_file(os.join_path(directory, 'client file.md'), 'Opened from another directory')!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	keeper := app.window('Already open', 20, 8)
+	launch_request(mut app, common.LaunchRequest{
+		program: 'word'
+		args: ['client file.md']
+		directory: directory
+	})
+	window := app.top_window() or { panic('missing Word window') }
+	assert app.window_list().len == 2
+	assert window.text.contains('client file.md')
+	assert !keeper.is_closed()
+	app.redraw()
+	assert app.snapshot().contains('Opened from another directory')
 }

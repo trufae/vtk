@@ -93,6 +93,11 @@ or run a launcher such as `./build/shared/vtk-word` for one app. Keep the
 library in the same directory as the launchers. On Windows the launchers
 have an `.exe` extension.
 
+Run a bundled launcher from a Terminal window inside VTK to open its app
+in the existing desktop. File arguments are resolved from the launching
+shell's working directory. Running a launcher from your regular shell
+starts a standalone app.
+
 For declarative layouts, run `make vml`. The compiler at `./build/vmlc`
 turns a `.vml` file such as `dialog.vml` into a V file with a
 `build_dialog(mut app)` function. Compile the generated file alongside the app.

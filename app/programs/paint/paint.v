@@ -995,6 +995,7 @@ pub fn run() {
 }
 
 pub fn run_args(args []string) {
+	if common.forward_launch('paint', args) { return }
 	mut app := vtk.new_app()
 	mut drawing := new_drawing(mut app)
 	common.run(mut app, fn [mut drawing, args] (mut app vtk.App) {

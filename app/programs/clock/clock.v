@@ -273,6 +273,7 @@ pub fn open_or_raise(mut app vtk.App) {
 }
 
 pub fn run() {
+	if common.forward_launch('clock', []) { return }
 	mut app := vtk.new_app()
 	common.run(mut app, launch)
 }

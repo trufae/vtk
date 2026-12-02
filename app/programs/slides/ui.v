@@ -803,19 +803,12 @@ pub fn run() {
 }
 
 pub fn run_args(args []string) {
+	if common.forward_launch('slides', args) { return }
 	mut app := vtk.new_app()
 	app.ctrl_c = .copy
 	app.native_clipboard = true
 	launch_cli := fn [args] (mut app vtk.App) {
-		mut path := ''
-		for arg in args {
-			if arg.starts_with('--') {
-				continue
-			}
-			path = arg
-			break
-		}
-		new_deck(mut app, path)
+		new_deck(mut app, common.LaunchRequest{ args: args }.first_path() or { '' })
 	}
 	common.run(mut app, launch_cli)
 }

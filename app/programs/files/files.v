@@ -916,7 +916,14 @@ fn shared_for(mut app vtk.App) &Shared {
 }
 
 pub fn launch(mut app vtk.App) {
-	new_files_window(mut app, shared_for(mut app), os.home_dir())
+	launch_request(mut app, common.LaunchRequest{})
+}
+
+pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
+	start := request.first_path() or { os.home_dir() }
+	mut pane := new_files_window(mut app, shared_for(mut app), start)
+	if '--icons' in request.args { set_view(mut pane, .icons) }
+	if '--columns' in request.args { set_view(mut pane, .columns) }
 }
 
 pub fn run() {
@@ -924,17 +931,14 @@ pub fn run() {
 }
 
 pub fn run_args(args []string) {
+	if common.forward_launch('files', args) { return }
 	mut app := vtk.new_app()
 	app.start_programs = true
 	app.ctrl_c = .callback
 	app.ctrl_c_handler = copy_focused_selection
 	app.native_clipboard = true
-	paths := args.filter(!it.starts_with('--'))
-	start := if paths.len > 0 { paths[0] } else { os.home_dir() }
-	common.run(mut app, fn [start, args] (mut app vtk.App) {
-		mut pane := new_files_window(mut app, shared_for(mut app), start)
-		if '--icons' in args { set_view(mut pane, .icons) }
-		if '--columns' in args { set_view(mut pane, .columns) }
+	common.run(mut app, fn [args] (mut app vtk.App) {
+		launch_request(mut app, common.LaunchRequest{ args: args })
 		app.notify('Ctrl-N opens another Files window. Drag with the mouse; Ctrl copies, Shift moves. Pasting file paths imports them.', 7000)
 	})
 }

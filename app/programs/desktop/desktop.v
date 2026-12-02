@@ -28,12 +28,43 @@ pub fn register(mut app vtk.App) {
 }
 
 pub fn run() {
+	if common.forward_launch('desktop', []) { return }
+	mut session := common.start_desktop_session() or {
+		eprintln(err)
+		return
+	}
+	defer { session.close() }
 	mut app := vtk.new_app()
 	app.start_programs = true
 	app.ctrl_c = .copy
 	app.native_clipboard = true
-	common.run(mut app, fn (mut app vtk.App) {
+	common.run(mut app, fn [session] (mut app vtk.App) {
 		register(mut app)
 		app.notify('Click Start or press Ctrl+0 to begin', 5000)
+		app.every(100, fn [session] (mut app vtk.App) {
+			for request in session.requests() {
+				launch_request(mut app, request)
+			}
+		})
 	})
+}
+
+fn launch_request(mut app vtk.App, request common.LaunchRequest) {
+	match request.program {
+		'calc' { calc.launch(mut app) }
+		'clock' { clock.open_or_raise(mut app) }
+		'files' { files.launch_request(mut app, request) }
+		'paint' {
+			if request.args.len > 0 {
+				paint.open_file(mut app, request.resolve(request.args[0]))
+			} else {
+				paint.launch(mut app)
+			}
+		}
+		'slides' { slides.open_file(mut app, request.first_path() or { '' }) }
+		'spreadsheet' { spread.launch_request(mut app, request) }
+		'word' { word.open_file(mut app, request.resolve(request.args[0] or { '' })) }
+		'desktop' {}
+		else { app.notify('Unknown VTK program: ${request.program}', 3000) }
+	}
 }

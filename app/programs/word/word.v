@@ -767,6 +767,7 @@ pub fn run() {
 }
 
 pub fn run_args(args []string) {
+	if common.forward_launch('word', args) { return }
 	mut app := vtk.new_app()
 	app.ctrl_c = .copy
 	app.native_clipboard = true
