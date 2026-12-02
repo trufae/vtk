@@ -147,10 +147,18 @@ pub fn (mut app App) prompt(title string, text string, initial string) ?string {
 	return app.prompt_for(app.top_window(), title, text, initial)
 }
 
-pub fn (mut app App) choice_for(owner ?&Ctl, title string, items []string, columns int) int {
+@[params]
+pub struct ChoiceOptions {
+pub:
+	prompt string
+}
+
+// choice_for returns the chosen index, or -1 on dismissal.
+// With a prompt, the choices are placed below it at the bottom of the dialog.
+pub fn (mut app App) choice_for(owner ?&Ctl, title string, items []string, columns int, options ChoiceOptions) int {
 	if !app.can_own_dialog(owner) { return -1 }
-	mut body := grid()
 	cols := clamp(columns, 1, 64)
+	mut choices := if options.prompt != '' && items.len <= cols { button_bar() } else { grid() }
 	for i, text in items {
 		if i / cols >= 64 { break }
 		mut b := toolbutton(text)
@@ -158,7 +166,14 @@ pub fn (mut app App) choice_for(owner ?&Ctl, title string, items []string, colum
 		b.row = i / cols
 		b.data = i
 		b.changed = dialog_accept
-		body.add(mut b)
+		choices.add(mut b)
+	}
+	mut body := choices
+	if options.prompt != '' {
+		body = dialog_body(options.prompt)
+		body.padding = Insets{left: 1, right: 1, top: 1, bottom: 1}
+		choices.bottom = true
+		body.add(mut choices)
 	}
 	mut w := app.dialog(title, mut body)
 	result := app.modal_for(mut w, owner)

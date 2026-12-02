@@ -87,6 +87,9 @@ nested event loop until dismissed.
 | `date_pick(owner, title, initial)` | Selected date as `?time.Time`. |
 | `history_for(owner, mut editor)` | An editor's undo history dialog. |
 
+Pass `prompt: 'Are you sure?'` to `choice_for` to show a question above the
+choices and dock the choices at the bottom of the dialog.
+
 ```v
 fn ask_name(mut button vtk.Ctl, mut app vtk.App) {
 	if name := app.prompt_for(button.owner_window(), 'Profile', 'Your name', '') {

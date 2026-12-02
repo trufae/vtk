@@ -15,7 +15,7 @@ pub enum UnsavedChoice {
 }
 
 pub fn ask_unsaved(mut app vtk.App, owner &vtk.Ctl, title string) UnsavedChoice {
-	return match app.choice_for(owner, title, ['Save', 'Discard', 'Cancel'], 3) {
+	return match app.choice_for(owner, title, ['Save', 'Discard', 'Cancel'], 3, prompt: 'Are you sure?') {
 		0 { .save }
 		1 { .discard }
 		else { .cancel }
