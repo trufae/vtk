@@ -34,6 +34,7 @@ Run the commands relevant to the change from the repository root.
 | --- | --- |
 | `v test lib/presenter_test.v` | One test file. Replace the path with the tests for your change. |
 | `make test` | Regenerates VML outputs when needed and runs the repository's V tests. |
+| `make test-lib` | Builds the shared library and runs dynamically linked C and V programs. |
 | `make all` | Builds the apps, examples, VML compiler, and generated example UIs. |
 | `make check-windows` | Type-checks app, example, and VML entry points for Windows. |
 | `git diff --check` | Finds whitespace errors in the patch. |

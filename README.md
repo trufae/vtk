@@ -19,6 +19,9 @@ v install https://github.com/trufae/vtk
 
 Use `import vtk` and follow the [first-app guide](doc/getting-started.md#your-first-app).
 
+Run `make lib` to build a shared library for C and V programs. See the
+[shared library guide](doc/getting-started.md#link-to-vtk-as-a-shared-library).
+
 ## Run the desktop
 
 ```sh

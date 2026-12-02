@@ -1,0 +1,19 @@
+LIBRARY vtk.dll
+EXPORTS
+    vtk_app_new
+    vtk_app_free
+    vtk_app_run
+    vtk_app_quit
+    vtk_app_notify
+    vtk_app_window
+    vtk_window_close
+    vtk_box
+    vtk_label
+    vtk_button
+    vtk_entry
+    vtk_checkbox
+    vtk_control_set_text
+    vtk_control_copy_text
+    vtk_control_checked
+    vtk_control_set_checked
+    vtk_control_on_change
