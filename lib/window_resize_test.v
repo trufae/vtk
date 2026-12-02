@@ -202,6 +202,22 @@ fn test_terminal_resize_preserves_floating_margins_on_each_unattached_axis() {
 	assert top.rect() == Rect{40, 0, 20, 10}
 }
 
+fn test_terminal_resize_preserves_deliberately_clipped_window_placement() {
+	mut app := new_app()
+	mut left := app.window('Left window', 30, 8)
+	mut right := app.window('Right window', 30, 8)
+	app.move(mut left, -10, 4)
+	app.move(mut right, 76, 22)
+	left_rect, right_rect := left.rect(), right.rect()
+	app.dispatch(Event{kind: .resize, width: 40, height: 12})
+	app.redraw()
+	assert left.rect() == left_rect
+	assert right.x + right.w > app.width && right.y == app.work_area().h - 1
+	assert right.w == right_rect.w && right.h == right_rect.h
+	app.dispatch(Event{kind: .resize, width: 80, height: 24})
+	assert left.rect() == left_rect && right.rect() == right_rect
+}
+
 fn test_terminal_resize_propagates_size_limits_through_a_chain_of_tiles() {
 	mut app := new_app()
 	app.desktop = false

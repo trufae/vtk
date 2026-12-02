@@ -75,9 +75,17 @@ fn (mut app App) resize_windows(old_area Rect) {
 			app.window_layout.resize_desktop_axis(area, vertical, desktop_id)
 		}
 	}
-	app.fit_windows()
 	app.window_layout.applied_area = area
-	for mut p in app.window_layout.windows { p.applied = p.window.rect() }
+	for mut p in app.window_layout.windows {
+		mut w := p.window
+		if p.rect.intersection(app.window_layout.area) == p.rect {
+			w.fit_window(area)
+		} else {
+			w.layout_bounds(p.rect)
+			app.keep_window_reachable(mut w, area)
+		}
+		p.applied = w.rect()
+	}
 }
 
 fn window_axis(r Rect, vertical bool) (int, int) {
@@ -94,7 +102,9 @@ fn (layout &WindowLayout) resize_desktop_axis(area Rect, vertical bool, desktop_
 	origin, size := window_axis(area, vertical)
 	old_origin, old_size := window_axis(layout.area, vertical)
 	if old_size <= 0 || size <= 0 { return }
-	placements := layout.windows.filter(it.participates && it.desktop_id == desktop_id)
+	// An intentionally clipped window keeps its placement as the viewport changes.
+	placements := layout.windows.filter(it.participates && it.desktop_id == desktop_id
+		&& it.rect.intersection(layout.area) == it.rect)
 	if placements.len == 0 { return }
 	n := placements.len * 2 + 1 // Node zero is the workspace origin.
 	mut attached := []bool{len: n}

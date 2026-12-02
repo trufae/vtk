@@ -6,6 +6,7 @@ import time
 
 pub fn (mut app App) init() ! {
 	if app.started { return }
+	old_area := app.work_area()
 	$if vtk_snapshot ? {
 		app.rendering = RenderOptions{...app.rendering, backend: .memory}
 	}
@@ -25,7 +26,7 @@ pub fn (mut app App) init() ! {
 	app.clear_mouse()
 	app.touch_titles = os.getenv('TERMUX_VERSION') != ''
 	if app.driver.active && app.desktop { app.settings_load() or {} }
-	app.fit_windows()
+	if old_area != app.work_area() { app.resize_windows(old_area) }
 	app.sync_mouse_motion()
 	app.screen.resize(app.width, app.height)
 	app.dirty = true
@@ -165,9 +166,11 @@ fn (mut app App) advance(timeout_ms int) bool {
 }
 
 pub fn (mut app App) layout() {
-	app.fit_windows()
+	area := app.work_area()
 	for mut w in app.windows {
-		if !app.on_desktop(w) || w.closed || w.minimized || w.hidden { continue }
+		if w.closed { continue }
+		app.keep_window_reachable(mut w, area)
+		if !app.paints_window(w) { continue }
 		w.measure()
 		w.layout(w.rect())
 	}
@@ -617,11 +620,9 @@ fn (mut app App) mouse(e Event) {
 	if mut w := app.placement {
 		if e.pressed && e.button == .left && !e.motion {
 			if app.placement_resize {
-				w.resize_window(e.x - w.x + 1, e.y - w.y + 1, app.work_area(), false, false)
+				app.resize_window(mut w, e.x - w.x + 1, e.y - w.y + 1, false, false)
 			} else {
-				w.x = e.x - app.drag_x
-				w.y = e.y
-				w.fit_window(app.work_area())
+				app.move(mut w, e.x - app.drag_x, e.y)
 			}
 			app.placement = none
 			app.dirty = true
@@ -708,26 +709,24 @@ fn (mut app App) mouse(e Event) {
 			return
 		}
 		if e.motion {
-			old := c.rect()
 			dx, dy := e.x - app.drag_x, e.y - app.drag_y
 			if c.maximized && dx == 0 && dy == 0 { return }
 			if app.drag_mode == 0 {
-				c.x = app.drag_start.x + dx
-				c.y = app.drag_start.y + dy
-				c.fit_window(app.work_area())
-			} else {
-				mut width, mut height := c.w, c.h
-				if app.drag_mode & 16 == 0 {
-					width = app.drag_start.w + if app.drag_mode & 1 != 0 { -dx } else { dx }
-				}
-				if app.drag_mode & 8 == 0 {
-					height = app.drag_start.h + if app.drag_mode & 2 != 0 { -dy } else { dy }
-				}
-				was_maximized := c.maximized
-				c.maximized = false
-				c.resize_window(width, height, app.work_area(), app.drag_mode & 1 != 0, app.drag_mode & 2 != 0)
-				if was_maximized && c.rect() == app.drag_start { c.maximized = true }
+				app.move(mut c, app.drag_start.x + dx, app.drag_start.y + dy)
+				return
 			}
+			old := c.rect()
+			mut width, mut height := c.w, c.h
+			if app.drag_mode & 16 == 0 {
+				width = app.drag_start.w + if app.drag_mode & 1 != 0 { -dx } else { dx }
+			}
+			if app.drag_mode & 8 == 0 {
+				height = app.drag_start.h + if app.drag_mode & 2 != 0 { -dy } else { dy }
+			}
+			was_maximized := c.maximized
+			c.maximized = false
+			app.resize_window(mut c, width, height, app.drag_mode & 1 != 0, app.drag_mode & 2 != 0)
+			if was_maximized && c.rect() == app.drag_start { c.maximized = true }
 			app.window_geometry_changed(mut c, old)
 		}
 		return
@@ -939,7 +938,7 @@ fn (mut app App) placement_key(e Event) {
 		w.w = app.placement_start.w
 		w.h = app.placement_start.h
 		app.placement = none
-		w.fit_window(app.work_area())
+		app.keep_window_reachable(mut w, app.work_area())
 	} else if e.key == int(Key.enter) {
 		app.placement = none
 	} else {
@@ -959,11 +958,9 @@ fn (mut app App) placement_key(e Event) {
 			0
 		}
 		if app.placement_resize {
-			w.resize_window(w.w + dx, w.h + dy, app.work_area(), false, false)
+			app.resize_window(mut w, w.w + dx, w.h + dy, false, false)
 		} else {
-			w.x += dx
-			w.y += dy
-			w.fit_window(app.work_area())
+			app.move(mut w, w.x + dx, w.y + dy)
 		}
 	}
 	app.dirty = true

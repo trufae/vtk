@@ -374,7 +374,7 @@ fn test_terminal_resize_keeps_minimized_hidden_and_restored_windows_reachable() 
 	app.raise(mut hidden)
 	assert hidden.rect() == Rect{0, 0, 30, 9}
 	app.restore(mut maximized)
-	assert !maximized.maximized && maximized.rect() == Rect{5, 1, 25, 8}
+	assert !maximized.maximized && maximized.rect() == Rect{19, 8, 25, 8}
 }
 
 fn test_terminal_resize_preserves_minimum_sizes_and_cancels_stale_placement() {
@@ -396,7 +396,7 @@ fn test_terminal_resize_preserves_minimum_sizes_and_cancels_stale_placement() {
 	assert w.rect() == Rect{2, 1, 30, 10}
 }
 
-fn test_new_windows_and_bar_changes_keep_the_whole_frame_in_the_workspace() {
+fn test_new_windows_fit_the_workspace_and_bar_changes_keep_the_title_visible() {
 	for bar_top in [false, true] {
 		mut app := new_app()
 		app.bar_top = bar_top
@@ -407,10 +407,10 @@ fn test_new_windows_and_bar_changes_keep_the_whole_frame_in_the_workspace() {
 		w.w = 30
 		w.h = 4
 		app.redraw()
-		assert w.y == if bar_top { 20 } else { 19 }
+		assert w.y == 20 && w.h == 4
 		app.bar_top = !bar_top
 		app.redraw()
-		assert w.y + w.h <= if app.bar_top { 24 } else { 23 }
+		assert w.y == 20 && w.h == 4
 		app.bar_always = false
 		w.x = 0
 		w.y = 0
@@ -421,33 +421,85 @@ fn test_new_windows_and_bar_changes_keep_the_whole_frame_in_the_workspace() {
 		mut second := app.window('Minimized', 20, 5)
 		app.minimize(mut second)
 		app.redraw()
-		assert w.rect() == Rect{0, if app.bar_top { 1 } else { 0 }, 80, 23}
+		assert w.rect() == Rect{0, if app.bar_top { 1 } else { 0 }, 80, 24}
 	}
 }
 
-fn test_mouse_and_keyboard_moves_keep_the_whole_window_above_or_below_the_bar() {
+fn test_offscreen_windows_keep_the_title_draggable_and_the_menu_usable() {
 	for bar_top in [false, true] {
-		mut app := new_app()
-		app.bar_top = bar_top
-		mut w := app.window('Move', 30, 8)
-		app.redraw()
-		app.dispatch(Event{ kind: .mouse, x: w.x + 5, y: w.y, button: .left, pressed: true })
-		app.dispatch(Event{ kind: .mouse, x: 200, y: 200, button: .left, pressed: true, motion: true })
-		assert w.rect() == Rect{50, if bar_top { 16 } else { 15 }, 30, 8}
-		app.dispatch(Event{ kind: .mouse, x: -100, y: -100, button: .left, pressed: true, motion: true })
-		assert w.rect() == Rect{0, if bar_top { 1 } else { 0 }, 30, 8}
-		app.dispatch(Event{ kind: .mouse, button: .left })
-		app.begin_placement(mut w, false)
-		for _ in 0 .. 30 {
-			app.dispatch(Event{ key: int(Key.right), shift: true })
-			app.dispatch(Event{ key: int(Key.down), shift: true })
+		for macos in [false, true] {
+			mut app := new_app()
+			app.bar_top = bar_top
+			app.macos_buttons = macos
+			mut w := app.window('Window title', 30, 8)
+			area := app.work_area()
+			app.redraw()
+			app.dispatch(Event{kind: .mouse, x: app.window_title_layout(w).start, y: w.y, button: .left, pressed: true})
+			app.dispatch(Event{kind: .mouse, x: app.width - 1, y: app.height - 1, button: .left, pressed: true, motion: true})
+			app.dispatch(Event{kind: .mouse, x: app.width - 1, y: app.height - 1, button: .left})
+			edge := w.rect()
+			assert edge.x + edge.w > area.w && edge.y == area.y + area.h - 1
+			assert edge.w == 30 && edge.h == 8
+			app.maximize(mut w)
+			app.restore(mut w)
+			assert w.rect() == edge
+
+			app.redraw()
+			row := w.y * app.width
+			assert app.screen.cells[row..row + app.width].map(it.glyph).join('').ends_with('Windo')
+			window_mouse_click(mut app, app.window_title_layout(w).menu + 1, w.y)
+			assert app.popups.len == 1
+			for _ in 0 .. 3 { app.dispatch(Event{key: int(Key.down)}) }
+			app.dispatch(Event{key: int(Key.enter)})
+			assert same_ctl(app.placement, w) && app.placement_resize
+			app.dispatch(Event{key: int(Key.left)})
+			assert w.rect() == Rect{edge.x, edge.y, 29, edge.h}
+			app.dispatch(Event{key: int(Key.right), shift: true})
+			assert w.rect() == Rect{edge.x, edge.y, 34, edge.h}
+			app.dispatch(Event{key: int(Key.escape)})
+			assert w.rect() == edge
+
+			window_mouse_click(mut app, app.window_title_layout(w).menu + 1, w.y)
+			assert app.popups.len == 1
+			for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
+			app.dispatch(Event{key: int(Key.enter)})
+			assert same_ctl(app.placement, w) && !app.placement_resize
+			for _ in 0 .. 30 {
+				app.dispatch(Event{key: int(Key.left), shift: true})
+				app.dispatch(Event{key: int(Key.up), shift: true})
+			}
+			app.dispatch(Event{key: int(Key.enter)})
+			assert w.x < area.x && w.y == area.y
+			app.redraw()
+			left_title := app.screen.cells[w.y * app.width..(w.y + 1) * app.width].map(it.glyph).join('')
+			assert left_title.contains('[=]') && left_title.contains('Windo')
+			window_mouse_click(mut app, app.window_title_layout(w).menu + 1, w.y)
+			assert app.popups.len == 1
+			app.dispatch(Event{key: int(Key.escape)})
+
+			x, y := app.window_title_layout(w).start, w.y
+			target_x := x - w.x
+			app.dispatch(Event{kind: .mouse, x: x, y: y, button: .left, pressed: true})
+			app.dispatch(Event{kind: .mouse, x: target_x, y: y + 2, button: .left, pressed: true, motion: true})
+			app.dispatch(Event{kind: .mouse, x: target_x, y: y + 2, button: .left})
+			assert w.rect() == Rect{0, y + 2, 30, 8}
+
+			app.begin_placement(mut w, false)
+			window_mouse_click(mut app, app.width - 15, y + 2)
+			assert w.x == app.width - (if macos { 17 } else { 15 })
 		}
-		assert w.rect() == Rect{50, if bar_top { 16 } else { 15 }, 30, 8}
-		app.dispatch(Event{ key: int(Key.escape) })
-		assert w.rect() == Rect{0, if bar_top { 1 } else { 0 }, 30, 8}
-		app.begin_placement(mut w, false)
-		app.dispatch(Event{ kind: .mouse, x: 200, y: 200, button: .left, pressed: true })
-		assert w.rect() == Rect{50, if bar_top { 16 } else { 15 }, 30, 8}
+	}
+}
+
+fn test_minimum_width_windows_keep_five_title_columns_when_clipped() {
+	for macos in [false, true] {
+		mut app := new_app()
+		app.macos_buttons = macos
+		mut w := app.window('Window title', 16, 5)
+		app.move(mut w, app.width - 1, app.height - 1)
+		app.redraw()
+		row := app.screen.cells[w.y * app.width..(w.y + 1) * app.width].map(it.glyph).join('')
+		assert row.contains('[=]') && row.ends_with('Windo')
 	}
 }
 

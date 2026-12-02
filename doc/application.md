@@ -20,15 +20,18 @@ maximize, restore, tile, cascade, size limits and always-on-top ordering.
 Double-click a title to maximize the window. Double-click again to restore it.
 Drag a maximized window's frame edge or corner to resize it from its current bounds.
 The minimum window size is 16 columns by 3 rows, including the frame.
-Opening, moving, resizing and arranging windows keep their full frames inside
-the workspace, respecting their size limits and the app bar at either edge.
-Changing the bar's position or visibility moves windows back inside the workspace.
+New and arranged windows fit inside the workspace when their size limits allow.
+Move a window past the left, right, or bottom edge to leave part of it off-screen.
+The title stays inside the workspace, clear of the app bar. The hamburger menu
+and the first five title columns stay visible when space permits, so you can drag
+the title or use the menu to move or resize.
 Terminal resizing preserves screen-edge attachments and touching window borders,
 including manually arranged tiles. Shared borders follow the workspace proportions.
 Windows attached along only one edge retain their size where space permits.
 Unattached axes preserve the proportional gaps to opposite workspace edges without
 resizing the window, so centered windows stay centered. Window size limits take
-precedence, and windows are clamped to fit when space is limited.
+precedence, and windows are clamped to fit when space is limited. Windows moved
+partially off-screen keep their placement as far as the visible title allows.
 Repeated resizes retain the original layout without rounding drift, even
 after a terminal temporarily becomes too small to contain the minimum sizes.
 Set `window.controls` to a bitmask of `vtk.window_menu`, `vtk.window_minimize`,

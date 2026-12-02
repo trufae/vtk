@@ -4,6 +4,7 @@ import math { max, min }
 
 const minimum_window_width = 16
 const minimum_window_height = 3
+const visible_window_title_columns = 5
 
 pub enum TileSide {
 	left
@@ -16,6 +17,7 @@ pub fn (mut app App) window(title string, width int, height int) &Ctl {
 	offset := (app.windows.count(it.desktop_id == app.active_desktop && !it.closed) * 2) % 10
 	app.next_window_order++
 	mut w := &Ctl{ kind: .window, app: app, desktop_id: app.active_desktop, text: title, x: 2 + offset, y: 1 + offset / 2, w: max(minimum_window_width, width), h: max(minimum_window_height, height), min_w: minimum_window_width, min_h: minimum_window_height, window_order: app.next_window_order }
+	w.fit_window(app.work_area())
 	app.windows << w
 	app.raise(mut w)
 	return w
@@ -30,6 +32,7 @@ pub fn (app &App) top_window() ?&Ctl {
 }
 
 fn (app &App) window_at(x int, y int) ?&Ctl {
+	if !app.work_area().contains(x, y) { return none }
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
 		if app.paints_window(w) && w.rect().contains(x, y) { return w }
@@ -93,7 +96,7 @@ pub fn (mut app App) raise(mut w Ctl) {
 	}
 	app.windows.insert(at, &w)
 	if previous < 0 { app.sources_dirty = true }
-	w.fit_window(app.work_area())
+	app.keep_window_reachable(mut w, app.work_area())
 	focused_here := if focus := app.focus {
 		same_ctl(focus.owner_window(), &w) && focus.visible()
 	} else { false }
@@ -199,7 +202,7 @@ pub fn (mut app App) move(mut w Ctl, x int, y int) {
 	if !app.can_manage(&w) { return }
 	old := w.rect()
 	w.x, w.y = x, y
-	w.fit_window(app.work_area())
+	app.keep_window_reachable(mut w, app.work_area())
 	app.window_geometry_changed(mut w, old)
 }
 
@@ -238,7 +241,7 @@ pub fn (mut app App) restore(mut w Ctl) {
 	}
 	w.maximized = false
 	w.minimized = false
-	w.fit_window(app.work_area())
+	app.keep_window_reachable(mut w, app.work_area())
 	app.raise(mut w)
 }
 
@@ -279,23 +282,38 @@ fn (mut w Ctl) fit_window(area Rect) {
 	w.y = clamp(w.y, area.y, area.y + area.h - w.h)
 }
 
-// Limit the moving edges before restoring the fixed edges. Size limits still
-// take precedence when the workspace is smaller than a window's minimum size.
-fn (mut w Ctl) resize_window(width int, height int, area Rect, from_left bool, from_top bool) {
+fn (app &App) keep_window_reachable(mut w Ctl, area Rect) {
+	if w.maximized {
+		w.fit_window(area)
+		return
+	}
+	w.bound_size()
+	// Bound the requested position before computing absolute title coordinates.
+	w.x = clamp(w.x, area.x + 1 - w.w, area.x + area.w - 1)
+	left := max(area.x, w.x)
+	title := app.window_title_layout(w)
+	visible := min(min(w.w - 1, area.w), title.start - left + visible_window_title_columns)
+	w.x = clamp(w.x, area.x + visible + 1 - w.w, area.x + area.w - visible)
+	w.y = clamp(w.y, area.y, area.y + area.h - 1)
+}
+
+fn window_resize_limit(start int, size int, origin int, span int, from_start bool) int {
+	end, area_end := start + size, origin + span
+	limit := max(size, span)
+	if from_start { return min(limit, end - min(start, origin)) }
+	return if end <= area_end { min(limit, area_end - start) } else { limit }
+}
+
+// Keep the opposite edges fixed and let already clipped windows resize in place.
+fn (app &App) resize_window(mut w Ctl, width int, height int, from_left bool, from_top bool) {
+	area := app.work_area()
 	right, bottom := w.x + w.w, w.y + w.h
-	w.w = min(width, if from_left { right - area.x } else { area.x + area.w - w.x })
-	w.h = min(height, if from_top { bottom - area.y } else { area.y + area.h - w.y })
+	w.w = min(width, window_resize_limit(w.x, w.w, area.x, area.w, from_left))
+	w.h = min(height, window_resize_limit(w.y, w.h, area.y, area.h, from_top))
 	w.bound_size()
 	if from_left { w.x = right - w.w }
 	if from_top { w.y = bottom - w.h }
-	w.fit_window(area)
-}
-
-fn (mut app App) fit_windows() {
-	area := app.work_area()
-	for mut w in app.windows {
-		if !w.closed { w.fit_window(area) }
-	}
+	app.keep_window_reachable(mut w, area)
 }
 
 pub fn (mut app App) tile_side(mut w Ctl, side TileSide) {
@@ -377,18 +395,24 @@ mut:
 fn title_button_rect(x int, y int) Rect { return Rect{x, y, if x >= 0 { 3 } else { 0 }, 1} }
 
 fn (app &App) window_title_layout(w &Ctl) WindowTitleLayout {
-	mut title := WindowTitleLayout{ start: w.x + 5, end: w.x + w.w - 1 }
+	left := max(0, w.x)
+	right := w.x + w.w - 1
+	mut title := WindowTitleLayout{ start: left + 6, end: right }
 	if !app.macos_buttons && w.controls & window_menu != 0 {
-		title.menu = w.x + 1
+		title.menu = left + 1
 	}
-	mut x := if app.macos_buttons { w.x + 1 } else { w.x + w.w - 4 }
+	mut x := if app.macos_buttons { left + 1 } else { right - 3 }
 	buttons := if app.macos_buttons {
-		[window_close, window_minimize, window_menu]
+		[window_close, window_menu, window_minimize]
 	} else {
 		[window_close, window_maximize, window_minimize]
 	}
+	clipped := w.x < 0 || right >= app.width
 	for control in buttons {
 		if w.controls & control == 0 { continue }
+		// The menu can reach actions whose buttons would crowd the title.
+		if !app.macos_buttons && (clipped || title.menu >= 0)
+			&& x < title.start + visible_window_title_columns { break }
 		match control {
 			window_close { title.close = x }
 			window_menu { title.menu = x }
@@ -400,7 +424,8 @@ fn (app &App) window_title_layout(w &Ctl) WindowTitleLayout {
 		x += if app.macos_buttons { 3 } else { -3 }
 	}
 	if app.macos_buttons {
-		title.start = max(title.start, x + 1)
+		padding := clamp(left + min(w.w - 1, app.width) - x - visible_window_title_columns, 0, 2)
+		title.start = max(title.start, x + padding)
 	}
 	return title
 }
@@ -423,7 +448,7 @@ fn (mut app App) draw_window(mut w Ctl) {
 		if app.hovers(w, rect) { hovered = rect }
 		app.screen.text(x, w.y, labels[i], title_fg, title_bg, 0)
 	}
-	app.screen.aligned_text(title.start, w.y, max(0, title.end - title.start), ' ${w.text} ', .left, title_fg, title_bg, bold)
+	app.screen.aligned_text(title.start, w.y, max(0, title.end - title.start), w.text, .left, title_fg, title_bg, bold)
 	if (app.title_gradient || hovered.w > 0) && app.screen.paints(Rect{w.x, w.y, w.w, 1}) {
 		rgb := color_as_rgb(title_bg)
 		end := color_as_rgb(if active || !app.dim_inactive { t.title_bg_end } else { t.inactive_title_bg_end })
@@ -539,9 +564,10 @@ fn (mut app App) focus_next(back bool) {
 
 pub fn (mut app App) begin_placement(mut w Ctl, resize bool) {
 	if !app.can_manage(&w) || !app.on_desktop(&w) || w.maximized || w.minimized { return }
-	w.fit_window(app.work_area())
+	app.keep_window_reachable(mut w, app.work_area())
 	app.placement = &w
 	app.placement_resize = resize
 	app.placement_start = w.rect()
+	app.drag_x = 0
 	app.dirty = true
 }
