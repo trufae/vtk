@@ -1,6 +1,7 @@
 module vtk
 
 import math
+import v.vmod
 
 fn (app &App) can_own_dialog(owner ?&Ctl) bool {
 	if window_owner := owner { return app.can_manage(window_owner) }
@@ -92,10 +93,10 @@ pub fn (mut app App) msgbox(title string, text string) {
 	app.msgbox_for(app.top_window(), title, text)
 }
 
-// about_for shows the shared About box so every VTK application reports the
-// same product name, version and author.
+// about_for shows the application version, VTK version, and author.
 pub fn (mut app App) about_for(owner ?&Ctl, name string, version string) {
-	app.msgbox_for(owner, 'About ${name}', '${name} version ${version}\nAuthor: pancake')
+	vtk_version := if manifest := vmod.decode(@VMOD_FILE) { manifest.version } else { 'unknown' }
+	app.msgbox_for(owner, 'About ${name}', '${name} version ${version}\nVTK version ${vtk_version}\nAuthor: pancake')
 }
 
 pub fn (mut app App) confirm_for(owner ?&Ctl, title string, text string) bool {

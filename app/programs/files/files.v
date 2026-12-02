@@ -17,7 +17,9 @@ struct SortEntry {
 const sort_entries = [SortEntry{'Name', .name}, SortEntry{'Size', .size}, SortEntry{'Type', .kind},
 	SortEntry{'Modified', .date}]
 
-const title_prefix = 'Files - '
+const app_name = 'Files'
+const app_version = '0.1.0'
+const title_prefix = app_name + ' - '
 
 // Shared state is heap allocated once and referenced by every Files window, so
 // any window can read the drag state without module globals.
@@ -656,6 +658,7 @@ enum FilesAction {
 	add_favorite
 	manage_favorites
 	help
+	about
 }
 
 fn set_view(mut p Pane, view View) {
@@ -714,6 +717,7 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 				+ 'Drag files between folders.\n'
 				+ 'Hold Ctrl to copy or Shift to move.')
 		}
+		.about { app.about_for(p.win, app_name, app_version) }
 	}
 	return true
 }
@@ -776,6 +780,7 @@ fn add_menus(mut win vtk.Ctl, mut p Pane) {
 	p.favorites_menu = win.add_menu('Favorites')
 	mut help := win.add_menu('Help')
 	menu_item(mut help, p, 'Using Files', .help, shortcut: 'F1')
+	menu_item(mut help, p, 'About', .about)
 }
 
 fn choose_sort(mut c vtk.Ctl, mut _ vtk.App) {

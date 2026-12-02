@@ -49,7 +49,7 @@ fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	assert pane.path == os.real_path(root)
 }
 
-fn test_files_menubar_dispatches_window_edit_and_view_actions() ! {
+fn test_files_menubar_dispatches_window_edit_view_and_help_actions() ! {
 	root := util.temp_dir(pattern: 'vtk-files-menus-')!
 	defer { os.rmdir_all(root) or {} }
 	os.write_file(os.join_path(root, 'notes.txt'), '')!
@@ -76,6 +76,21 @@ fn test_files_menubar_dispatches_window_edit_and_view_actions() ! {
 	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	assert second.view == .icons && first.view == .list
+
+	help := menus[4].rect()
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: help.x, y: help.y})
+	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing Files About dialog') }
+		assert dialog.text == 'About Files'
+		app.redraw()
+		text := app.snapshot()
+		assert text.contains('Files version ${app_version}')
+		assert text.contains('VTK version ')
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	assert app.top_window() == ?&vtk.Ctl(second.win)
 }
 
 fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
