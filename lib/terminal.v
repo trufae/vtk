@@ -55,13 +55,14 @@ pub fn new_terminal(cols int, rows int) &Terminal {
 	return t
 }
 
-// TerminalOptions configures each shell in a terminal control or window.
+// TerminalOptions configures each process in a terminal control or window.
 // An empty directory inherits the application's current directory.
 @[params]
 pub struct TerminalOptions {
 pub:
 	directory string
 	title     string = 'Terminal'
+	command   []string // Executable and arguments. An empty list starts the default shell.
 	keep_open bool // Keep exited panes visible in a standalone window.
 	on_exit   ?Callback // Called once when the event loop observes the child exit.
 	scrollback int = terminal_scrollback_lines // Saved lines per pane. Zero disables history.
@@ -70,8 +71,15 @@ pub:
 pub fn terminal(cols int, rows int, options TerminalOptions) !&Ctl {
 	if options.directory.contains('\x00') { return error('terminal directory contains NUL') }
 	directory := if options.directory == '' { '' } else { os.abs_path(options.directory) }
+	mut command := []string{}
+	if options.command.len > 0 {
+		if options.command.any(it.contains('\x00')) { return error('terminal command contains NUL') }
+		executable := os.find_abs_path_of_executable(options.command[0])!
+		command = [executable]
+		command << options.command[1..]
+	}
 	mut t := new_terminal(cols, rows)
-	t.pty = spawn_pty(t.cols, t.rows, directory)!
+	t.pty = spawn_pty(t.cols, t.rows, directory, ...command)!
 	t.on_exit = options.on_exit
 	t.keep_open = options.keep_open
 	t.history_limit = math.max(0, options.scrollback)

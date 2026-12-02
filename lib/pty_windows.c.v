@@ -2,6 +2,7 @@ module vtk
 
 import math { max, min }
 import os
+import strings
 
 #flag windows -D_WIN32_WINNT=0x0A00
 #include <windows.h>
@@ -44,7 +45,7 @@ mut:
 	read_buffer []u8
 }
 
-fn spawn_pty(cols int, rows int, directory string) !Pty {
+fn spawn_pty(cols int, rows int, directory string, command ...string) !Pty {
 	mut in_read, mut in_write, mut out_read, mut out_write := voidptr(0), voidptr(0), voidptr(0), voidptr(0)
 	if !C.CreatePipe(&in_read, &in_write, 0, 0) { return error('cannot create ConPTY input pipe') }
 	if !C.CreatePipe(&out_read, &out_write, 0, 0) {
@@ -77,15 +78,39 @@ fn spawn_pty(cols int, rows int, directory string) !Pty {
 	mut startup := C.STARTUPINFOEXW{ lpAttributeList: attributes.data }
 	startup.StartupInfo.cb = u32(sizeof(C.STARTUPINFOEXW))
 	mut info := C.PROCESS_INFORMATION{}
-	shell := if os.getenv('COMSPEC') != '' { os.getenv('COMSPEC') } else { 'cmd.exe' }
+	shell := os.getenv('COMSPEC')
+	process := if command.len > 0 { command } else { [if shell != '' { shell } else { 'cmd.exe' }] }
+	command_line := conpty_command_line(process).to_wide()
 	working_directory := if directory == '' { voidptr(0) } else { voidptr(directory.to_wide()) }
-	if !C.CreateProcessW(0, shell.to_wide(), 0, 0, false, 0x80000, 0, working_directory, &startup, &info) {
+	if !C.CreateProcessW(0, command_line, 0, 0, false, 0x80000, 0, working_directory, &startup, &info) {
 		p.close()
-		return error('cannot start ConPTY shell')
+		return error('cannot start ${process[0]} in ConPTY')
 	}
 	p.process = info.hProcess
 	C.CloseHandle(info.hThread)
 	return p
+}
+
+// Quote literal argv entries for the Windows process argument parser.
+fn conpty_command_line(args []string) string {
+	mut line := strings.new_builder(128)
+	for i, arg in args {
+		if i > 0 { line.write_u8(` `) }
+		if arg != '' && !arg.contains_any(' \t"') {
+			line.write_string(arg)
+			continue
+		}
+		line.write_u8(`"`)
+		mut slashes := 0
+		for ch in arg {
+			if ch == `"` { line.write_string('\\'.repeat(slashes + 1)) }
+			line.write_u8(ch)
+			slashes = if ch == `\\` { slashes + 1 } else { 0 }
+		}
+		line.write_string('\\'.repeat(slashes))
+		line.write_u8(`"`)
+	}
+	return line.str()
 }
 
 fn (mut p Pty) resize(cols int, rows int) {

@@ -72,6 +72,14 @@ fn test_pty_shell_output_and_cleanup() {
 	assert pty.fd == -1
 }
 
+fn test_terminal_runs_a_command_with_literal_arguments() ! {
+	pane := terminal(40, 8, command: ['/bin/sh', '-c', 'printf "%s" "$1"', 'sh',
+		'one argument; $HOME'])!
+	mut term := pane.term or { panic('missing terminal') }
+	defer { term.close() }
+	assert terminal_test_output(mut term.pty) == 'one argument; $HOME'
+}
+
 fn test_terminal_mouse_reports_reach_the_pty_child() ! {
 	directory := util.temp_dir(pattern: 'vtk-mouse-')!
 	defer { os.rmdir_all(directory) or {} }

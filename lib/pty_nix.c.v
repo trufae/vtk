@@ -26,7 +26,7 @@ mut:
 	read_buffer []u8
 }
 
-fn spawn_pty(cols int, rows int, directory string) !Pty {
+fn spawn_pty(cols int, rows int, directory string, command ...string) !Pty {
 	// EOF means exec succeeded; an errno reports chdir/exec failure to the caller.
 	mut startup := [2]i32{}
 	if C.pipe(&startup[0]) != 0 { return error('cannot create shell startup pipe') }
@@ -48,8 +48,12 @@ fn spawn_pty(cols int, rows int, directory string) !Pty {
 		C.close(master)
 		return error('cannot open PTY slave')
 	}
-	path := if os.getenv('SHELL') != '' { os.getenv('SHELL') } else { '/bin/sh' }
-	argv := [voidptr(path.str), voidptr(0)]!
+	shell := os.getenv('SHELL')
+	process := if command.len > 0 { command } else { [if shell != '' { shell } else { '/bin/sh' }] }
+	path := process[0]
+	mut argv := []voidptr{cap: process.len + 1}
+	for arg in process { argv << voidptr(arg.str) }
+	argv << voidptr(0)
 	pid := C.fork()
 	if pid < 0 {
 		C.close(master)
@@ -67,7 +71,7 @@ fn spawn_pty(cols int, rows int, directory string) !Pty {
 		if slave > 2 { C.close(slave) }
 		C.setenv(c'TERM', c'xterm-256color', 1)
 		if directory == '' || C.chdir(&char(directory.str)) == 0 {
-			C.execv(&char(path.str), &&char(&argv[0]))
+			C.execv(&char(path.str), &&char(argv.data))
 		}
 		failure := i32(C.errno)
 		for {
@@ -90,7 +94,7 @@ fn spawn_pty(cols int, rows int, directory string) !Pty {
 	if count != 0 {
 		if count < 0 { failure = i32(C.errno) }
 		p.close()
-		return error('cannot start terminal shell: ${os.posix_get_error_msg(failure)}')
+		return error('cannot start ${path}: ${os.posix_get_error_msg(failure)}')
 	}
 	p.resize(cols, rows)
 	return p

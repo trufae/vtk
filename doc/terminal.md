@@ -239,6 +239,10 @@ directly to the OS, so spaces and quotes need no shell escaping. Directory and
 shell startup failures return an error before creating a window. Embedded
 controls can also set the directory with `vtk.terminal(72, 18, directory: worktree)!`.
 
+Pass `command: ['program', 'first argument']` to run a specific executable.
+VTK looks up a bare executable name on `PATH` and passes each argument as
+provided. New tabs and panes in that window use the same command.
+
 When a shell exits, its pane closes and the remaining panes fill the available
 space. When the last shell exits, the window adds `[exited]` to its title and
 requests a normal window close. Set `keep_open: true` to retain the pane and its
