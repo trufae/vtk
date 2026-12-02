@@ -93,6 +93,28 @@ fn test_files_menubar_dispatches_window_edit_view_and_help_actions() ! {
 	assert app.top_window() == ?&vtk.Ctl(second.win)
 }
 
+fn test_files_pane_uses_the_shared_wheel_step() ! {
+	root := util.temp_dir(pattern: 'vtk-files-wheel-')!
+	defer { os.rmdir_all(root) or {} }
+	for i in 0 .. 40 { os.write_file(os.join_path(root, 'file-${i}.txt'), '')! }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	app.redraw()
+	assert pane.view == .list && pane.top == 0
+	area := pane.canvas.rect()
+	x, y := area.x + 2, area.y + header_rows
+	mut input := vtk.Input{}
+	for event in input.feed('\x1b[<65;${x + 1};${y + 1}M'.repeat(4)) { app.dispatch(event) }
+	assert pane.top == 1
+
+	app.wheel_lines = 4
+	app.dispatch(vtk.Event{kind: .mouse, button: .wheel_down, pressed: true, x: x, y: y})
+	assert pane.top == 5
+	app.dispatch(vtk.Event{kind: .mouse, button: .wheel_up, pressed: true, x: x, y: y})
+	assert pane.top == 1
+}
+
 fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
 	root := util.temp_dir(pattern: 'vtk-files-favorites-')!
 	defer { os.rmdir_all(root) or {} }

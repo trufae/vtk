@@ -453,7 +453,7 @@ pub mut:
 	native_clipboard bool
 	mouse_motion     bool = true
 	mouse_cursor     MouseCursor
-	terminal_wheel_lines int = default_terminal_wheel_lines
+	wheel_lines      int = default_wheel_lines
 	move_key         Binding = default_move_key
 	resize_key       Binding = default_resize_key
 mut:
@@ -492,6 +492,8 @@ mut:
 	drag             ?&Ctl
 	drag_mode        int
 	scroll_drag      ?&Ctl
+	wheel_window     ?&Ctl
+	last_wheel       Event
 	scroll_total     int
 	scroll_view      int
 	drag_start       Rect

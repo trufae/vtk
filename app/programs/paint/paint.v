@@ -1,6 +1,7 @@
 // A cell-canvas editor for ASCII and ANSI art.
 module paint
 
+import math
 import os
 import strconv
 import vtk
@@ -187,11 +188,13 @@ fn (drawing &Drawing) view(bounds vtk.Rect) vtk.Rect {
 
 fn (mut drawing Drawing) pan(dx int, dy int, mut app vtk.App) {
 	view := drawing.view(drawing.canvas.rect())
+	min_x, min_y := 1 - view.w, 1 - view.h
+	max_x, max_y := math.max(min_x, drawing.page.width - 1), math.max(min_y, drawing.page.height - 1)
 	drawing.stop_drawing()
 	drawing.pointer = none
 	drawing.origin = Point{
-		vtk.clamp(view.x + dx, 1 - view.w, drawing.page.width - 1),
-		vtk.clamp(view.y + dy, 1 - view.h, drawing.page.height - 1),
+		int(math.clip(i64(view.x) + i64(dx), i64(min_x), i64(max_x))),
+		int(math.clip(i64(view.y) + i64(dy), i64(min_y), i64(max_y))),
 	}
 	update(mut drawing)
 	app.invalidate()
@@ -352,9 +355,12 @@ fn ruler_leave(mut c vtk.Ctl, mut _ vtk.App) {
 fn mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut drawing := c.context[Drawing]() or { return false }
 	if e.pressed && e.button in [.wheel_up, .wheel_down, .wheel_left, .wheel_right] {
-		dx := if e.button == .wheel_left { -3 } else if e.button == .wheel_right { 3 } else { 0 }
-		dy := if e.button == .wheel_up { -3 } else if e.button == .wheel_down { 3 } else { 0 }
-		drawing.pan(dx, dy, mut app)
+		delta := app.wheel_delta(e)
+		if e.button in [.wheel_left, .wheel_right] {
+			drawing.pan(delta, 0, mut app)
+		} else {
+			drawing.pan(0, delta, mut app)
+		}
 		return true
 	}
 	if e.button !in [.left, .none] { return false }

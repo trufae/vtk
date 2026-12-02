@@ -349,8 +349,9 @@ fn test_bar_menu_targets_follow_scrolling_and_ignore_clipped_buttons() {
 		assert app.popups.len == 0 && same_ctl(app.top_window(), second)
 	}
 	app.dispatch(Event{ kind: .mouse, x: 16, y: app.bar_y(), button: .wheel_down, pressed: true })
+	assert app.bar_offset == 1
 	app.redraw()
-	app.dispatch(Event{ kind: .mouse, x: 23, y: app.bar_y(), button: .left, pressed: true })
+	app.dispatch(Event{ kind: .mouse, x: 25, y: app.bar_y(), button: .left, pressed: true })
 	assert app.popups.len == 1 && popup_source(app.popups[0]).kids[0].link == ?&Ctl(second)
 	app.dispatch(Event{ key: int(Key.escape) })
 	app.bar_offset = 2

@@ -245,7 +245,10 @@ pub fn (mut app App) dispatch(e Event) {
 		app.sync_mouse_pointer()
 		return
 	}
-	if e.kind != .mouse { app.title_click = none }
+	if e.kind != .mouse {
+		app.title_click = none
+		app.clear_wheel()
+	}
 	if e.kind in [.focus_in, .focus_out] {
 		app.terminal_focused = e.kind == .focus_in
 		if e.kind == .focus_out {
@@ -582,23 +585,11 @@ pub fn (mut app App) scroll_ctl(mut c Ctl, rows int) bool {
 	return c.scroll_rows(rows, total, viewport)
 }
 
-fn (mut app App) scroll_wheel(mut c Ctl, e Event) bool {
-	mut lines := 1
-	if mut term := c.term {
-		history := term.history_size()
-		if history > 0 {
-			if term.repeats_wheel(e) { return true }
-			lines = clamp(app.terminal_wheel_lines, 1, history)
-		}
-	}
-	return app.scroll_ctl(mut c, if e.button == .wheel_up { -lines } else { lines })
-}
-
 fn (mut app App) mouse(e Event) {
 	passive := e.motion && !e.pressed && e.button == .none && app.drag == none
 		&& app.scroll_drag == none
 	if e.button.is_wheel() {
-		if !e.pressed { return }
+		if !e.pressed || e.motion { return }
 		// Wheel reports are not left-button drag/motion events. Retain capture
 		// and selection while scrolling text; leave a dragged thumb stationary.
 		if app.scroll_drag != none { return }
@@ -607,11 +598,14 @@ fn (mut app App) mouse(e Event) {
 				if mut term := target.term { term.mouse(e, e.x - target.x, e.y - target.y) }
 				return
 			}
-			if target.kind in [.entry, .multiline, .markdown] && e.button in [.wheel_up, .wheel_down] {
-				app.scroll_ctl(mut target, if e.button == .wheel_up { -1 } else { 1 })
+			if target.kind in [.entry, .multiline, .markdown] && e.button in [.wheel_up, .wheel_down]
+				&& !app.repeats_wheel(e, target.owner_window()) {
+				app.scroll_ctl(mut target, app.wheel_delta(e))
 			}
 			return
 		}
+	} else if e.pressed && !e.motion {
+		app.clear_wheel()
 	}
 	now := app.now()
 	last_title := app.title_click
@@ -878,6 +872,7 @@ fn (mut app App) mouse(e Event) {
 		}
 		return
 	}
+	if e.button.is_wheel() && app.repeats_wheel(e, w) { return }
 	if e.button == .right && e.pressed {
 		mut p := c
 		for {
@@ -906,9 +901,10 @@ fn (mut app App) mouse(e Event) {
 	if e.button.is_wheel() {
 		// Horizontal trackpad noise must never reverse a vertical scroll.
 		if e.button in [.wheel_left, .wheel_right] { return }
+		rows := app.wheel_delta(e)
 		mut p := c
 		for {
-			if app.scroll_wheel(mut p, e) { return }
+			if app.scroll_ctl(mut p, rows) { return }
 			p = p.parent or { break }
 		}
 		return

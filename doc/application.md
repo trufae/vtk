@@ -131,6 +131,12 @@ colors. **Apply** previews changes and **Save** keeps them for future sessions.
 on the left, in that order. Set `app.macos_buttons` or
 `macos_buttons = 1` in the INI file for the same layout. **Reset** restores
 the defaults.
+
+**Mouse wheel step** defaults to one row, or one column for horizontal
+scrolling. VTK groups identical reports that arrive within 10 ms into a
+single step. Change the step in **Start > Settings**, with `app.wheel_lines`
+in code, or with `wheel_lines` in the `[vtk]` section of `~/vtk.ini`.
+
 Settings persist theme colors, the bar position, visibility and clock,
 shadows, inactive dimming, mouse cursor options, Vim mode, and move/resize
 bindings. Theme presets are Borland, Light Borland, Dark, Light, Teal, Modern,

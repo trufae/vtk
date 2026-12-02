@@ -23,7 +23,7 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 	c.table_sync()
 	if e.button.is_wheel() {
 		if e.pressed && (e.shift || e.button in [.wheel_left, .wheel_right]) {
-			c.table_scroll_horizontal(if e.button in [.wheel_left, .wheel_up] { -3 } else { 3 })
+			c.table_scroll_horizontal(app.wheel_delta(e))
 			return true
 		}
 		return false

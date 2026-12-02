@@ -165,12 +165,10 @@ fn (mut p Pane) ensure_visible() {
 
 fn (mut p Pane) scroll(delta int) {
 	if p.entries.len == 0 { return }
-	if p.view == .icons {
-		step := delta * p.icon_cols()
-		p.top = vtk.clamp(p.top + step, 0, math.max(0, p.entries.len - 1))
-	} else {
-		p.top = vtk.clamp(p.top + delta, 0, math.max(0, p.entries.len - p.list_rows()))
-	}
+	columns := if p.view == .icons { p.icon_cols() } else { 1 }
+	visible := if p.view == .icons { 1 } else { p.list_rows() }
+	limit := math.max(0, p.entries.len - visible)
+	p.top = int(math.clip(i64(p.top) + i64(delta) * i64(columns), 0, i64(limit)))
 	p.canvas.invalidate_paint()
 }
 
@@ -368,7 +366,7 @@ fn (mut p Pane) release(x int, y int, mut app vtk.App) {
 fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut p := pane_from(c) or { return false }
 	if e.button == .wheel_up || e.button == .wheel_down {
-		if e.button == .wheel_up { p.scroll(-3) } else { p.scroll(3) }
+		p.scroll(app.wheel_delta(e))
 		return true
 	}
 	area := c.rect()

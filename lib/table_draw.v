@@ -45,7 +45,8 @@ fn (c &Ctl) table_hit_column(x int) int {
 fn (mut c Ctl) table_scroll_horizontal(delta int) {
 	mut total := 0
 	for column in 0 .. c.kids.len { total += c.table_column_width(column) }
-	c.left = clamp(c.left + delta, 0, total - max(1, c.w - int(c.scrollbar) - c.table_gutter()))
+	limit := max(0, total - max(1, c.w - int(c.scrollbar) - c.table_gutter()))
+	c.left = int(math.clip(i64(c.left) + i64(delta), 0, i64(limit)))
 	c.table.left_hold = true
 	c.invalidate()
 }

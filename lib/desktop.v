@@ -185,7 +185,11 @@ fn (mut app App) bar_mouse(e Event) bool {
 	if app.blocker(none) != none { return true }
 	if e.button in [.wheel_left, .wheel_right] { return true }
 	if e.button in [.wheel_up, .wheel_down] {
-		offset := max(0, app.bar_offset + if e.button == .wheel_up { -3 } else { 3 })
+		if app.repeats_wheel(e, none) { return true }
+		mut width := 0
+		for w in app.bar_windows() { width += text_width(w.text) + 5 }
+		limit := max(0, width - app.bar_buttons_rect().w)
+		offset := int(math.clip(i64(app.bar_offset) + i64(app.wheel_delta(e)), 0, i64(limit)))
 		if offset != app.bar_offset {
 			app.bar_offset = offset
 			app.invalidate_area(Rect{0, app.bar_y(), app.width, 1})
@@ -242,6 +246,7 @@ pub fn (mut app App) settings_load() ! {
 	text := os.read_file(app.settings_filename())!
 	mut move, mut resize := app.move_key, app.resize_key
 	mut in_section := false
+	mut has_wheel_lines := false
 	mut theme_fields := map[string]bool{}
 	for line in text.split_into_lines() {
 		trim := line.trim_space()
@@ -266,9 +271,13 @@ pub fn (mut app App) settings_load() ! {
 			'macos_buttons' { app.macos_buttons = value == '1' }
 			'mouse_cursor' { app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, enabled: value == '1' }) }
 			'mouse_cursor_transparent' { app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, transparent: value == '1' }) }
-			'terminal_wheel_lines' {
+			'wheel_lines', 'terminal_wheel_lines' {
+				if has_wheel_lines && key == 'terminal_wheel_lines' { continue }
 				lines := strconv.atoi(value) or { continue }
-				if lines > 0 { app.terminal_wheel_lines = lines }
+				if lines > 0 {
+					app.wheel_lines = lines
+					has_wheel_lines = key == 'wheel_lines'
+				}
 			}
 			'vim_mode' { app.vim_set(value == '1') }
 			'ascii' { app.theme.ascii = value == '1' }
@@ -327,7 +336,7 @@ pub fn (app &App) settings_save() ! {
 		'bar_clock = ${int(app.bar_clock)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
 		'mouse_cursor_transparent = ${int(app.mouse_cursor.transparent)}',
-		'terminal_wheel_lines = ${max(1, app.terminal_wheel_lines)}',
+		'wheel_lines = ${max(1, app.wheel_lines)}',
 		'title_gradient = ${int(app.title_gradient)}',
 		'macos_buttons = ${int(app.macos_buttons)}',
 		'vim_mode = ${int(app.vim_mode)}', 'ascii = ${int(app.theme.ascii)}']
@@ -355,7 +364,7 @@ pub fn (mut app App) settings_reset() ! {
 	app.macos_buttons = false
 	app.set_desktop_count(1)
 	app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, enabled: false, transparent: false })
-	app.terminal_wheel_lines = default_terminal_wheel_lines
+	app.wheel_lines = default_wheel_lines
 	app.move_key = default_move_key
 	app.resize_key = default_resize_key
 	app.vim_set(false)
@@ -452,7 +461,7 @@ fn settings_apply(mut c Ctl, mut app App) {
 		s.macos_buttons.value = int(app.macos_buttons)
 		s.mouse_cursor.value = int(app.mouse_cursor.enabled)
 		s.mouse_cursor_transparent.value = int(app.mouse_cursor.transparent)
-		s.wheel_lines.set_text(app.terminal_wheel_lines.str())
+		s.wheel_lines.set_text(app.wheel_lines.str())
 		s.vim.value = int(app.vim_mode)
 		s.move.set_text(app.move_key.str())
 		s.resize.set_text(app.resize_key.str())
@@ -460,7 +469,7 @@ fn settings_apply(mut c Ctl, mut app App) {
 	}
 	lines := strconv.atoi(s.wheel_lines.text.trim_space()) or { 0 }
 	if lines < 1 {
-		app.notify('Enter a positive number of terminal wheel lines', 2500)
+		app.notify('Enter a positive mouse wheel step', 2500)
 		return
 	}
 	move := parse_binding(s.move.text) or {
@@ -489,7 +498,7 @@ fn settings_apply(mut c Ctl, mut app App) {
 		enabled: s.mouse_cursor.value != 0
 		transparent: s.mouse_cursor_transparent.value != 0
 	})
-	app.terminal_wheel_lines = lines
+	app.wheel_lines = lines
 	app.vim_set(s.vim.value != 0)
 	if c.data == 1 {
 		app.settings_save() or {
@@ -515,7 +524,7 @@ pub fn (mut app App) settings_dialog() {
 		macos_buttons: checkbox('macOS window buttons', app.macos_buttons)
 		mouse_cursor: checkbox('Block mouse cursor', app.mouse_cursor.enabled)
 		mouse_cursor_transparent: checkbox('Transparent block mouse cursor', app.mouse_cursor.transparent)
-		wheel_lines: entry(max(1, app.terminal_wheel_lines).str(), 0)
+		wheel_lines: entry(max(1, app.wheel_lines).str(), 0)
 		vim: checkbox('Vim mode', app.vim_mode)
 		move: entry(app.move_key.str(), 0)
 		resize: entry(app.resize_key.str(), 0)
@@ -589,7 +598,7 @@ pub fn (mut app App) settings_dialog() {
 	resize_label.row = 1
 	fields.add(mut resize_label)
 	fields.add(mut s.resize)
-	mut wheel_label := label('Terminal wheel lines')
+	mut wheel_label := label('Mouse wheel step')
 	wheel_label.row = 2
 	fields.add(mut wheel_label)
 	fields.add(mut s.wheel_lines)

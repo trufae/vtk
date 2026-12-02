@@ -57,14 +57,61 @@ fn test_wheel_during_text_drag_scrolls_without_turning_into_a_selection_click() 
 	app.redraw()
 	assert same_ctl(app.drag, c)
 	cursor, anchor, top := c.cursor, c.anchor, c.top
-	app.dispatch(Event{ kind: .mouse, button: .wheel_down, pressed: true, x: c.x + 2, y: c.y + 3 })
+	app.wheel_lines = 3
+	mut input := Input{}
+	for e in input.feed('\x1b[<65;${c.x + 3};${c.y + 4}M'.repeat(4)) { app.dispatch(e) }
 	app.redraw()
-	assert c.top == top + 1
+	assert c.top == top + 3
 	assert c.cursor == cursor && c.anchor == anchor && same_ctl(app.drag, c)
 	app.dispatch(Event{ kind: .mouse, button: .wheel_down, x: c.x + 2, y: c.y + 3 })
 	assert same_ctl(app.drag, c) // Wheel release cannot end a left-button capture.
 	app.dispatch(Event{ kind: .mouse, button: .left, x: c.x + 2, y: c.y + 3 })
 	assert app.drag == none
+}
+
+fn test_table_wheel_uses_the_shared_step_for_both_axes() {
+	mut app := new_app()
+	app.desktop = false
+	mut window := app.window('Table', 28, 12)
+	mut c := table(fn (_ &Ctl, _ int, _ int) string { return 'cell' }, 50)
+	c.table_column('Wide column', width: 60)
+	window.add(mut c)
+	app.redraw()
+	mut input := Input{}
+	for code in [65, 67, 69] {
+		for e in input.feed('\x1b[<${code};${c.x + 3};${c.y + 4}M'.repeat(4)) { app.dispatch(e) }
+	}
+	assert c.top == 1 && c.left == 2
+	app.wheel_lines = 4
+	app.dispatch(Event{kind: .mouse, button: .wheel_down, pressed: true, x: c.x + 2, y: c.y + 3})
+	assert c.top == 5 && c.left == 2
+	app.wheel_lines = 2147483647
+	app.dispatch(Event{kind: .mouse, button: .wheel_down, pressed: true, x: c.x + 2, y: c.y + 3})
+	assert c.top == c.row_count - (c.h - 1)
+}
+
+fn test_wheel_burst_stays_grouped_when_children_move_under_the_pointer() {
+	mut app := new_app()
+	app.desktop = false
+	mut window := app.window('Scroll', 24, 10)
+	mut viewport := scroll()
+	mut content := box(true)
+	for i in 0 .. 20 {
+		mut row := label('Row ${i}')
+		content.add(mut row)
+	}
+	viewport.add(mut content)
+	window.add(mut viewport)
+	app.redraw()
+	x, y := viewport.x + 1, viewport.y + 1
+	original := window.hit(x, y) or { panic('expected a row') }
+	mut input := Input{}
+	for e in input.feed('\x1b[<65;${x + 1};${y + 1}M'.repeat(4)) {
+		app.dispatch(e)
+		app.redraw()
+	}
+	assert viewport.top == 1
+	assert !same_ctl(window.hit(x, y), original)
 }
 
 fn test_sgr_wheel_axes_and_modifiers_remain_distinct() {

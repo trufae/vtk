@@ -1,6 +1,7 @@
 module vtk
 
-import math { abs }
+import math { abs, max }
+import time
 
 // MouseCursor is a software pointer, independent of the editor's caret.
 // glyph must occupy one terminal cell. ASCII themes use the usual fallback.
@@ -116,6 +117,42 @@ fn (mut app App) clear_hover_within(c &Ctl) {
 	if c.contains_ctl(app.hover) { app.clear_hover() }
 }
 
+const default_wheel_lines = 1
+const wheel_burst = u64(10 * time.millisecond)
+
+// wheel_delta returns the signed scroll distance for a mouse callback.
+// Up and left are negative, down and right are positive.
+pub fn (app &App) wheel_delta(e Event) int {
+	if e.kind != .mouse || !e.pressed || e.motion { return 0 }
+	lines := max(1, app.wheel_lines)
+	return match e.button {
+		.wheel_up, .wheel_left { -lines }
+		.wheel_down, .wheel_right { lines }
+		else { 0 }
+	}
+}
+
+// Group matching host reports from the start of each short burst so a steady
+// stream still scrolls. Keep the window stable as content moves under the
+// pointer. A synthesized event represents its own wheel step.
+fn (mut app App) repeats_wheel(e Event, window ?&Ctl) bool {
+	if e.wheel_at == 0 { return false }
+	last := app.last_wheel
+	if last.wheel_at > 0 && e.wheel_at >= last.wheel_at && e.wheel_at - last.wheel_at < wheel_burst
+		&& e.button == last.button && e.x == last.x && e.y == last.y
+		&& e.shift == last.shift && e.alt == last.alt && e.ctrl == last.ctrl
+		&& same_ctl(app.wheel_window, window) {
+		return true
+	}
+	app.last_wheel, app.wheel_window = e, window
+	return false
+}
+
+fn (mut app App) clear_wheel() {
+	app.last_wheel = Event{}
+	app.wheel_window = none
+}
+
 fn (mut app App) release_ctl(c &Ctl) {
 	app.clear_hover_within(c)
 	for i, saved in app.desktop_focus {
@@ -126,6 +163,7 @@ fn (mut app App) release_ctl(c &Ctl) {
 	if c.contains_ctl(app.focus) { app.focus = none }
 	if c.contains_ctl(app.drag) { app.drag = none }
 	if c.contains_ctl(app.scroll_drag) { app.scroll_drag = none }
+	if same_ctl(app.wheel_window, c) { app.clear_wheel() }
 	if c.contains_ctl(app.placement) { app.placement = none }
 	if c.contains_ctl(app.title_click) { app.title_click = none }
 	if app.popups.any(c.contains_ctl(it.popup_owner)) { app.close_popups() }
@@ -153,6 +191,7 @@ fn (mut app App) clear_mouse() {
 	if app.mouse_cursor.enabled { app.invalidate_area(Rect{app.mouse_x, app.mouse_y, 1, 1}) }
 	app.mouse_x = -1
 	app.mouse_y = -1
+	app.clear_wheel()
 	app.clear_hover()
 }
 

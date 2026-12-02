@@ -66,10 +66,10 @@ fn test_terminal_wheel_groups_host_bursts_and_uses_configured_lines() {
 
 	report := burst[0]
 	// A duplicate from the next read must not extend the burst.
-	app.dispatch(Event{...report, wheel_at: report.wheel_at + terminal_wheel_burst - 1})
+	app.dispatch(Event{...report, wheel_at: report.wheel_at + wheel_burst - 1})
 	assert term.view_offset == 1
-	app.terminal_wheel_lines = 3
-	next := Event{...report, wheel_at: report.wheel_at + terminal_wheel_burst}
+	app.wheel_lines = 3
+	next := Event{...report, wheel_at: report.wheel_at + wheel_burst}
 	app.dispatch(next)
 	assert term.view_offset == 4
 	app.dispatch(Event{...next, button: .wheel_down})

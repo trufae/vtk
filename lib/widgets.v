@@ -78,14 +78,15 @@ pub fn (mut c Ctl) set_value(value int) {
 
 pub fn (mut c Ctl) scroll_rows(rows int, total int, viewport int) bool {
 	if mut term := c.term {
-		offset := clamp(term.view_offset - rows, 0, term.history_size())
+		offset := int(math.clip(i64(term.view_offset) - i64(rows), 0, i64(term.history_size())))
 		if offset != term.view_offset {
 			term.view_offset = offset
 			c.invalidate_paint()
 		}
 		return true
 	}
-	top := clamp(c.top + rows, 0, total - max(1, viewport))
+	limit := max(0, total - max(1, viewport))
+	top := int(math.clip(i64(c.top) + i64(rows), 0, i64(limit)))
 	if top != c.top || !c.scroll_hold {
 		c.top = top
 		c.scroll_hold = true

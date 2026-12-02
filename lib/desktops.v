@@ -6,6 +6,7 @@ fn (mut app App) clear_desktop_input() {
 	if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
 	app.drag = none
 	app.scroll_drag = none
+	app.clear_wheel()
 	app.title_click = none
 	app.close_popups()
 	app.clear_hover()

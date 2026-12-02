@@ -148,6 +148,11 @@ Store shared callback state with `ctl.set_context(&state)` and recover it with
 `link` field to associate another control and unwrap it in the callback. The
 `data` field can hold an application-defined `i64`.
 
+Use `app.wheel_delta(event)` in a custom mouse handler to honor the shared
+mouse wheel step. It returns a negative distance for up or left, a positive
+distance for down or right, and zero for other events. VTK groups rapid
+identical reports before invoking the callback.
+
 Use widget methods for changes. `set_value`, `replace_selection`, `undo`,
 `redo`, and `toggle_task` notify `changed` when an attached control's state
 changes. Use `fire()` to invoke `changed` directly. Detached controls can be
