@@ -763,11 +763,15 @@ pub fn open_file(mut app vtk.App, path string) { new_document(mut app, path, fal
 fn standalone_launch(mut app vtk.App) { new_document(mut app, '', true) }
 
 pub fn run() {
+	run_args(os.args[1..])
+}
+
+pub fn run_args(args []string) {
 	mut app := vtk.new_app()
 	app.ctrl_c = .copy
 	app.native_clipboard = true
-	common.run(mut app, fn (mut app vtk.App) {
+	common.run(mut app, fn [args] (mut app vtk.App) {
 		app.register('Word', standalone_launch)
-		new_document(mut app, if os.args.len > 1 { os.args[1] } else { '' }, true)
+		new_document(mut app, if args.len > 0 { args[0] } else { '' }, true)
 	})
 }

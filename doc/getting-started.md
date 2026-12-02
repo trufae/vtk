@@ -87,6 +87,12 @@ Run `make` to build the apps, examples, VML compiler, and VML demos in
 `build/`. Launch the desktop with `./build/desktop` or the spreadsheet with
 `./build/spreadsheet`. See the [spreadsheet walkthrough](../app/spread/README.md).
 
+Run `make shared` to build the desktop and bundled apps as launchers linked
+to one VTK shared library. Run `./build/shared/vtk-desktop` for the desktop,
+or run a launcher such as `./build/shared/vtk-word` for one app. Keep the
+library in the same directory as the launchers. On Windows the launchers
+have an `.exe` extension.
+
 For declarative layouts, run `make vml`. The compiler at `./build/vmlc`
 turns a `.vml` file such as `dialog.vml` into a V file with a
 `build_dialog(mut app)` function. Compile the generated file alongside the app.

@@ -920,17 +920,21 @@ pub fn launch(mut app vtk.App) {
 }
 
 pub fn run() {
+	run_args(os.args[1..])
+}
+
+pub fn run_args(args []string) {
 	mut app := vtk.new_app()
 	app.start_programs = true
 	app.ctrl_c = .callback
 	app.ctrl_c_handler = copy_focused_selection
 	app.native_clipboard = true
-	args := os.args[1..].filter(!it.starts_with('--'))
-	start := if args.len > 0 { args[0] } else { os.home_dir() }
-	common.run(mut app, fn [start] (mut app vtk.App) {
+	paths := args.filter(!it.starts_with('--'))
+	start := if paths.len > 0 { paths[0] } else { os.home_dir() }
+	common.run(mut app, fn [start, args] (mut app vtk.App) {
 		mut pane := new_files_window(mut app, shared_for(mut app), start)
-		if '--icons' in os.args { set_view(mut pane, .icons) }
-		if '--columns' in os.args { set_view(mut pane, .columns) }
+		if '--icons' in args { set_view(mut pane, .icons) }
+		if '--columns' in args { set_view(mut pane, .columns) }
 		app.notify('Ctrl-N opens another Files window. Drag with the mouse; Ctrl copies, Shift moves. Pasting file paths imports them.', 7000)
 	})
 }

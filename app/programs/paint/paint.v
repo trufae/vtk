@@ -991,9 +991,13 @@ pub fn open_file(mut app vtk.App, path string) {
 }
 
 pub fn run() {
+	run_args(os.args[1..])
+}
+
+pub fn run_args(args []string) {
 	mut app := vtk.new_app()
 	mut drawing := new_drawing(mut app)
-	common.run(mut app, fn [mut drawing] (mut app vtk.App) {
-		if os.args.len > 1 { open_drawing(mut drawing, os.args[1], true, mut app) }
+	common.run(mut app, fn [mut drawing, args] (mut app vtk.App) {
+		if args.len > 0 { open_drawing(mut drawing, args[0], true, mut app) }
 	})
 }

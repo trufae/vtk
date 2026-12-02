@@ -799,12 +799,16 @@ pub fn launch(mut app vtk.App) {
 pub fn open_file(mut app vtk.App, path string) { new_deck(mut app, path) }
 
 pub fn run() {
+	run_args(os.args[1..])
+}
+
+pub fn run_args(args []string) {
 	mut app := vtk.new_app()
 	app.ctrl_c = .copy
 	app.native_clipboard = true
-	launch_cli := fn (mut app vtk.App) {
+	launch_cli := fn [args] (mut app vtk.App) {
 		mut path := ''
-		for arg in os.args[1..] {
+		for arg in args {
 			if arg.starts_with('--') {
 				continue
 			}

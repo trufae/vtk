@@ -382,8 +382,12 @@ pub fn open_file(mut app vtk.App, path string) {
 }
 
 pub fn run() {
+	run_args(os.args[1..])
+}
+
+pub fn run_args(args []string) {
 	mut book := demo_book()
-	for arg in os.args[1..] {
+	for arg in args {
 		if arg.starts_with('--') { continue }
 		book = load_book(arg) or { eprintln(err); return }
 		break
@@ -391,9 +395,9 @@ pub fn run() {
 	mut app := vtk.new_app()
 	app.ctrl_c = .copy
 	app.native_clipboard = true
-	common.run(mut app, fn [book] (mut app vtk.App) {
+	common.run(mut app, fn [book, args] (mut app vtk.App) {
 		mut view := create_view(mut app, book)
-		if '--chart' in os.args {
+		if '--chart' in args {
 			if mut current := view.current() { current.grid.table_select(0, 0, math.min(3, current.sheet.columns() - 1), math.min(3, current.grid.row_count - 1)) }
 			view.action(.chart, mut app)
 		}

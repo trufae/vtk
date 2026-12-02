@@ -3,6 +3,7 @@ module desktop
 import vtk
 import vtk.app.programs.calc
 import vtk.app.programs.clock
+import vtk.app.programs.common
 import vtk.app.programs.files
 import vtk.app.programs.paint
 import vtk.app.programs.slides
@@ -24,4 +25,15 @@ pub fn register(mut app vtk.App) {
 	app.register('Calc', calc.launch)
 	app.register('Clock', clock.open_or_raise)
 	app.register('Files', files.launch)
+}
+
+pub fn run() {
+	mut app := vtk.new_app()
+	app.start_programs = true
+	app.ctrl_c = .copy
+	app.native_clipboard = true
+	common.run(mut app, fn (mut app vtk.App) {
+		register(mut app)
+		app.notify('Click Start or press Ctrl+0 to begin', 5000)
+	})
 }

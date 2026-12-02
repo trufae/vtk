@@ -5,15 +5,19 @@ APPS = calc clock desktop files paint slides word
 BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet)
 SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) v.mod
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
+SHARED_DIR = $(BUILD_DIR)/shared
+SHARED_PROGRAMS = $(APPS) spreadsheet
 VML_SOURCES = vml/main.v vml/parser.v vml/generator.v vml/vtk.vmlt
 VML_EXAMPLES = hello preferences markdown widgets
 VML_UIS = $(addsuffix /ui.v,$(addprefix vml/examples/,$(VML_EXAMPLES)))
 VML_BINARIES = $(addprefix $(BUILD_DIR)/vml-,$(VML_EXAMPLES))
 
 ifeq ($(OS),Windows_NT)
-VTK_LIBRARY = $(BUILD_DIR)/vtk.dll
+VTK_LIB_NAME = vtk.dll
 VTK_IMPORT_LIBRARY = $(BUILD_DIR)/libvtk.dll.a
-VTK_LIB_INPUTS = bindings/c/vtk.def
+VTK_EXPORTS = bindings/c/vtk.def
+VTK_LIB_INPUTS = $(VTK_EXPORTS)
+VTK_SHARED_EXPORTS = $(SHARED_DIR)/vtk.def
 ifeq ($(wildcard $(VTK_IMPORT_LIBRARY)),)
 VTK_LIB_INPUTS += vtk-import-library-missing
 .PHONY: vtk-import-library-missing
@@ -21,18 +25,25 @@ endif
 ifeq ($(origin CC),default)
 CC = gcc
 endif
-VTK_LIB_FLAGS = -ldflags '"$(abspath bindings/c/vtk.def)" -Wl,--out-implib,"$(abspath $(VTK_IMPORT_LIBRARY))"'
-VTK_LINK_FLAGS = -L"$(abspath $(BUILD_DIR))" -lvtk
+VTK_LIB_FLAGS = -ldflags '"$(abspath $(VTK_EXPORTS))" -Wl,--out-implib,"$(abspath $(@D))/libvtk.dll.a"'
+vtk_link_flags = -L"$(abspath $1)" -lvtk
 VTK_TEST_EXE = .exe
 else ifeq ($(shell uname -s),Darwin)
-VTK_LIBRARY = $(BUILD_DIR)/libvtk.dylib
+VTK_LIB_NAME = libvtk.dylib
 VTK_LIB_FLAGS = -ldflags "-Wl,-install_name,@rpath/libvtk.dylib"
-VTK_LINK_FLAGS = -L"$(abspath $(BUILD_DIR))" -lvtk -Wl,-rpath,"$(abspath $(BUILD_DIR))"
+vtk_link_flags = -L"$(abspath $1)" -lvtk -Wl,-rpath,"$(abspath $1)"
+VTK_SHARED_RPATH = -Wl,-rpath,@loader_path
 else
-VTK_LIBRARY = $(BUILD_DIR)/libvtk.so
+VTK_LIB_NAME = libvtk.so
 VTK_LIB_FLAGS = -ldflags "-Wl,-soname,libvtk.so"
-VTK_LINK_FLAGS = -L"$(abspath $(BUILD_DIR))" -lvtk -Wl,-rpath,"$(abspath $(BUILD_DIR))"
+vtk_link_flags = -L"$(abspath $1)" -lvtk -Wl,-rpath,"$(abspath $1)"
+VTK_SHARED_RPATH = -Wl,-rpath,'$$ORIGIN'
 endif
+
+VTK_LIBRARY = $(BUILD_DIR)/$(VTK_LIB_NAME)
+VTK_LINK_FLAGS = $(call vtk_link_flags,$(BUILD_DIR))
+VTK_SHARED_LIBRARY = $(SHARED_DIR)/$(VTK_LIB_NAME)
+VTK_SHARED_BINARIES = $(addsuffix $(VTK_TEST_EXE),$(addprefix $(SHARED_DIR)/vtk-,$(SHARED_PROGRAMS)))
 
 all: $(BINARIES) vml
 
@@ -41,6 +52,27 @@ lib: $(VTK_LIBRARY)
 $(VTK_LIBRARY): bindings/c/vtk_c.v $(VTK_LIB_INPUTS) $(SOURCES) Makefile
 	mkdir -p "$(BUILD_DIR)"
 	$(V) -cc "$(CC)" $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
+
+shared: $(VTK_SHARED_BINARIES)
+
+ifeq ($(OS),Windows_NT)
+$(VTK_SHARED_EXPORTS): bindings/c/vtk.def Makefile
+	mkdir -p "$(@D)"
+	{ cat "$<"; printf '    vtk_program_main\n'; } > "$@"
+
+$(VTK_SHARED_LIBRARY): VTK_EXPORTS = $(VTK_SHARED_EXPORTS)
+ifeq ($(wildcard $(SHARED_DIR)/libvtk.dll.a),)
+$(VTK_SHARED_LIBRARY): vtk-import-library-missing
+.PHONY: vtk-import-library-missing
+endif
+endif
+
+$(VTK_SHARED_LIBRARY): $(wildcard bindings/c/*.v) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
+	mkdir -p "$(@D)"
+	$(V) -cc "$(CC)" -d vtk_shared_apps $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
+
+$(VTK_SHARED_BINARIES): $(SHARED_DIR)/vtk-%$(VTK_TEST_EXE): app/shared/main.c $(VTK_SHARED_LIBRARY) Makefile
+	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c99 -DVTK_PROGRAM='"$*"' "$<" $(LDFLAGS) -L"$(@D)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
 
 test-lib: lib
 	$(CC) -std=c99 -Wall -Wextra -Werror -Iinclude tests/shared/smoke.c $(VTK_LINK_FLAGS) -o "$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
@@ -87,4 +119,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib test-lib vml test check-windows fmt clean
+.PHONY: all lib shared test-lib vml test check-windows fmt clean
