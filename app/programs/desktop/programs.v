@@ -59,7 +59,41 @@ fn configure_programs(mut app vtk.App, path string) {
 		}
 	} else {
 		register(mut app)
+		for program in discover_programs(os.getenv('PATH')) {
+			register_program(mut app, program)
+		}
 	}
+}
+
+fn discover_programs(path_list string) []DesktopProgram {
+	if path_list == '' {
+		return []
+	}
+	mut programs := []DesktopProgram{}
+	mut seen := map[string]bool{}
+	for path in path_list.split(os.path_delimiter) {
+		directory := if path == '' { '.' } else { path }
+		for filename in os.ls(directory) or { continue } {
+			$if windows {
+				if !filename.to_lower().ends_with('.exe') {
+					continue
+				}
+			}
+			name := program_name(filename)
+			if !name.starts_with('vtk-') || name.len == 4 || name == 'vtk-desktop' || seen[name]
+				|| bundled_programs.any(it.command[0] == name) {
+				continue
+			}
+			executable := os.join_path(directory, filename)
+			if !os.is_file(executable) || !os.is_executable(executable) {
+				continue
+			}
+			seen[name] = true
+			programs << DesktopProgram{name[4..].replace('-', ' ').title(), [os.abs_path(executable)]}
+		}
+	}
+	programs.sort(a.title < b.title)
+	return programs
 }
 
 fn program_name(filename string) string {

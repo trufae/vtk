@@ -33,3 +33,32 @@ fn test_desktop_ini_replaces_default_program_entries() ! {
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	assert (app.top_window() or { panic('missing calculator') }).text == 'VTK Calc'
 }
+
+fn test_discovered_programs_use_path_order_without_duplicates() ! {
+	directory := util.temp_dir(pattern: 'vtk-path-')!
+	defer { os.rmdir_all(directory) or {} }
+	first := os.join_path(directory, 'first')
+	second := os.join_path(directory, 'second')
+	os.mkdir(first)!
+	os.mkdir(second)!
+	extension := if os.user_os() == 'windows' { '.exe' } else { '' }
+	for executable in ['vtk-example-tool', 'vtk-zed', 'vtk-desktop', 'vtk-word', 'other'] {
+		path := os.join_path(first, executable + extension)
+		os.write_file(path, '')!
+		$if !windows {
+			os.chmod(path, 0o700)!
+		}
+	}
+	duplicate := os.join_path(second, 'vtk-example-tool' + extension)
+	os.write_file(duplicate, '')!
+	$if !windows {
+		os.chmod(duplicate, 0o700)!
+		os.write_file(os.join_path(first, 'vtk-not-executable'), '')!
+	}
+	os.mkdir(os.join_path(first, 'vtk-directory' + extension))!
+	programs := discover_programs([first, second].join(os.path_delimiter))
+	assert programs.len == 2
+	assert programs[0] == DesktopProgram{'Example Tool', [os.join_path(first,
+		'vtk-example-tool' + extension)]}
+	assert programs[1].title == 'Zed'
+}

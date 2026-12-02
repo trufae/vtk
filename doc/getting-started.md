@@ -114,6 +114,11 @@ optional arguments. Quote paths and arguments that contain spaces. Bundled
 launchers open native windows. Other commands run in Terminal windows.
 An empty `[programs]` section leaves Terminal available on its own.
 
+Without a `[programs]` section, the desktop lists the bundled apps and adds
+executable `vtk-*` programs found on `PATH`. Windows discovery uses
+`vtk-*.exe`. The first executable with a given name wins. For example,
+`vtk-system-monitor` appears as **System Monitor**.
+
 For declarative layouts, run `make vml`. The compiler at `./build/vmlc`
 turns a `.vml` file such as `dialog.vml` into a V file with a
 `build_dialog(mut app)` function. Compile the generated file alongside the app.
