@@ -61,14 +61,8 @@ runs the event loop and restores the terminal on exit. See
 
 ## Link to VTK as a shared library
 
-Build and run the C hello example from the checkout. Its Makefile builds the
-shared library and links the example to it.
-
-```sh
-make -C examples/c run
-```
-
-For build outputs, linking commands, and handle ownership, see the
+Download the C SDK from GitHub Actions or run `make lib` from the checkout.
+For SDK downloads, linking commands, and handle ownership, see the
 [C API guide](c-api.md).
 
 ## Run the included apps and examples

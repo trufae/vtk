@@ -1,0 +1,120 @@
+name: C SDK
+
+on:
+  push:
+    branches: [main]
+    tags: ['*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x64
+            runner: ubuntu-22.04
+            library: libvtk.so
+          - target: linux-arm64
+            runner: ubuntu-22.04-arm
+            library: libvtk.so
+          - target: macos-arm64
+            runner: macos-15
+            library: libvtk.dylib
+          - target: windows-x64
+            runner: windows-2025
+            library: vtk.dll
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: vlang/v
+          ref: 26dcf9e474007a845354d4c428431639796864dd
+          path: v
+          persist-credentials: false
+
+      - name: Build the shared library and run link tests
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          make -C v VFLAGS='-cc cc'
+          make test-lib V=./v/v VFLAGS=-prod
+
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: UCRT64
+          install: git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-make
+      - name: Build the DLL and run link tests
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          MSYS2_ARG_CONV_EXCL='*' cmd.exe /d /c 'call v\makev.bat -gcc'
+          # Native Make supplies drive-letter paths in the compiler and linker flags.
+          mingw32-make SHELL=sh CC=gcc V=./v/v.exe \
+            VFLAGS='-prod -cflags -static-libgcc' test-lib
+
+      - name: Stage SDK files
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          LIBRARY: ${{ matrix.library }}
+        run: |
+          mkdir -p "sdk/lib/$TARGET"
+          cp "build/$LIBRARY" "sdk/lib/$TARGET/"
+          if [[ "$TARGET" == windows-x64 ]]; then
+            cp build/libvtk.dll.a "sdk/lib/$TARGET/"
+          fi
+          if [[ "$TARGET" == linux-x64 ]]; then
+            mkdir -p sdk/licenses
+            cp v/LICENSE sdk/licenses/V.txt
+            sed -n '1,/^ \*\//p' v/thirdparty/libgc/gc.c > sdk/licenses/Boehm-GC.txt
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vtk-library-${{ matrix.target }}
+          path: sdk/
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    name: Package vtk-sdk.zip
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: vtk-library-*
+          path: sdk
+          merge-multiple: true
+      - name: Assemble the SDK
+        shell: bash
+        run: |
+          test -s sdk/lib/linux-x64/libvtk.so
+          test -s sdk/lib/linux-arm64/libvtk.so
+          test -s sdk/lib/macos-arm64/libvtk.dylib
+          test -s sdk/lib/windows-x64/vtk.dll
+          test -s sdk/lib/windows-x64/libvtk.dll.a
+          mkdir -p sdk/include
+          cp include/vtk.h sdk/include/
+          cp COPYING sdk/
+          (cd sdk && zip -qr ../vtk-sdk.zip .)
+          unzip -t vtk-sdk.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: vtk-sdk.zip
+          archive: false
+          if-no-files-found: error

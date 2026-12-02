@@ -5,7 +5,20 @@ windows, boxes, labels, buttons, entries, checkboxes, notifications, and
 change callbacks. The V toolkit also has controls such as tables, charts,
 menus, and embedded terminals.
 
-## Build the shared library
+## Download the C SDK
+
+Download `vtk-sdk.zip` from a successful **C SDK** workflow run.
+The archive contains `include/vtk.h` and these platform libraries.
+[GitHub Actions](https://github.com/trufae/vtk/actions/workflows/sdk.yml)
+
+| Target | SDK files |
+| --- | --- |
+| Linux x64 | `lib/linux-x64/libvtk.so` |
+| Linux ARM64 | `lib/linux-arm64/libvtk.so` |
+| macOS ARM64 | `lib/macos-arm64/libvtk.dylib` |
+| Windows x64 | `lib/windows-x64/vtk.dll` and `lib/windows-x64/libvtk.dll.a` |
+
+## Build the shared library from source
 
 From the VTK checkout, run this with V, Make, and a C compiler on your PATH.
 Use MinGW GCC on Windows.
@@ -27,33 +40,18 @@ export list together, then run `make test-lib` to build and run C and V clients.
 See the [V bindings](../bindings/c/vtk_c.v), [C header](../include/vtk.h), and
 [Windows export list](../bindings/c/vtk.def).
 
-## Build and run the C example
-
-```sh
-make -C examples/c run
-```
-
-Type a name and activate **Greet** by clicking it or pressing Enter while it
-has focus. The example reads the entry from a C callback and updates a label.
-Check **Show notification** to display the greeting as a notification too.
-Use **Quit** or Ctrl-C to exit. See the [C source](../examples/c/hello.c) and
-[Makefile](../examples/c/Makefile).
-
-To build without running, use `make -C examples/c`. The Makefile builds the
-library and puts the executable in `build/vtk-c-hello` or
-`build/vtk-c-hello.exe`.
-
 ## Link your own C program
 
-Include `vtk.h` in your C source and set `VTK_DIR` to the absolute path of
-the VTK checkout. With the library built, compile and run on macOS or Linux
-using the following commands. The runtime search path lets the loader find
-VTK in the checkout's build directory.
+Include `vtk.h` in your C source. Set `VTK_DIR` to the absolute path of the
+unpacked SDK or the VTK checkout. Set `VTK_LIB_DIR` to the directory for your
+target in the table above, or to `$VTK_DIR/build` for a source build.
+On macOS and Linux, add that directory to the runtime library search path.
 
 ```sh
-VTK_DIR=/absolute/path/to/vtk
-cc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_DIR/build" -lvtk \
-  -Wl,-rpath,"$VTK_DIR/build" -o my-app
+VTK_DIR=/absolute/path/to/sdk
+VTK_LIB_DIR="$VTK_DIR/lib/linux-x64"
+cc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
+  -Wl,-rpath,"$VTK_LIB_DIR" -o my-app
 ./my-app
 ```
 
@@ -62,9 +60,10 @@ Place the executable next to `vtk.dll`, as shown here, or make the DLL
 available on `PATH`.
 
 ```sh
-gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_DIR/build" -lvtk \
-  -o "$VTK_DIR/build/my-app.exe"
-"$VTK_DIR/build/my-app.exe"
+VTK_LIB_DIR="$VTK_DIR/lib/windows-x64"
+gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
+  -o "$VTK_LIB_DIR/my-app.exe"
+"$VTK_LIB_DIR/my-app.exe"
 ```
 
 ## Work with apps and controls
@@ -123,7 +122,7 @@ On macOS and Linux, save it as `hello.v` and build it with the platform C compil
 
 ```sh
 v -cc cc -cflags "-I\"$VTK_DIR/include\"" \
-  -ldflags "-L\"$VTK_DIR/build\" -lvtk -Wl,-rpath,\"$VTK_DIR/build\"" \
+  -ldflags "-L\"$VTK_LIB_DIR\" -lvtk -Wl,-rpath,\"$VTK_LIB_DIR\"" \
   -o hello-v hello.v
 ./hello-v
 ```
