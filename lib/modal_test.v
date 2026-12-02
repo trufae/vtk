@@ -150,6 +150,39 @@ fn test_settings_applies_saves_and_resets_mouse_cursor_transparency() {
 	app.settings_dialog()
 }
 
+fn check_settings_terminal_wheel_lines(mut app App) {
+	mut settings := app.top_window() or { panic('expected a window') }
+	body := settings.kids[0]
+	fields := body.kids.filter(it.kind == .grid)[0]
+	mut option := fields.kids.filter(it.kind == .entry && it.row == 2)[0]
+	buttons := body.kids.last().kids
+	assert option.text == '1'
+	option.set_text('4')
+	buttons[0].fire() // Apply
+	assert app.terminal_wheel_lines == 4
+	option.set_text('0')
+	buttons[0].fire()
+	assert app.terminal_wheel_lines == 4
+	option.set_text('4')
+	buttons[1].fire() // Save
+	mut loaded := new_app()
+	loaded.settings_file(app.settings_filename())
+	loaded.settings_load() or { panic(err) }
+	assert loaded.terminal_wheel_lines == 4
+	buttons[2].fire() // Reset
+	assert app.terminal_wheel_lines == 1 && option.text == '1' && !app.settings_saved()
+	app.close(mut settings)
+}
+
+fn test_settings_applies_saves_and_resets_terminal_wheel_lines() {
+	path := os.join_path(os.temp_dir(), 'vtk-terminal-wheel-settings-${os.getpid()}.ini')
+	defer { os.rm(path) or {} }
+	mut app := new_app()
+	app.settings_file(path)
+	app.after(0, check_settings_terminal_wheel_lines)
+	app.settings_dialog()
+}
+
 fn change_settings_window_buttons(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
 	body := settings.kids[0]

@@ -1,8 +1,11 @@
 module vtk
 
 import math { max, min }
+import time
 
 const terminal_scrollback_lines = 2000
+const default_terminal_wheel_lines = 1
+const terminal_wheel_burst = u64(10 * time.millisecond)
 
 struct TerminalCursor {
 	x int
@@ -105,6 +108,21 @@ fn (t &Terminal) view_row(y int) []Cell {
 	live_y := y - t.view_offset
 	if live_y >= 0 { return unsafe { t.cells[live_y * t.cols..(live_y + 1) * t.cols] } }
 	return t.history[(t.history_head + t.history.len + live_y) % t.history.len]
+}
+
+// Hosts can emit several identical reports for a single wheel step, including
+// across adjacent reads. Measure each burst from its first report so sustained
+// scrolling keeps advancing. Synthetic events have no arrival timestamp.
+fn (mut t Terminal) repeats_wheel(e Event) bool {
+	if e.wheel_at == 0 { return false }
+	last := t.last_wheel
+	if last.wheel_at > 0 && e.wheel_at >= last.wheel_at && e.wheel_at - last.wheel_at < terminal_wheel_burst
+		&& e.button == last.button && e.x == last.x && e.y == last.y
+		&& e.shift == last.shift && e.alt == last.alt && e.ctrl == last.ctrl {
+		return true
+	}
+	t.last_wheel = e
+	return false
 }
 
 // terminal_rect reserves the scrollbar column outside the PTY's grid.

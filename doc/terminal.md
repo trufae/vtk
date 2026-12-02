@@ -182,6 +182,13 @@ scrolls through history when a program has enabled mouse reporting on the
 primary screen. Typing or pasting returns to live output. The alternate screen
 has no scrollback.
 
+The wheel moves one line per step by default. Rapid identical reports from the
+host terminal count as one step within a short burst. Set **Terminal wheel
+lines** in **Start > Settings** to change the distance. Use **Apply** to try it
+and **Save** to keep it. The same setting is available as
+`terminal_wheel_lines` in the `[vtk]` section of `~/vtk.ini` and as
+`app.terminal_wheel_lines` in code.
+
 Use `app.terminal_window()` for a window with tabs, panes, and File and Panes
 menus. Each pane has an independent shell and scrollback. Click a tab to switch
 to it, drag a tab to reorder it, or drag a split divider to resize its panes.

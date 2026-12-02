@@ -453,6 +453,7 @@ pub mut:
 	native_clipboard bool
 	mouse_motion     bool = true
 	mouse_cursor     MouseCursor
+	terminal_wheel_lines int = default_terminal_wheel_lines
 	move_key         Binding = default_move_key
 	resize_key       Binding = default_resize_key
 mut:

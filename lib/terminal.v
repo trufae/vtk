@@ -34,6 +34,7 @@ mut:
 	mouse_mode  int
 	mouse_sgr   bool
 	mouse_button MouseButton
+	last_wheel   Event
 	focus_order u64
 	bracketed_paste bool
 	alternate   bool

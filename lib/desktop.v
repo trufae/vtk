@@ -2,6 +2,7 @@ module vtk
 
 import math { max, min }
 import os
+import strconv
 import time
 
 pub fn (mut app App) register(name string, start fn (mut App)) {
@@ -265,6 +266,10 @@ pub fn (mut app App) settings_load() ! {
 			'macos_buttons' { app.macos_buttons = value == '1' }
 			'mouse_cursor' { app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, enabled: value == '1' }) }
 			'mouse_cursor_transparent' { app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, transparent: value == '1' }) }
+			'terminal_wheel_lines' {
+				lines := strconv.atoi(value) or { continue }
+				if lines > 0 { app.terminal_wheel_lines = lines }
+			}
 			'vim_mode' { app.vim_set(value == '1') }
 			'ascii' { app.theme.ascii = value == '1' }
 			else {
@@ -322,6 +327,7 @@ pub fn (app &App) settings_save() ! {
 		'bar_clock = ${int(app.bar_clock)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
 		'mouse_cursor_transparent = ${int(app.mouse_cursor.transparent)}',
+		'terminal_wheel_lines = ${max(1, app.terminal_wheel_lines)}',
 		'title_gradient = ${int(app.title_gradient)}',
 		'macos_buttons = ${int(app.macos_buttons)}',
 		'vim_mode = ${int(app.vim_mode)}', 'ascii = ${int(app.theme.ascii)}']
@@ -349,6 +355,7 @@ pub fn (mut app App) settings_reset() ! {
 	app.macos_buttons = false
 	app.set_desktop_count(1)
 	app.set_mouse_cursor(MouseCursor{ ...app.mouse_cursor, enabled: false, transparent: false })
+	app.terminal_wheel_lines = default_terminal_wheel_lines
 	app.move_key = default_move_key
 	app.resize_key = default_resize_key
 	app.vim_set(false)
@@ -387,6 +394,7 @@ mut:
 	macos_buttons &Ctl @[required]
 	mouse_cursor &Ctl @[required]
 	mouse_cursor_transparent &Ctl @[required]
+	wheel_lines  &Ctl @[required]
 	vim          &Ctl @[required]
 	move         &Ctl @[required]
 	resize       &Ctl @[required]
@@ -444,9 +452,15 @@ fn settings_apply(mut c Ctl, mut app App) {
 		s.macos_buttons.value = int(app.macos_buttons)
 		s.mouse_cursor.value = int(app.mouse_cursor.enabled)
 		s.mouse_cursor_transparent.value = int(app.mouse_cursor.transparent)
+		s.wheel_lines.set_text(app.terminal_wheel_lines.str())
 		s.vim.value = int(app.vim_mode)
 		s.move.set_text(app.move_key.str())
 		s.resize.set_text(app.resize_key.str())
+		return
+	}
+	lines := strconv.atoi(s.wheel_lines.text.trim_space()) or { 0 }
+	if lines < 1 {
+		app.notify('Enter a positive number of terminal wheel lines', 2500)
 		return
 	}
 	move := parse_binding(s.move.text) or {
@@ -475,6 +489,7 @@ fn settings_apply(mut c Ctl, mut app App) {
 		enabled: s.mouse_cursor.value != 0
 		transparent: s.mouse_cursor_transparent.value != 0
 	})
+	app.terminal_wheel_lines = lines
 	app.vim_set(s.vim.value != 0)
 	if c.data == 1 {
 		app.settings_save() or {
@@ -500,6 +515,7 @@ pub fn (mut app App) settings_dialog() {
 		macos_buttons: checkbox('macOS window buttons', app.macos_buttons)
 		mouse_cursor: checkbox('Block mouse cursor', app.mouse_cursor.enabled)
 		mouse_cursor_transparent: checkbox('Transparent block mouse cursor', app.mouse_cursor.transparent)
+		wheel_lines: entry(max(1, app.terminal_wheel_lines).str(), 0)
 		vim: checkbox('Vim mode', app.vim_mode)
 		move: entry(app.move_key.str(), 0)
 		resize: entry(app.resize_key.str(), 0)
@@ -542,6 +558,8 @@ pub fn (mut app App) settings_dialog() {
 	s.resize.expand = false
 	s.resize.col = 1
 	s.resize.row = 1
+	s.wheel_lines.col = 1
+	s.wheel_lines.row = 2
 	mut controls := [s.bar, s.bar_top, s.clock, s.shadow, s.dim, s.gradient, s.macos_buttons,
 		s.mouse_cursor, s.mouse_cursor_transparent, s.vim]
 	for mut ctl in controls { body.add(mut ctl) }
@@ -563,15 +581,19 @@ pub fn (mut app App) settings_dialog() {
 	desktop_count_row.add(mut s.desktops_plus)
 	desktop_count_row.add(mut s.desktops_label)
 	body.add(mut desktop_count_row)
-	mut shortcuts := grid()
+	mut fields := grid()
 	mut move_label := label('Move shortcut')
-	shortcuts.add(mut move_label)
-	shortcuts.add(mut s.move)
+	fields.add(mut move_label)
+	fields.add(mut s.move)
 	mut resize_label := label('Resize shortcut')
 	resize_label.row = 1
-	shortcuts.add(mut resize_label)
-	shortcuts.add(mut s.resize)
-	body.add(mut shortcuts)
+	fields.add(mut resize_label)
+	fields.add(mut s.resize)
+	mut wheel_label := label('Terminal wheel lines')
+	wheel_label.row = 2
+	fields.add(mut wheel_label)
+	fields.add(mut s.wheel_lines)
+	body.add(mut fields)
 	mut row := button_bar()
 	for i, text in ['Apply', 'Save', 'Reset'] {
 		mut b := button(text)

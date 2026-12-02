@@ -75,6 +75,8 @@ pub:
 	motion  bool
 	width   int
 	height  int
+mut:
+	wheel_at u64
 }
 
 pub struct Binding {
@@ -186,6 +188,7 @@ mut:
 pub fn (mut input Input) feed(bytes string) []Event {
 	input.buffer += bytes
 	mut events := []Event{}
+	mut wheel_at := u64(0)
 	for input.buffer.len > 0 {
 		b := input.buffer
 		if input.pasting {
@@ -274,7 +277,22 @@ pub fn (mut input Input) feed(bytes string) []Event {
 								else { MouseButton.none }
 							}
 						}
-						events << Event{ kind: .mouse, x: max(0, parts[1].int() - 1), y: max(0, parts[2].int() - 1), button: mouse_button, pressed: seq.ends_with('M') && mouse_button != .none, motion: code & 32 != 0, shift: code & 4 != 0, alt: code & 8 != 0, ctrl: code & 16 != 0 }
+						pressed := seq.ends_with('M') && mouse_button != .none
+						motion := code & 32 != 0
+						vertical_wheel := pressed && !motion && mouse_button in [.wheel_up, .wheel_down]
+						if vertical_wheel && wheel_at == 0 { wheel_at = time.sys_mono_now() }
+						events << Event{
+							kind: .mouse
+							x: max(0, parts[1].int() - 1)
+							y: max(0, parts[2].int() - 1)
+							button: mouse_button
+							pressed: pressed
+							motion: motion
+							shift: code & 4 != 0
+							alt: code & 8 != 0
+							ctrl: code & 16 != 0
+							wheel_at: if vertical_wheel { wheel_at } else { 0 }
+						}
 					}
 				} else {
 					if event := parse_escape(seq) { events << event }

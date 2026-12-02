@@ -45,6 +45,45 @@ fn test_terminal_resize_keeps_the_cursor_row_and_crops_wide_glyphs() {
 	assert term.cells[2].glyph == ' ' && !term.cells[2].continuation
 }
 
+fn test_terminal_wheel_groups_host_bursts_and_uses_configured_lines() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.desktop = false
+	mut window := app.window('Terminal', 24, 8)
+	mut pane := &Ctl{kind: .terminal, term: new_terminal(10, 4), focusable: true, scrollbar: true}
+	window.add(mut pane)
+	app.set_focus(pane)
+	app.redraw()
+	mut term := pane.term or { panic('expected a terminal') }
+	for i in 0 .. 20 { term.feed('line ${i}\r\n') }
+	x, y := pane.x + 1, pane.y + 1
+	mut input := Input{}
+	packet := '\x1b[<64;${x + 1};${y + 1}M'
+	burst := input.feed(packet.repeat(4))
+	assert burst.len == 4
+	for event in burst { app.dispatch(event) }
+	assert term.view_offset == 1
+
+	report := burst[0]
+	// A duplicate from the next read must not extend the burst.
+	app.dispatch(Event{...report, wheel_at: report.wheel_at + terminal_wheel_burst - 1})
+	assert term.view_offset == 1
+	app.terminal_wheel_lines = 3
+	next := Event{...report, wheel_at: report.wheel_at + terminal_wheel_burst}
+	app.dispatch(next)
+	assert term.view_offset == 4
+	app.dispatch(Event{...next, button: .wheel_down})
+	assert term.view_offset == 1
+	app.scroll_ctl(mut pane, 1)
+	assert term.view_offset == 0
+
+	// Programs that enable mouse tracking still receive every report.
+	term.feed('\x1b[?1000;1006h')
+	for event in input.feed(packet.repeat(4)) { app.dispatch(event) }
+	assert term.view_offset == 0
+	assert term.pending == '\x1b[<64;2;2M'.repeat(4)
+}
+
 fn test_terminal_scrollbar_has_its_own_column_and_captures_mouse() {
 	mut app := new_app()
 	defer { app.fini() }

@@ -582,6 +582,18 @@ pub fn (mut app App) scroll_ctl(mut c Ctl, rows int) bool {
 	return c.scroll_rows(rows, total, viewport)
 }
 
+fn (mut app App) scroll_wheel(mut c Ctl, e Event) bool {
+	mut lines := 1
+	if mut term := c.term {
+		history := term.history_size()
+		if history > 0 {
+			if term.repeats_wheel(e) { return true }
+			lines = clamp(app.terminal_wheel_lines, 1, history)
+		}
+	}
+	return app.scroll_ctl(mut c, if e.button == .wheel_up { -lines } else { lines })
+}
+
 fn (mut app App) mouse(e Event) {
 	passive := e.motion && !e.pressed && e.button == .none && app.drag == none
 		&& app.scroll_drag == none
@@ -896,7 +908,7 @@ fn (mut app App) mouse(e Event) {
 		if e.button in [.wheel_left, .wheel_right] { return }
 		mut p := c
 		for {
-			if app.scroll_ctl(mut p, if e.button == .wheel_up { -1 } else { 1 }) { return }
+			if app.scroll_wheel(mut p, e) { return }
 			p = p.parent or { break }
 		}
 		return
