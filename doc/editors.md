@@ -65,6 +65,9 @@ Set `md.no_wrap` for natural table widths and horizontal scrolling. An explicit
 are display glyphs. Selection, mouse hit testing, and copying use the
 original UTF-8 Markdown source. Fenced examples and source modes stay literal.
 Inline code accepts matching runs of multiple backticks. Fences retain source rows.
+Underline uses `<u>text</u>`. Strikethrough accepts `~~text~~` and `<s>text</s>`.
+In VTK Word, select text and use **Underline** or **Strikethrough** in the Format
+menu, or use **U** or **Strike** in the toolbar.
 Code blocks use a small single-pass tokenizer for common keywords, strings,
 numbers and comments, including unknown or omitted language tags. `diff` and
 `patch` fences use unified diff colors. Untagged blocks detect diff headers.

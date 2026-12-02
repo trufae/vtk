@@ -225,15 +225,17 @@ fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
 		if text[i] == `<` {
 			if close := text[i..].index('>') {
 				tag := text[i + 1..i + close].to_lower()
-				if tag in ['u', '/u', 'b', '/b', 'strong', '/strong', 'em', '/em', 'i', '/i'] {
-					bit := if tag.trim_left('/') == 'u' {
-						underline
-					} else if tag.trim_left('/') in ['b', 'strong'] {
-						bold
-					} else {
-						italic
-					}
-					if tag.starts_with('/') { attr &= ~bit } else { attr |= bit }
+				closing := tag.starts_with('/')
+				name := if closing { tag[1..] } else { tag }
+				bit := match name {
+					'u' { underline }
+					's' { strikethrough }
+					'b', 'strong' { bold }
+					'em', 'i' { italic }
+					else { 0 }
+				}
+				if bit != 0 {
+					if closing { attr &= ~bit } else { attr |= bit }
 					i += close + 1
 					continue
 				}
@@ -258,7 +260,7 @@ fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
 			}
 		}
 		if i + 1 < text.len && text[i..i + 2] in ['**', '__', '~~'] {
-			attr ^= if text[i] == `~` { underline } else { bold }
+			attr ^= if text[i] == `~` { strikethrough } else { bold }
 			i += 2
 			continue
 		}

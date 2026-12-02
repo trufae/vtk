@@ -15,6 +15,7 @@ pub const bold = 1
 pub const underline = 2
 pub const italic = 4
 pub const reverse = 8
+pub const strikethrough = 16
 
 pub struct Theme {
 pub mut:

@@ -411,10 +411,12 @@ fn (mut t Terminal) sgr(p []int) {
 			3 { t.attr |= italic }
 			4 { t.attr |= underline }
 			7 { t.attr |= reverse }
+			9 { t.attr |= strikethrough }
 			22 { t.attr &= ~bold }
 			23 { t.attr &= ~italic }
 			24 { t.attr &= ~underline }
 			27 { t.attr &= ~reverse }
+			29 { t.attr &= ~strikethrough }
 			39 { t.fg = white }
 			49 { t.bg = black }
 			38, 48 {

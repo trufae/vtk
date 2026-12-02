@@ -2,6 +2,25 @@ module vtk
 
 import math
 
+fn test_markdown_text_decorations_survive_ansi_presentation() {
+	mut app := new_app()
+	app.screen.resize(48, 4)
+	mut c := markdown('<u>U~~B~~</u> ~~S~~ <s>H</s> plain')
+	c.md.hide_status = true
+	c.layout(Rect{0, 0, 48, 4})
+	app.draw_editor(mut c)
+	assert app.screen.cells[..12].map(it.glyph).join('') == 'UB S H plain'
+	assert app.screen.cells[..8].map(it.attr) == [underline, underline | strikethrough,
+		0, strikethrough, 0, strikethrough, 0, 0]
+	mut terminal := new_terminal(48, 4)
+	terminal.feed(app.screen.diff())
+	assert terminal.cells == app.screen.cells
+	c.markdown_mode(.source)
+	app.draw_editor(mut c)
+	assert app.screen.cells[..4].map(it.glyph).join('') == '<u>U'
+	assert app.screen.cells[..4].all(it.attr == 0)
+}
+
 fn test_markdown_code_is_subtle_in_dark_and_light_themes() {
 	for preset in [Preset.modern, .dark, .light, .wineight, .borland] {
 		mut app := new_app()

@@ -136,6 +136,7 @@ fn write_attributes(mut out strings.Builder, attr int) {
 	if attr & 2 != 0 { out.write_string(';4') }
 	if attr & 4 != 0 { out.write_string(';3') }
 	if attr & 8 != 0 { out.write_string(';7') }
+	if attr & 16 != 0 { out.write_string(';9') }
 }
 
 fn ansi_color(color int, bg bool) string {

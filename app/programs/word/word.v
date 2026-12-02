@@ -20,6 +20,8 @@ enum Cmd {
 	select_all
 	bold
 	italic
+	underline
+	strikethrough
 	code
 	emoji
 	link
@@ -293,8 +295,35 @@ fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 fn wrap(mut doc Document, prefix string, suffix string) {
 	a, b := doc.view.selection()
 	text := doc.view.text[a..b]
-	doc.view.replace_range(a, b, prefix + text + suffix)
-	doc.view.cursor = a + prefix.len + text.len
+	if doc.view.replace_range(a, b, prefix + text + suffix) {
+		doc.view.cursor = a + prefix.len + text.len
+	}
+}
+
+fn decorate(mut doc Document, cmd Cmd) {
+	a, b := doc.view.selection()
+	// An empty run of tildes at the start of a line opens a code fence.
+	prefix, suffix := if cmd == .underline {
+		'<u>', '</u>'
+	} else if a == b {
+		'<s>', '</s>'
+	} else {
+		'~~', '~~'
+	}
+	selected := doc.view.text[a..b]
+	if !selected.contains('\n') {
+		wrap(mut doc, prefix, suffix)
+		return
+	}
+	mut lines := selected.split('\n')
+	for i, line in lines {
+		left := line.trim_left(' \t')
+		content := left.trim_right(' \t\r')
+		if content == '' { continue }
+		start := line.len - left.len
+		lines[i] = line[..start] + prefix + content + suffix + left[content.len..]
+	}
+	doc.view.replace_range(a, b, lines.join('\n'))
 }
 
 const table_max_columns = 12
@@ -338,11 +367,10 @@ fn choose_font(mut doc Document, mut app vtk.App) {
 		return
 	}
 	style := common.pick_font_style(mut app, doc.window) or { return }
-	// Underline and strikethrough stay as portable Markdown tags.
 	if style == .underline {
-		wrap(mut doc, '<u>', '</u>')
+		decorate(mut doc, .underline)
 	} else if style == .strikethrough {
-		wrap(mut doc, '~~', '~~')
+		decorate(mut doc, .strikethrough)
 	} else {
 		a, b := doc.view.selection()
 		if a != b { doc.view.replace_selection(vtk.font_convert(doc.view.text[a..b], style)) }
@@ -436,6 +464,7 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 		}
 		.bold { wrap(mut doc, '**', '**') }
 		.italic { wrap(mut doc, '*', '*') }
+		.underline, .strikethrough { decorate(mut doc, cmd) }
 		.code { wrap(mut doc, '`', '`') }
 		.emoji {
 			if emoji := app.emoji_pick(doc.window) { doc.view.replace_selection(emoji) }
@@ -608,11 +637,12 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	doc.outline.changed = outline_hit
 	mut body := vtk.box(true)
 	doc.toolbar.hidden = prefs.toolbar_hidden
-	toolbar_cmds := [Cmd.bold, .italic, .code, .emoji, .link, .find]
-	for i, name in ['B', 'I', 'Code', 'Emoji', 'Link', 'Find'] {
-		mut b := vtk.toolbutton(name)
+	for entry in [MenuEntry{'B', .bold}, MenuEntry{'I', .italic}, MenuEntry{'U', .underline},
+		MenuEntry{'Strike', .strikethrough}, MenuEntry{'Code', .code}, MenuEntry{'Emoji', .emoji},
+		MenuEntry{'Link', .link}, MenuEntry{'Find', .find}] {
+		mut b := vtk.toolbutton(entry.label)
 		b.set_context(doc)
-		b.data = i64(int(toolbar_cmds[i]))
+		b.data = i64(int(entry.cmd))
 		b.changed = action
 		doc.toolbar.add(mut b)
 	}
@@ -689,6 +719,8 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	menu_items(mut format, doc, [
 		MenuEntry{'Bold', .bold},
 		MenuEntry{'Italic', .italic},
+		MenuEntry{'Underline', .underline},
+		MenuEntry{'Strikethrough', .strikethrough},
 		MenuEntry{'Code', .code},
 	])
 	menu_item(mut format, doc, 'Font...', .choose_font)
