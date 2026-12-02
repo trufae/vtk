@@ -28,13 +28,16 @@ const tty_mouse_drag = '\x1b[?1002h'
 const tty_mouse_all = '\x1b[?1003h'
 const tty_mouse_drag_off = '\x1b[?1002l'
 const tty_mouse_all_off = '\x1b[?1003l'
-const tty_setup = '\x1b[?1049h\x1b[?25l\x1b[?1006h\x1b[?1004h\x1b[?2004h\x1b[2J' + tty_mouse_drag
+// Request modified keys using xterm's mode and Kitty's disambiguation flag.
+const tty_keys_on = '\x1b[>4;2m\x1b[>1u'
+const tty_keys_off = '\x1b[>4m\x1b[<u'
+const tty_setup = '\x1b[?1049h\x1b[?25l\x1b[?1006h\x1b[?1004h\x1b[?2004h\x1b[2J' + tty_mouse_drag + tty_keys_on
 
 fn tty_restore(conservative bool, pointer string) string {
 	shape := if conservative { '' } else { '\x1b[0 q' }
 	// Stop reports before changing their encoding or returning to the normal screen.
 	return tty_mouse_all_off + tty_mouse_drag_off + '\x1b[?1004l\x1b[?2004l\x1b[?1006l' +
-		'\x1b[0m' + shape + '\x1b[?1049l\x1b[?25h' + pointer
+		tty_keys_off + '\x1b[0m' + shape + '\x1b[?1049l\x1b[?25h' + pointer
 }
 
 @[params]

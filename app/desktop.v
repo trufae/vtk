@@ -12,6 +12,6 @@ fn main() {
 	app.native_clipboard = true
 	common.run(mut app, fn (mut app vtk.App) {
 		desktop.register(mut app)
-		app.notify('Click Start or press Ctrl-S to begin', 5000)
+		app.notify('Click Start or press Ctrl+0 to begin', 5000)
 	})
 }

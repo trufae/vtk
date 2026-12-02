@@ -2,6 +2,42 @@ module vtk
 
 import math { max }
 
+fn (c &Ctl) first_tab_strip() ?&Ctl {
+	if c.hidden || c.closed || c.minimized || c.disabled || c.kind == .menu { return none }
+	if c.kind == .tabs && c.kids.len > 0 { return c }
+	for child in c.kids {
+		if strip := child.first_tab_strip() { return strip }
+	}
+	return none
+}
+
+fn (mut app App) tab_shortcut(window &Ctl, index int) bool {
+	if !window.visible() || app.blocker(window) != none { return false }
+	mut candidate := if window.contains_ctl(app.focus) { app.focus } else { none }
+	for {
+		control := candidate or { break }
+		if control.kind == .tabs && control.kids.len > 0 { break }
+		candidate = control.parent
+	}
+	mut target := candidate or { window.first_tab_strip() or { return false } }
+	if index < target.kids.len { app.select_tab(mut target, index) }
+	return true
+}
+
+fn (mut app App) select_tab(mut strip Ctl, index int) {
+	window := strip.owner_window()
+	strip.scroll_hold = false
+	strip.set_value(index)
+	if strip.destroyed || !same_ctl(strip.owner_window(), window) { return }
+	strip.layout(strip.rect())
+	if focus := app.focus {
+		if strip.contains_ctl(focus) && !focus.visible() {
+			app.set_focus(&strip)
+			app.enforce_modal_input()
+		}
+	}
+}
+
 fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 	padding_clip := app.screen.set_clip(c.content_rect())
 	defer { app.screen.restore_clip(padding_clip) }

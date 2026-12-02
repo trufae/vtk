@@ -309,7 +309,7 @@ pub fn (mut app App) dispatch(e Event) {
 	key := lower_key(e.key)
 	ctrl_only := e.ctrl && !e.alt && !e.shift
 	ctrl_start := ctrl_only && key == `s`
-	if app.desktop && ((ctrl_only && key == int(Key.f10))
+	if app.desktop && ((ctrl_only && key in [int(`0`), int(Key.f10)])
 		|| (ctrl_start && app.popups.len > 0)) {
 		app.app_menu(0, app.bar_y())
 		return
@@ -369,6 +369,7 @@ pub fn (mut app App) dispatch(e Event) {
 			app.begin_placement(mut w, !move)
 			return
 		}
+		if ctrl_only && key >= `1` && key <= `9` && app.tab_shortcut(w, key - int(`1`)) { return }
 	}
 	if e.ctrl && e.key == int(Key.tab) {
 		app.cycle_window(e.shift)
@@ -498,17 +499,18 @@ fn (mut app App) widget_key(mut c Ctl, event Event) bool {
 				0
 			}
 			if step != 0 || e.key in [int(Key.home), int(Key.end)] {
-				c.scroll_hold = false
-				c.set_value(clamp(if e.key == int(Key.home) {
+				index := clamp(if e.key == int(Key.home) {
 					0
 				} else if e.key == int(Key.end) {
 					count - 1
 				} else {
 					c.value + step
-				}, 0, count - 1))
+				}, 0, count - 1)
 				if c.kind == .tabs {
-					c.layout(c.rect())
-					if app.focus != none && !app.focus.visible() { app.focus = &c }
+					app.select_tab(mut c, index)
+				} else {
+					c.scroll_hold = false
+					c.set_value(index)
 				}
 				return true
 			}

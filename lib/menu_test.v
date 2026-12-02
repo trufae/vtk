@@ -233,6 +233,25 @@ fn test_start_shortcuts_preserve_save_handlers_and_work_from_a_window() {
 	assert app.app_popup != none
 }
 
+fn test_control_zero_toggles_desktop_start_from_a_focused_control() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut w := app.window('Editor', 30, 8)
+	mut field := entry('', 0)
+	w.add(mut field)
+	app.set_focus(field)
+	mut input := Input{}
+	for e in input.feed('0\x1b[48;6u\x1b[48;5:3u') { app.dispatch(e) }
+	assert field.text == '0' && app.popups.len == 0
+	app.dispatch(input.feed('\x1b[48;5u')[0])
+	assert app.app_popup != none && app.popup_at_bar
+	app.dispatch(input.feed('\x1b[27;5;48~')[0])
+	assert app.popups.len == 0 && same_ctl(app.focus, field)
+	app.desktop = false
+	app.dispatch(input.feed('\x1b[48;5u')[0])
+	assert app.popups.len == 0 && field.text == '0'
+}
+
 fn menu_test_launcher_action(mut _ Ctl, mut app App) { menu_test_launcher(mut app) }
 
 fn test_menu_shortcuts_share_the_right_edge_with_long_items_and_after_resize() {

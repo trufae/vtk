@@ -40,14 +40,17 @@ Buttons keep their creation order when windows are raised, minimized or pinned.
 ## Keyboard shortcuts
 
 Tab and Shift-Tab cycle focus. Ctrl-Tab and Ctrl-Shift-Tab cycle windows.
+Ctrl+1 through Ctrl+9 select tabs in their current order. The shortcut uses
+the tab strip containing focus, or the first visible strip in the active window.
 F10 opens the window menubar. Ctrl-W closes the focused pane in a
 [terminal window](terminal.md#embedded-terminals). In other windows, it opens
 the active window's hamburger menu. Use the arrow keys and Enter to choose Move, Resize, or
 another window action.
 Ctrl-S opens Start when the active app leaves it available. Apps can use
 Ctrl-S for Save, and a focused terminal receives it as shell input. Use
-Ctrl-F10 to open Start from any app or terminal. Ctrl-O also opens Start
-when unused by the active app or when a terminal has focus.
+Ctrl+0 or Ctrl-F10 to toggle Start from any app or terminal. Ctrl-number
+shortcuts require a terminal that reports modified digits. Ctrl-O also opens
+Start when unused by the active app or when a terminal has focus.
 Menus also accept h/j/k/l. Escape closes dismissable windows.
 In text fields, Ctrl-Backspace deletes the previous word when the terminal
 reports that chord.

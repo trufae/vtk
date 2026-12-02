@@ -102,6 +102,76 @@ fn test_tab_mouse_targets_include_both_header_rows_and_exclude_the_page_frame() 
 	assert pages.value == 1 && pages.kids[1].visible()
 }
 
+fn test_control_number_selects_tabs_from_page_content_or_elsewhere_in_the_window() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Tabs', 24, 10)
+	mut body := box(true)
+	mut outside := entry('', 0)
+	body.add(mut outside)
+	mut pages := tabs()
+	mut inside := entry('', 0)
+	pages.add_tab('First tab', mut inside)
+	for i in 2 .. 10 {
+		mut content := label('Page ${i}')
+		pages.add_tab('Tab ${i}', mut content)
+	}
+	body.add(mut pages)
+	w.add(mut body)
+	mut probe := &TabReorderProbe{}
+	pages.set_context(probe)
+	pages.changed = tabs_changed
+	app.redraw()
+	app.set_focus(inside)
+	mut input := Input{}
+	for e in input.feed('9\x1b[57;6u\x1b[57;7u') { app.dispatch(e) }
+	assert inside.text == '9' && pages.value == 0 && probe.changes == 0
+	app.dispatch(input.feed('\x1b[57;5u')[0])
+	assert pages.value == 8 && probe.changes == 1 && pages.kids[8].visible()
+	assert pages.kids[8].tab_x + pages.kids[8].tab_w == pages.x + pages.w - 1
+	assert same_ctl(app.focus, pages)
+	app.set_focus(outside)
+	app.dispatch(input.feed('\x1b[27;5;49~')[0])
+	assert pages.value == 0 && probe.changes == 2 && inside.visible()
+	assert same_ctl(app.focus, outside)
+	mut dialog := app.window('Modal', 20, 6)
+	dialog.modal = true
+	app.dispatch(input.feed('\x1b[57;5u')[0])
+	assert pages.value == 0 && probe.changes == 2
+}
+
+fn test_control_number_uses_the_focused_tab_strip_and_its_current_order() {
+	mut app := new_app()
+	mut w := app.window('Tabs', 60, 12)
+	mut body := box(false)
+	mut left := tabs()
+	left.reorderable = true
+	right := tabs()
+	mut strips := [left, right]
+	for mut strip in strips {
+		for title in ['First', 'Second'] {
+			mut field := entry('', 0)
+			strip.add_tab(title, mut field)
+		}
+		body.add(mut strip)
+	}
+	w.add(mut body)
+	w.keyfn = fn (mut _ Ctl, e Event, mut app App) bool {
+		if !e.ctrl || e.key != `9` { return false }
+		app.clipboard = 'Ctrl+9 reached the window'
+		return true
+	}
+	app.redraw()
+	app.set_focus(right.kids[0].kids[0])
+	app.dispatch(Event{key: `2`, ctrl: true})
+	assert left.value == 0 && right.value == 1
+	app.dispatch(Event{key: `9`, ctrl: true})
+	assert right.value == 1 && app.clipboard == ''
+	tabs_drag(mut app, left, 0, 1, 0)
+	app.dispatch(Event{key: `1`, ctrl: true})
+	assert left.kids[left.value].text == 'Second' && right.value == 1
+}
+
 @[heap]
 struct TabReorderProbe {
 mut:

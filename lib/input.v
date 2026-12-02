@@ -377,10 +377,16 @@ fn parse_escape(seq string) ?Event {
 			21 { int(Key.f10) }
 			23 { int(Key.f11) }
 			24 { int(Key.f12) }
+			27 { if parts.len == 3 { parts[2].int() } else { 0 } }
 			else { 0 }
 		}
 	}
-	if last == `u` { key = parts[0].int() }
+	if last == `u` {
+		if parts.len > 1 && parts[1].ends_with(':3') { return none }
+		key = parts[0].int()
+	}
+	if key == `\r` { key = int(Key.enter) }
+	if key == 8 { key = int(Key.backspace) }
 	if key == 0 { return none }
 	return Event{ key: key, shift: mods & 1 != 0, alt: mods & 2 != 0, ctrl: mods & 4 != 0 }
 }
