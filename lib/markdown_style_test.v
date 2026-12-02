@@ -16,19 +16,26 @@ fn test_markdown_heading_levels_are_distinct_in_rendered_and_source_modes() {
 		source := mode in [.source, .source_read]
 		first_row := app.screen.cells[..36].map(it.glyph).join('').trim_space()
 		assert first_row == if source { '# Title ##' } else { 'Title' }
+		assert app.screen.cells[36..72].map(it.glyph).join('').trim_space() == '## Section'
 		topic_row := app.screen.cells[72..108].map(it.glyph).join('').trim_space()
-		assert topic_row == if source { '###   *Topic*' } else { 'Topic' }
-		assert app.screen.cells[0].bg != app.theme.bg
-		assert app.screen.cells[36].bg == app.theme.bg
+		assert topic_row == if source { '###   *Topic*' } else { '### Topic' }
+		assert app.screen.cells[35].bg != app.screen.cells[71].bg
+		assert app.screen.cells[71].bg != app.theme.bg
+		assert app.screen.cells[107].bg == app.theme.bg
 		title_x := if source { 2 } else { 0 }
-		topic_x := if source { 9 } else { 0 }
+		topic_x := if source { 9 } else { 4 }
 		assert app.screen.cells[title_x].fg == app.theme.accent
-		assert app.screen.cells[36].fg == app.theme.accent && app.screen.cells[36].attr == bold
+		assert app.screen.cells[36].fg == app.theme.dim
+		assert app.screen.cells[39].fg == app.theme.accent && app.screen.cells[39].attr == 0
 		assert app.screen.cells[72 + topic_x].fg == app.theme.fg
-		assert app.screen.cells[72 + topic_x].attr == if source { bold } else { bold | italic }
-		assert app.screen.cells[108].fg == app.theme.fg && app.screen.cells[108].attr == (bold | italic)
-		assert app.screen.cells[144].fg == app.theme.dim && app.screen.cells[144].attr == bold
-		assert app.screen.cells[180].fg == app.theme.dim && app.screen.cells[180].attr == (bold | italic)
+		assert app.screen.cells[72 + topic_x].attr == if source { 0 } else { italic }
+		for i, heading in ['#### Detail', '##### Note', '###### Aside'] {
+			at := (3 + i) * 36
+			assert app.screen.cells[at..at + 36].map(it.glyph).join('').trim_space() == heading
+			assert app.screen.cells[at].fg == app.theme.dim
+			assert app.screen.cells[at + 5 + i].fg == app.theme.fg
+			assert app.screen.cells[at + 5 + i].attr == 0
+		}
 		assert app.screen.cells[216].attr == 0
 	}
 }

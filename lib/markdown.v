@@ -118,8 +118,22 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 		}
 		if source || (row.code && !is_fence) {
 			row.glyphs = line_glyphs(line, offset, 0, -1)
+			if row.heading_level > 1 {
+				for i in indent .. indent + row.heading_level {
+					row.glyphs[i] = Glyph{ ...row.glyphs[i], element: .heading_marker }
+				}
+			}
 		} else if row.heading_level > 0 {
-			row.glyphs = inline_markdown(line[heading_start..heading_end], offset + heading_start, 0)
+			if row.heading_level > 1 {
+				markers_at := offset + indent
+				for i in 0 .. row.heading_level {
+					row.glyphs << Glyph{r: `#`, at: markers_at + i, end: markers_at + i + 1, element: .heading_marker}
+				}
+				if heading_start < heading_end {
+					row.glyphs << Glyph{r: ` `, at: markers_at + row.heading_level, end: offset + heading_start, element: .heading_marker}
+				}
+			}
+			row.glyphs << inline_markdown(line[heading_start..heading_end], offset + heading_start, 0)
 		} else if !is_fence {
 			mut skip := 0
 			if trim.starts_with('> ') {

@@ -359,12 +359,18 @@ fn wrap_rows(lines []TextRow, key EditorRowsKey) []TextRow {
 	for row in lines {
 		if row.no_wrap || row.glyphs.len == 0 { result << row; continue }
 		width := if row.align == .none { key.width } else { max(1, key.width - markdown_align_indent) }
+		// In the rendered view, leave room for a wide character after the indent.
+		indent := row.heading_level + 1
+		hanging := row.heading_level > 1 && row.align == .none && width >= indent + 2
+			&& key.markdown_mode in [.edit, .read]
 		mut start := 0
 		for start < row.glyphs.len {
-			end := text_wrap_end(row.glyphs, start, width, key.tab_width, key.wrap)
+			pad := if hanging && start > 0 { indent } else { 0 }
+			end := text_wrap_end(row.glyphs, start, pad, width, key.tab_width, key.wrap)
 			result << TextRow{ ...row,
 				start: if start == 0 { row.start } else { row.glyphs[start].at },
 				end: if end == row.glyphs.len { row.end } else { row.glyphs[end].at },
+				pad: pad,
 				glyphs: if start == 0 && end == row.glyphs.len { row.glyphs } else { row.glyphs[start..end].clone() } }
 			start = end
 		}
@@ -377,19 +383,19 @@ fn wrap_space(r rune) bool {
 	return utf8.is_space(r) && r !in [rune(0x00a0), rune(0x202f)]
 }
 
-fn text_wrap_end(glyphs []Glyph, start int, width int, tab_width int, mode TextWrapMode) int {
-	mut col, mut last_break := 0, start
+fn text_wrap_end(glyphs []Glyph, start int, pad int, width int, tab_width int, mode TextWrapMode) int {
+	mut col, mut last_break := pad, start
 	for i := start; i < glyphs.len; i++ {
 		glyph := glyphs[i]
 		space := wrap_space(glyph.r)
 		gw := if glyph.r == `\t` { tab_width - col % tab_width } else { glyph_width(glyph) }
 		// Trailing whitespace may hang past the edge in word mode. Keep its
 		// original glyph/span so selection and copying never lose source bytes.
-		if col > 0 && col + gw > width && !(mode == .word && space) {
+		if col > pad && col + gw > width && !(mode == .word && space) {
 			return if mode == .word && last_break > start { last_break } else { i }
 		}
 		col += gw
-		if space { last_break = i + 1 }
+		if space && glyph.element != .heading_marker { last_break = i + 1 }
 	}
 	return glyphs.len
 }
@@ -595,7 +601,7 @@ fn (mut app App) draw_editor(mut c Ctl) {
 			} else if row.element != .text {
 				row_paint = c.md.styles.paint(row.element, t, text_paint)
 			}
-			if row.element == .code_block || row.heading_level == 1 {
+			if row.element == .code_block || row.heading_level in [1, 2] {
 				app.screen.fill(Rect{c.x + margin, y, view_w, 1}, ` `, row_paint.fg, row_paint.bg)
 			}
 		}

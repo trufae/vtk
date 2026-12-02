@@ -305,7 +305,7 @@ fn markdown_align_final(rows []TextRow, i int) bool {
 fn markdown_align_gaps(row TextRow, pad int) []int {
 	mut gaps := []int{cap: 8}
 	for i, g in row.glyphs {
-		if !wrap_space(g.r) || i == 0 || wrap_space(row.glyphs[i - 1].r) { continue }
+		if !wrap_space(g.r) || g.element == .heading_marker || i == 0 || wrap_space(row.glyphs[i - 1].r) { continue }
 		mut next := i + 1
 		for next < row.glyphs.len && wrap_space(row.glyphs[next].r) {
 			next++
