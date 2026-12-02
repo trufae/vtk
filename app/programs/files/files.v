@@ -730,28 +730,28 @@ fn window_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	return p.perform(.help, mut app)
 }
 
-fn menu_item(mut menu vtk.Ctl, p &Pane, label string, action FilesAction) {
-	mut item := menu.menu_item(label, menu_action)
+fn menu_item(mut menu vtk.Ctl, p &Pane, label string, action FilesAction, options vtk.MenuItemOptions) {
+	mut item := menu.menu_item(label, menu_action, options)
 	item.set_context(p)
 	item.data = i64(action)
 }
 
 fn add_menus(mut win vtk.Ctl, mut p Pane) {
 	mut file := win.add_menu('File')
-	menu_item(mut file, p, 'New window   Ctrl-N', .new_window)
+	menu_item(mut file, p, 'New window', .new_window, shortcut: 'Ctrl-N')
 	menu_item(mut file, p, 'New folder...', .new_folder)
-	menu_item(mut file, p, 'Open   Enter', .open_item)
+	menu_item(mut file, p, 'Open', .open_item, shortcut: 'Enter')
 	file.add_recent_files('files', open_recent_file)
 	file.menu_separator()
-	menu_item(mut file, p, 'Close window   Ctrl-Q', .close_window)
+	menu_item(mut file, p, 'Close window', .close_window, shortcut: 'Ctrl-Q')
 
 	mut edit := win.add_menu('Edit')
-	menu_item(mut edit, p, 'Select all   Ctrl-A', .select_all)
+	menu_item(mut edit, p, 'Select all', .select_all, shortcut: 'Ctrl-A')
 	menu_item(mut edit, p, 'Copy paths', .copy_paths)
-	menu_item(mut edit, p, 'Paste files   Ctrl-V', .import_files)
+	menu_item(mut edit, p, 'Paste files', .import_files, shortcut: 'Ctrl-V')
 	edit.menu_separator()
-	menu_item(mut edit, p, 'Rename...   F2', .rename)
-	menu_item(mut edit, p, 'Delete...   Del', .delete_items)
+	menu_item(mut edit, p, 'Rename...', .rename, shortcut: 'F2')
+	menu_item(mut edit, p, 'Delete...', .delete_items, shortcut: 'Del')
 
 	mut view := win.add_menu('View')
 	menu_item(mut view, p, 'List', .list)
@@ -764,18 +764,18 @@ fn add_menus(mut win vtk.Ctl, mut p Pane) {
 		item.set_context(p)
 	}
 	view.menu_separator()
-	menu_item(mut view, p, 'Show / hide hidden files   Ctrl-H', .toggle_hidden)
-	menu_item(mut view, p, 'Refresh   F5', .refresh)
+	menu_item(mut view, p, 'Show / hide hidden files', .toggle_hidden, shortcut: 'Ctrl-H')
+	menu_item(mut view, p, 'Refresh', .refresh, shortcut: 'F5')
 	mut navigate := view.add_menu('Navigate')
-	menu_item(mut navigate, p, 'Back   Ctrl-Left', .back)
-	menu_item(mut navigate, p, 'Forward   Ctrl-Right', .forward)
-	menu_item(mut navigate, p, 'Up   Backspace', .up)
+	menu_item(mut navigate, p, 'Back', .back, shortcut: 'Ctrl-Left')
+	menu_item(mut navigate, p, 'Forward', .forward, shortcut: 'Ctrl-Right')
+	menu_item(mut navigate, p, 'Up', .up, shortcut: 'Backspace')
 	menu_item(mut navigate, p, 'Home folder', .home)
-	menu_item(mut navigate, p, 'Edit location   Ctrl-L', .focus_location)
+	menu_item(mut navigate, p, 'Edit location', .focus_location, shortcut: 'Ctrl-L')
 
 	p.favorites_menu = win.add_menu('Favorites')
 	mut help := win.add_menu('Help')
-	menu_item(mut help, p, 'Using Files   F1', .help)
+	menu_item(mut help, p, 'Using Files', .help, shortcut: 'F1')
 }
 
 fn choose_sort(mut c vtk.Ctl, mut _ vtk.App) {

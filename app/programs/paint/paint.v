@@ -790,8 +790,8 @@ fn key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	return true
 }
 
-fn menu_item(mut menu vtk.Ctl, drawing &Drawing, label string, id PaintAction) &vtk.Ctl {
-	mut item := menu.menu_item(label, action)
+fn menu_item(mut menu vtk.Ctl, drawing &Drawing, label string, id PaintAction, options vtk.MenuItemOptions) &vtk.Ctl {
+	mut item := menu.menu_item(label, action, options)
 	item.set_context(drawing)
 	item.data = i64(id)
 	return item
@@ -851,32 +851,26 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	drawing.window.closing = closing
 	mut file := drawing.window.add_menu('File')
 	mut new_menu := file.add_menu('New')
-	menu_item(mut new_menu, drawing, 'Drawing    Ctrl-N', .new_drawing)
-	menu_item(mut file, drawing, 'Open...    Ctrl-O', .open)
+	menu_item(mut new_menu, drawing, 'Drawing', .new_drawing, shortcut: 'Ctrl-N')
+	menu_item(mut file, drawing, 'Open...', .open, shortcut: 'Ctrl-O')
 	file.add_recent_files(recent_scope, open_recent_drawing)
-	menu_items(mut file, drawing, [
-		Command{'Import text or ANSI...', .import_art},
-		Command{'Save       Ctrl-S', .save},
-		Command{'Save as... Ctrl-Shift-S', .save_as},
-	])
+	menu_item(mut file, drawing, 'Import text or ANSI...', .import_art)
+	menu_item(mut file, drawing, 'Save', .save, shortcut: 'Ctrl-S')
+	menu_item(mut file, drawing, 'Save as...', .save_as, shortcut: 'Ctrl-Shift-S')
 	mut export_menu := file.add_menu('Export')
 	menu_items(mut export_menu, drawing, [Command{'Canvas...', .export_canvas},
 		Command{'Layer...', .export_layer}, Command{'Selection...', .export_selection}])
 	file.menu_separator()
-	menu_items(mut file, drawing, [Command{'Quit       Ctrl-Q', .quit}])
+	menu_item(mut file, drawing, 'Quit', .quit, shortcut: 'Ctrl-Q')
 	mut edit := drawing.window.add_menu('Edit')
-	menu_items(mut edit, drawing, [
-		Command{'Undo stroke    Ctrl-Z', .undo},
-		Command{'Redo stroke    Ctrl-Y', .redo},
-	])
+	menu_item(mut edit, drawing, 'Undo stroke', .undo, shortcut: 'Ctrl-Z')
+	menu_item(mut edit, drawing, 'Redo stroke', .redo, shortcut: 'Ctrl-Y')
 	edit.menu_separator()
-	menu_items(mut edit, drawing, [
-		Command{'Copy           Ctrl-C', .copy},
-		Command{'Cut            Ctrl-X', .cut},
-		Command{'Paste          Ctrl-V', .paste},
-		Command{'Clear layer...', .clear},
-		Command{'Page Settings...', .page},
-	])
+	menu_item(mut edit, drawing, 'Copy', .copy, shortcut: 'Ctrl-C')
+	menu_item(mut edit, drawing, 'Cut', .cut, shortcut: 'Ctrl-X')
+	menu_item(mut edit, drawing, 'Paste', .paste, shortcut: 'Ctrl-V')
+	menu_item(mut edit, drawing, 'Clear layer...', .clear)
+	menu_item(mut edit, drawing, 'Page Settings...', .page)
 	mut tools := drawing.window.add_menu('Pencil')
 	menu_items(mut tools, drawing, [
 		Command{'Paint FG', .paint_fg},
@@ -904,7 +898,8 @@ fn new_drawing(mut app vtk.App) &Drawing {
 		Command{'Move layer up', .layer_up}, Command{'Move layer down', .layer_down}, Command{'Delete layer...', .layer_delete},
 		Command{'Merge Visible to New Layer', .layer_merge}])
 	mut help := drawing.window.add_menu('Help')
-	menu_items(mut help, drawing, [Command{'Drawing help   F1', .help}, Command{'About', .about}])
+	menu_item(mut help, drawing, 'Drawing help', .help, shortcut: 'F1')
+	menu_item(mut help, drawing, 'About', .about)
 
 	mut body := vtk.box(true)
 	mut edit_bar := vtk.toolbar()

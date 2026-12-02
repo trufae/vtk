@@ -43,7 +43,7 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() {
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: notes_button.x, y: notes_button.y})
 	assert notes.hidden != notes_hidden
 	file_menu := slides.children().filter(it.kind == .menu && it.text == 'File')[0]
-	mut present := file_menu.children().filter(it.text == 'Present   F5')[0]
+	mut present := file_menu.children().filter(it.text == 'Present')[0]
 	present.fire()
 	assert app.window_list().len == 3
 }

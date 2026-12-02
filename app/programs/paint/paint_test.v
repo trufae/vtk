@@ -329,7 +329,7 @@ fn test_paint_menus() {
 	edit := menus.filter(it.text == 'Edit')[0]
 	assert drawing.window.text == '[Untitled] - Paint'
 	new_menu := file.children().filter(it.kind == .menu && it.text == 'New')[0]
-	assert new_menu.children().map(it.text) == ['Drawing    Ctrl-N']
+	assert new_menu.children().map(it.text) == ['Drawing']
 	assert file.children().any(it.kind == .menu && it.text == 'Open Recent')
 	export_menu := file.children().filter(it.kind == .menu && it.text == 'Export')[0]
 	assert export_menu.children().map(it.text) == ['Canvas...', 'Layer...', 'Selection...']

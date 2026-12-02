@@ -580,8 +580,8 @@ fn shortcut_cmd(e vtk.Event) ?Cmd {
 	return none
 }
 
-fn menu_item(mut menu vtk.Ctl, doc &Document, text string, cmd Cmd) {
-	mut item := menu.menu_item(text, action)
+fn menu_item(mut menu vtk.Ctl, doc &Document, text string, cmd Cmd, options vtk.MenuItemOptions) {
+	mut item := menu.menu_item(text, action, options)
 	item.set_context(doc)
 	item.data = i64(int(cmd))
 }
@@ -656,18 +656,14 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	doc.window.add(mut body)
 	app.maximize(mut doc.window)
 	mut file := doc.window.add_menu('File')
-	menu_items(mut file, doc, [
-		MenuEntry{'New   Ctrl-N', .new_document},
-		MenuEntry{'Open...   Ctrl-O', .open_file},
-	])
+	menu_item(mut file, doc, 'New', .new_document, shortcut: 'Ctrl-N')
+	menu_item(mut file, doc, 'Open...', .open_file, shortcut: 'Ctrl-O')
 	file.add_recent_files(recent_scope, open_recent_document)
-	menu_items(mut file, doc, [
-		MenuEntry{'Save   Ctrl-S', .save},
-		MenuEntry{'Save as...', .save_as},
-		MenuEntry{'Close   Ctrl-Q', .close_window},
-	])
+	menu_item(mut file, doc, 'Save', .save, shortcut: 'Ctrl-S')
+	menu_item(mut file, doc, 'Save as...', .save_as)
+	menu_item(mut file, doc, 'Close', .close_window, shortcut: 'Ctrl-Q')
 	file.menu_separator()
-	menu_item(mut file, doc, 'Quit   Ctrl-Q', .close_window)
+	menu_item(mut file, doc, 'Quit', .close_window, shortcut: 'Ctrl-Q')
 	mut edit := doc.window.add_menu('Edit')
 	menu_items(mut edit, doc, [MenuEntry{'Undo', .undo}, MenuEntry{'Redo', .redo}])
 	menu_item(mut edit, doc, 'History...', .history)
@@ -678,7 +674,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 		MenuEntry{'Select all', .select_all},
 	])
 	edit.menu_separator()
-	menu_item(mut edit, doc, 'Find...   Ctrl-F', .find)
+	menu_item(mut edit, doc, 'Find...', .find, shortcut: 'Ctrl-F')
 	menu_item(mut edit, doc, 'Replace...', .find_replace)
 	mut view := doc.window.add_menu('View')
 	for entry in view_entries {

@@ -237,8 +237,8 @@ fn menu_action(mut c vtk.Ctl, mut app vtk.App) {
 	}
 }
 
-fn menu_item(mut menu vtk.Ctl, calc &Calculator, title string, id CalcAction) {
-	mut item := menu.menu_item(title, menu_action)
+fn menu_item(mut menu vtk.Ctl, calc &Calculator, title string, id CalcAction, options vtk.MenuItemOptions) {
+	mut item := menu.menu_item(title, menu_action, options)
 	item.set_context(calc)
 	item.data = i64(id)
 }
@@ -253,11 +253,11 @@ fn new_calculator(mut app vtk.App) &Calculator {
 	calc.window.set_context(calc)
 	calc.window.keyfn = key
 	mut calc_menu := calc.window.add_menu('Calc')
-	menu_item(mut calc_menu, calc, 'Clear   C', .clear)
+	menu_item(mut calc_menu, calc, 'Clear', .clear, shortcut: 'C')
 	calc_menu.menu_separator()
-	menu_item(mut calc_menu, calc, 'Quit   Ctrl-Q', .quit)
+	menu_item(mut calc_menu, calc, 'Quit', .quit, shortcut: 'Ctrl-Q')
 	mut help := calc.window.add_menu('Help')
-	menu_item(mut help, calc, 'Keys   F1', .help)
+	menu_item(mut help, calc, 'Keys', .help, shortcut: 'F1')
 	help.menu_separator()
 	menu_item(mut help, calc, 'About', .about)
 	mut body := vtk.box(true)

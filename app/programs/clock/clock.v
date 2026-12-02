@@ -212,8 +212,8 @@ fn menu_action(mut c vtk.Ctl, mut app vtk.App) {
 	}
 }
 
-fn menu_item(mut menu vtk.Ctl, clock &Clock, title string, id ClockAction) {
-	mut item := menu.menu_item(title, menu_action)
+fn menu_item(mut menu vtk.Ctl, clock &Clock, title string, id ClockAction, options vtk.MenuItemOptions) {
+	mut item := menu.menu_item(title, menu_action, options)
 	item.set_context(clock)
 	item.data = i64(id)
 }
@@ -230,9 +230,9 @@ fn new_clock(mut app vtk.App) &Clock {
 	clock.window.set_context(clock)
 	clock.window.keyfn = key
 	mut clock_menu := clock.window.add_menu('Clock')
-	menu_item(mut clock_menu, clock, 'Quit   Ctrl-Q', .quit)
+	menu_item(mut clock_menu, clock, 'Quit', .quit, shortcut: 'Ctrl-Q')
 	mut help := clock.window.add_menu('Help')
-	menu_item(mut help, clock, 'Keys   F1', .help)
+	menu_item(mut help, clock, 'Keys', .help, shortcut: 'F1')
 	help.menu_separator()
 	menu_item(mut help, clock, 'About', .about)
 	mut body := vtk.box(true)
