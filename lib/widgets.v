@@ -127,7 +127,6 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		}
 		next = p.parent
 	}
-	mut focus_bg := if focused { t.focus_bg } else { bg }
 	if c.padding_used != Insets{} { app.screen.fill(c.rect(), ` `, fg, bg) }
 	if c.w <= 0 || c.h <= 0 {
 		if same_ctl(app.focus, &c) { app.screen.cursor_x = -1 }
@@ -156,19 +155,15 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				bg = t.sel_bg
 				fg = t.sel_fg
 			}
+			bg = hover_background(bg, fg, c.hovered)
 			app.fill_ctl(c, fg, bg)
-			if c.kind == .toolbutton {
-				app.screen.text(c.x, c.y, '[${c.text}]', fg, bg, if focused { bold } else { 0 })
-			} else {
-				app.screen.text(c.x + max(0, (c.w - text_width(c.text)) / 2), c.y, c.text, fg, bg, if focused {
-					bold
-				} else {
-					0
-				})
-			}
+			text := if c.kind == .toolbutton { '[${c.text}]' } else { c.text }
+			align := if c.kind == .toolbutton { TextAlign.left } else { .center }
+			app.screen.aligned_text(c.x, c.y, c.w, text, align, fg, bg, if focused { bold } else { 0 })
 		}
 		.checkbox, .switch {
 			if focused { fg = t.focus_fg }
+			bg = hover_background(if focused { t.focus_bg } else { bg }, fg, c.hovered)
 			mark := if c.kind == .switch {
 				if c.value != 0 { '[ ON  ] ' } else { '[ OFF ] ' }
 			} else if c.value != 0 {
@@ -176,8 +171,8 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 			} else {
 				'[ ] '
 			}
-			app.fill_ctl(c, fg, focus_bg)
-			app.screen.text(c.x, c.y, mark + c.text, fg, focus_bg, 0)
+			app.fill_ctl(c, fg, bg)
+			app.screen.text(c.x, c.y, mark + c.text, fg, bg, 0)
 		}
 		.spinner {
 			app.screen.set_clip(c.content_rect())
@@ -187,6 +182,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		.separator { app.screen.set_clip(c.content_rect()); app.screen.fill(Rect{c.x, c.y, c.w, 1}, `─`, t.dim, bg) }
 		.slider {
 			app.screen.set_clip(c.content_rect())
+			bg = hover_background(bg, fg, c.hovered)
 			app.screen.fill(Rect{c.x, c.y, c.w, 1}, `─`, t.dim, bg)
 			thumb := (clamp(c.value, c.low, c.high) - c.low) * max(0, c.w - 1) / max(1, c.high - c.low)
 			app.screen.put(c.x + thumb, c.y, `█`, if focused { t.focus_bg } else { t.field_fg }, bg, 0)
@@ -208,34 +204,34 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				app.screen.fill(Rect{c.x, c.y, fill, 1}, `█`, color, bg)
 			}
 		}
-		.spin {
+		.spin, .combo {
 			fg = if c.disabled { t.dim } else if focused { t.focus_fg } else { t.field_fg }
-			focus_bg = if focused { t.focus_bg } else { t.field_bg }
-			app.fill_ctl(c, fg, focus_bg)
-			app.screen.text(c.x, c.y, '◄', fg, focus_bg, 0)
-			app.screen.text(c.x + max(1, (c.w - c.value.str().len) / 2), c.y, c.value.str(), fg, focus_bg, 0)
-			app.screen.text(c.x + c.w - 1, c.y, '►', fg, focus_bg, 0)
+			bg = hover_background(if focused { t.focus_bg } else { t.field_bg }, fg, c.hovered)
+			app.fill_ctl(c, fg, bg)
+			if c.kind == .spin {
+				app.screen.text(c.x, c.y, '◄', fg, bg, 0)
+				app.screen.aligned_text(c.x + 1, c.y, c.w - 2, c.value.str(), .center, fg, bg, 0)
+				app.screen.text(c.x + c.w - 1, c.y, '►', fg, bg, 0)
+			} else {
+				if c.value >= 0 && c.value < c.kids.len {
+					app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].text, c.text_align, fg, bg, 0)
+				}
+				app.screen.text(c.x + c.w - 1, c.y, '▼', fg, bg, 0)
+			}
 		}
 		.date_picker { app.draw_date_picker(c) }
 		.chart { app.draw_chart(c, fg, bg) }
 		.entry, .multiline, .markdown { app.draw_editor(mut c) }
-		.combo {
-			fg = if c.disabled { t.dim } else if focused { t.focus_fg } else { t.field_fg }
-			focus_bg = if focused { t.focus_bg } else { t.field_bg }
-			app.fill_ctl(c, fg, focus_bg)
-			if c.value >= 0 && c.value < c.kids.len {
-				app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].text, c.text_align, fg, focus_bg, 0)
-			}
-			app.screen.text(c.x + c.w - 1, c.y, '▼', fg, focus_bg, 0)
-		}
 		.radio {
 			app.screen.set_clip(c.content_rect())
 			for i, child in c.kids {
-				app.screen.text(c.x, c.y + i, (if i == c.value { '(•) ' } else { '( ) ' }) + child.text, if i == c.value && focused { t.focus_fg } else { fg }, if i == c.value {
-					focus_bg
-				} else {
-					bg
-				}, 0)
+				y := c.y + i
+				selected := i == c.value && focused
+				row_fg := if selected { t.focus_fg } else { fg }
+				hovered := c.hovered && app.mouse_y == y
+				row_bg := hover_background(if selected { t.focus_bg } else { bg }, row_fg, hovered)
+				if hovered { app.screen.fill(Rect{c.x, y, c.w, 1}, ` `, row_fg, row_bg) }
+				app.screen.text(c.x, y, (if i == c.value { '(•) ' } else { '( ) ' }) + child.text, row_fg, row_bg, 0)
 			}
 		}
 		.table { app.draw_table(mut c, fg, bg) }
@@ -254,12 +250,10 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				line := layout.line(i)
 				row := line.row
 				y := c.y + i - c.top
-				rowbg := if same_ctl(c.selected_node, row.node) {
-					if focused { t.focus_bg } else { t.sel_bg }
-				} else {
-					bg
-				}
-				rowfg := if same_ctl(c.selected_node, row.node) { if focused { t.focus_fg } else { t.sel_fg } } else { fg }
+				selected := same_ctl(c.selected_node, row.node)
+				rowfg := if selected { if focused { t.focus_fg } else { t.sel_fg } } else { fg }
+				base := if selected { if focused { t.focus_bg } else { t.sel_bg } } else { bg }
+				rowbg := hover_background(base, rowfg, c.hovered && app.mouse_y == y)
 				app.screen.fill(Rect{c.x, y, c.w, 1}, ` `, rowfg, rowbg)
 				app.screen.tree_branches(c.x, y, line, rowfg, rowbg)
 				if !line.continued && row.node.kids.len > 0 {
@@ -294,7 +288,9 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		.terminal { app.screen.set_clip(c.content_rect()); app.draw_terminal(mut c) }
 		.split {
 			app.screen.set_clip(c.content_rect())
-			app.screen.fill(c.split_divider(), if c.vertical { `─` } else { `│` }, t.dim, bg)
+			divider := c.split_divider()
+			bg = hover_background(bg, t.dim, c.hovered && c.resizable && app.pointer_in(divider))
+			app.screen.fill(divider, if c.vertical { `─` } else { `│` }, t.dim, bg)
 			for mut child in c.kids { app.draw_ctl(mut child) }
 		}
 		.scroll {

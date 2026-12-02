@@ -98,10 +98,13 @@ fn (mut app App) draw_date_picker(c &Ctl) {
 	date := c.date()
 	fg := if c.disabled { t.dim } else { t.field_fg }
 	app.fill_ctl(c, fg, t.field_bg)
+	hover := c.hovered && !c.readonly && app.pointer_in(app.screen.clip)
 	header := '${time.long_months[date.month - 1]} ${date.year:04}'
 	app.screen.aligned_text(c.x + 3, c.y, max(0, c.w - 6), header, .center, fg, t.field_bg, bold)
-	app.screen.text(c.x, c.y, ' < ', fg, t.field_bg, 0)
-	app.screen.text(c.x + c.w - 3, c.y, ' > ', fg, t.field_bg, 0)
+	for i, x in [c.x, c.x + c.w - 3] {
+		bg := hover_background(t.field_bg, fg, hover && app.pointer_in(Rect{x, c.y, 3, 1}))
+		app.screen.text(x, c.y, if i == 0 { ' < ' } else { ' > ' }, fg, bg, 0)
+	}
 	x := c.date_picker_grid_x()
 	app.screen.text(x, c.y + 1, ' Mo Tu We Th Fr Sa Su', t.dim, t.field_bg, 0)
 	first := time.Time{ year: date.year, month: date.month, day: 1 }
@@ -126,13 +129,15 @@ fn (mut app App) draw_date_picker(c &Ctl) {
 		} else {
 			fg
 		}
-		app.screen.text(x + cell % 7 * 3, c.y + 2 + cell / 7, '${day:3}', color, bg, if selected || is_today {
+		rect := Rect{x + cell % 7 * 3, c.y + 2 + cell / 7, 3, 1}
+		app.screen.text(rect.x, rect.y, '${day:3}', color, hover_background(bg, color, hover && !selected && app.pointer_in(rect)), if selected || is_today {
 			bold
 		} else {
 			0
 		})
 	}
-	app.screen.text(c.x, c.y + 8, '[Today]', fg, t.field_bg, 0)
+	today_bg := hover_background(t.field_bg, fg, hover && app.pointer_in(Rect{c.x, c.y + 8, 7, 1}))
+	app.screen.text(c.x, c.y + 8, '[Today]', fg, today_bg, 0)
 	app.screen.text(c.x + max(8, c.w - 10), c.y + 8, picker_date_text(date), fg, t.field_bg, 0)
 }
 

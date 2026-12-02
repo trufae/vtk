@@ -60,21 +60,26 @@ fn (mut d Driver) set_mouse_motion(enabled bool) {
 	}, discard_on_stop: true)
 }
 
+// hover_background shades a surface toward its foreground for hover feedback.
+pub fn hover_background(bg int, fg int, hovered bool) int {
+	if !hovered { return bg }
+	return color_blend(color_as_rgb(bg), color_as_rgb(fg), 1, 6)
+}
+
+fn (app &App) pointer_in(rect Rect) bool { return rect.contains(app.mouse_x, app.mouse_y) }
+
+fn (app &App) hovers(c &Ctl, rect Rect) bool {
+	return c.hovered && app.pointer_in(rect) && app.pointer_in(app.screen.clip)
+}
+
 fn (app &App) hover_target() ?&Ctl {
 	x, y := app.mouse_x, app.mouse_y
 	if !Rect{0, 0, app.width, app.height}.contains(x, y) { return none }
 	if app.popups.len > 0 {
 		p := app.popups.last()
 		if !p.rect().contains(x, y) { return none }
-		owner := p.popup_owner or { return none }
-		row := p.top + y - p.y - 1
-		if x > p.x && x < p.x + p.w - 1 && y > p.y && y < p.y + p.h - 1
-			&& row >= 0 && row < owner.kids.len {
-			item := owner.kids[row]
-			if item.disabled || item.hidden || item.kind == .separator { return none }
-			return item
-		}
-		return p
+		_, item := p.popup_row_at(x, y) or { return p }
+		return if item.menu_choice() { item } else { none }
 	}
 	for n in app.notices {
 		if !n.closed && n.rect.contains(x, y) { return none }
@@ -82,31 +87,59 @@ fn (app &App) hover_target() ?&Ctl {
 	if y == app.bar_y() && (app.bar_height() > 0 || app.placement != none) {
 		return none
 	}
-	for i := app.windows.len - 1; i >= 0; i-- {
-		w := app.windows[i]
-		if !app.on_desktop(w) || w.hidden || w.closed || w.minimized || !w.rect().contains(x, y) { continue }
-		if !w.visible() || app.blocker(w) != none { return none }
-		// The frame and menubar cover any children extending beyond the body.
-		if x == w.x || x == w.x + w.w - 1 || y == w.y || y == w.y + w.h - 1 {
-			return w
-		}
-		for menu in w.kids {
-			if menu.kind == .menu && !menu.hidden && menu.rect().contains(x, y) {
-				return if menu.visible() { menu } else { none }
-			}
-		}
-		c := w.hit(x, y) or { return none }
-		if c.visible() { return c }
-		return none
+	w := app.window_at(x, y) or { return none }
+	if !w.visible() || app.blocker(w) != none { return none }
+	// The frame and menubar cover any children extending beyond the body.
+	if w.on_frame(x, y) { return w }
+	c := w.menu_at(x, y) or { w.hit_inside(x, y) }
+	return if c.visible() { c } else { none }
+}
+
+fn (mut app App) move_pointer(x int, y int) {
+	moved := x != app.mouse_x || y != app.mouse_y
+	if moved { app.invalidate_pointer() }
+	app.mouse_x, app.mouse_y = x, y
+	app.update_hover()
+	if moved { app.invalidate_pointer() }
+}
+
+// Repaint subregions that track position even within the same hovered control.
+fn (mut app App) invalidate_pointer() {
+	x, y := app.mouse_x, app.mouse_y
+	cell := Rect{x, y, 1, 1}
+	if app.mouse_cursor.enabled || (y == app.bar_y() && app.bar_height() > 0) {
+		app.invalidate_area(cell)
 	}
-	return none
+	if c := app.hover {
+		match c.kind {
+			.radio, .tree, .table, .date_picker { app.invalidate_area(cell) }
+			.window { if y == c.y { app.invalidate_area(cell) } }
+			.tabs { if y < c.y + 2 { app.invalidate_area(Rect{c.x, c.y, c.w, 2}) } }
+			.entry { if app.pointer_in(c.content_rect()) { c.invalidate_paint() } }
+			.split {
+				divider := c.split_divider()
+				if c.resizable && app.pointer_in(divider) { app.invalidate_area(divider) }
+			}
+			else {}
+		}
+	}
+}
+
+fn (mut app App) invalidate_hover(c &Ctl) {
+	match c.kind {
+		.menu { if c.owner_window() != none { app.invalidate_area(c.rect()) } }
+		.button, .toolbutton, .checkbox, .switch, .combo, .slider, .spin, .canvas {
+			c.invalidate_paint()
+		}
+		else {}
+	}
 }
 
 fn (mut app App) clear_hover() {
 	mut old := app.hover or { return }
 	app.hover = none
 	old.hovered = false
-	if old.kind == .canvas { old.invalidate_paint() }
+	app.invalidate_hover(old)
 	if f := old.mouse_leave {
 		f(mut old, mut app)
 		app.dirty = true
@@ -179,7 +212,7 @@ fn (mut app App) update_hover() {
 	mut target := app.hover_target() or { return }
 	app.hover = target
 	target.hovered = true
-	if target.kind == .canvas { target.invalidate_paint() }
+	app.invalidate_hover(target)
 	if f := target.mouse_enter {
 		f(mut target, mut app)
 		// Reconcile callback changes even if it performed a nested redraw.
@@ -188,7 +221,7 @@ fn (mut app App) update_hover() {
 }
 
 fn (mut app App) clear_mouse() {
-	if app.mouse_cursor.enabled { app.invalidate_area(Rect{app.mouse_x, app.mouse_y, 1, 1}) }
+	app.invalidate_pointer()
 	app.mouse_x = -1
 	app.mouse_y = -1
 	app.clear_wheel()

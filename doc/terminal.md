@@ -121,7 +121,22 @@ button.mouse_leave = on_hover
 Both callbacks have the usual `fn (mut vtk.Ctl, mut vtk.App)` signature.
 `control.is_hovered()` is already updated when they run. Enter and leave fire once
 per transition on the deepest eligible control, without bubbling to parents
-or changing keyboard focus. For movement without a button held, `mousefn`
+or changing keyboard focus. Built-in buttons and other interactive surfaces
+shade their background on hover. Popup menus use the theme's selection
+colors for the current mouse or keyboard choice. Menu titles and Start also
+show when their popup is open.
+
+A custom canvas can use the same shading in its paint callback, even when it
+has no enter or leave handler.
+
+```v
+fn paint_tile(mut c vtk.Ctl, mut screen vtk.Screen) {
+    bg := vtk.hover_background(vtk.blue, vtk.bright_white, c.is_hovered())
+    screen.fill(c.content_rect(), ` `, vtk.bright_white, bg)
+}
+```
+
+For movement without a button held, `mousefn`
 receives `motion == true`, `button == .none`, and `pressed == false`.
 `app.hovered_ctl()` returns the hovered control or `none`. `app.mouse_position()`
 returns zero-based terminal cells, or `(-1, -1)` when the position is unknown.

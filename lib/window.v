@@ -24,9 +24,21 @@ pub fn (mut app App) window(title string, width int, height int) &Ctl {
 pub fn (app &App) top_window() ?&Ctl {
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
-		if app.on_desktop(w) && !w.closed && !w.minimized && !w.hidden { return w }
+		if app.paints_window(w) { return w }
 	}
 	return none
+}
+
+fn (app &App) window_at(x int, y int) ?&Ctl {
+	for i := app.windows.len - 1; i >= 0; i-- {
+		w := app.windows[i]
+		if app.paints_window(w) && w.rect().contains(x, y) { return w }
+	}
+	return none
+}
+
+fn (w &Ctl) on_frame(x int, y int) bool {
+	return x == w.x || x == w.x + w.w - 1 || y == w.y || y == w.y + w.h - 1
 }
 
 fn (app &App) blocker(w ?&Ctl) ?&Ctl {
@@ -362,6 +374,8 @@ mut:
 	end      int
 }
 
+fn title_button_rect(x int, y int) Rect { return Rect{x, y, if x >= 0 { 3 } else { 0 }, 1} }
+
 fn (app &App) window_title_layout(w &Ctl) WindowTitleLayout {
 	mut title := WindowTitleLayout{ start: w.x + 5, end: w.x + w.w - 1 }
 	if !app.macos_buttons && w.controls & window_menu != 0 {
@@ -401,20 +415,22 @@ fn (mut app App) draw_window(mut w Ctl) {
 	app.screen.frame(w.rect(), true, frame, t.bg)
 	app.screen.fill(Rect{w.x, w.y, w.w, 1}, ` `, title_fg, title_bg)
 	title := app.window_title_layout(w)
-	if title.menu >= 0 { app.screen.text(title.menu, w.y, '[=]', title_fg, title_bg, 0) }
-	if title.close >= 0 { app.screen.text(title.close, w.y, '[■]', title_fg, title_bg, 0) }
-	if title.maximize >= 0 {
-		app.screen.text(title.maximize, w.y, if w.maximized { '[▣]' } else { '[□]' }, title_fg, title_bg, 0)
+	mut hovered := Rect{}
+	labels := ['[=]', '[■]', if w.maximized { '[▣]' } else { '[□]' }, '[_]']!
+	for i, x in [title.menu, title.close, title.maximize, title.minimize] {
+		if x < 0 { continue }
+		rect := title_button_rect(x, w.y)
+		if app.hovers(w, rect) { hovered = rect }
+		app.screen.text(x, w.y, labels[i], title_fg, title_bg, 0)
 	}
-	if title.minimize >= 0 { app.screen.text(title.minimize, w.y, '[_]', title_fg, title_bg, 0) }
 	app.screen.aligned_text(title.start, w.y, max(0, title.end - title.start), ' ${w.text} ', .left, title_fg, title_bg, bold)
-	if app.title_gradient && app.screen.paints(Rect{w.x, w.y, w.w, 1}) {
+	if (app.title_gradient || hovered.w > 0) && app.screen.paints(Rect{w.x, w.y, w.w, 1}) {
 		rgb := color_as_rgb(title_bg)
 		end := color_as_rgb(if active || !app.dim_inactive { t.title_bg_end } else { t.inactive_title_bg_end })
 		for column in max(0, w.x) .. min(app.screen.width, w.x + w.w) {
 			if !app.screen.clip.contains(column, w.y) { continue }
-			app.screen.cells[w.y * app.screen.width + column].bg = color_blend(rgb, end,
-				column - w.x, max(1, w.w - 1))
+			bg := if app.title_gradient { color_blend(rgb, end, column - w.x, max(1, w.w - 1)) } else { title_bg }
+			app.screen.cells[w.y * app.screen.width + column].bg = hover_background(bg, title_fg, hovered.contains(column, w.y))
 		}
 	}
 	inside := app.screen.set_clip(Rect{w.x + 1, w.y + 1, w.w - 2, w.h - 2})
@@ -426,7 +442,12 @@ fn (mut app App) draw_window(mut w Ctl) {
 	}
 	for mut child in w.kids {
 		if child.kind == .menu {
-			app.screen.text(child.x, child.y, child.text, t.menu_fg, t.menu_bg, 0)
+			if child.hidden { continue }
+			open := app.popups.len > 0 && same_ctl(app.popups[0].popup_owner, child)
+			fg := if open { t.sel_fg } else if child.disabled { t.dim } else { t.menu_fg }
+			bg := if open { t.sel_bg } else { hover_background(t.menu_bg, fg, child.hovered) }
+			app.screen.fill(child.rect(), ` `, fg, bg)
+			app.screen.text(child.x, child.y, child.text, fg, bg, 0)
 		} else {
 			clip := app.screen.set_clip(w.content_rect())
 			app.draw_ctl(mut child)

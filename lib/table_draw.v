@@ -97,9 +97,11 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 			style := c.table_cell_style(row, column)
 			selected := range.x >= 0 && x >= range.x && x <= range.x2 && y >= range.y && y <= range.y2
 			cell_fg := if selected { selected_fg } else if c.disabled { t.dim } else if style.fg >= 0 { style.fg } else { fg }
-			cell_bg := if selected { selected_bg } else if style.bg >= 0 { style.bg } else { bg }
 			cy := c.y + y - c.top + 1
-			app.screen.fill(Rect{r.x, cy, r.w, 1}, ` `, cell_fg, cell_bg)
+			cell_rect := Rect{r.x, cy, r.w, 1}
+			base := if selected { selected_bg } else if style.bg >= 0 { style.bg } else { bg }
+			cell_bg := hover_background(base, cell_fg, app.hovers(c, cell_rect))
+			app.screen.fill(cell_rect, ` `, cell_fg, cell_bg)
 			cell_clip := app.screen.set_clip(Rect{r.x, cy, max(0, r.w - 1), 1})
 			attr := style.attr | if selected && c.table.selection == .cells && row == c.value && column == c.table.column { bold | underline } else { 0 }
 			app.screen.aligned_text(r.x, cy, max(0, r.w - 1), c.table_cell(row, column).replace('\n', ' ').replace('\r', ''), c.table_options(column).align, cell_fg, cell_bg, attr)
@@ -124,13 +126,15 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 	app.draw_scrollbar(c, c.row_count, max(1, c.h - 1), 1)
 }
 
-fn (mut app App) draw_table_header(c &Ctl, column int, x int, fg int, bg int) {
+fn (mut app App) draw_table_header(c &Ctl, column int, x int, fg int, background int) {
 	width := c.table_column_width(column)
+	rect := Rect{x, c.y, width, 1}
+	bg := hover_background(background, fg, app.hovers(c, rect))
 	marked := c.table.sort_column == column && c.table.sort_direction != .none
 	text := c.kids[column].text + if marked {
 		if c.table.sort_direction == .ascending { ' ▲' } else { ' ▼' }
 	} else { '' }
-	app.screen.fill(Rect{x, c.y, width, 1}, ` `, fg, bg)
+	app.screen.fill(rect, ` `, fg, bg)
 	clip := app.screen.set_clip(Rect{x, c.y, max(0, width - 1), 1})
 	app.screen.aligned_text(x, c.y, max(0, width - 1), text, c.table_options(column).align, fg, bg, bold | underline)
 	app.screen.restore_clip(clip)

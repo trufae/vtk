@@ -31,6 +31,65 @@ fn test_app_menu_opens_above_button_and_click_toggles_it() {
 	assert app.popups.len == 0
 }
 
+fn test_start_button_highlights_on_hover_and_while_open() {
+	for bar_top in [false, true] {
+		mut app := new_app()
+		app.bar_top = bar_top
+		app.register('Test', menu_test_launcher)
+		app.redraw()
+		y := app.bar_y()
+		at := y * app.width
+		assert app.screen.cells[at].bg == app.theme.bar_bg
+		app.dispatch(Event{kind: .mouse, x: 2, y: y, motion: true})
+		app.step(0)
+		assert app.screen.cells[at].bg != app.theme.bar_bg && app.app_popup == none
+		app_button_click(mut app)
+		p := start_popup(app)
+		app.dispatch(Event{kind: .mouse, x: p.x + 2, y: p.y + 1, motion: true})
+		app.step(0)
+		assert app.screen.cells[at].bg == app.theme.sel_bg
+		app.dispatch(Event{key: int(Key.escape)})
+		app.step(0)
+		assert app.screen.cells[at].bg == app.theme.bar_bg
+	}
+}
+
+fn test_menu_title_and_popup_rows_follow_pointer_and_keyboard_selection() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Menus', 30, 8)
+	mut title := w.add_menu('File')
+	first := title.menu_item('First', menu_test_launcher_action)
+	mut disabled := title.menu_item('Disabled', menu_test_launcher_action)
+	disabled.disabled = true
+	title.menu_separator()
+	second := title.menu_item('Second', menu_test_launcher_action)
+	app.redraw()
+	title_at := title.y * app.width + title.x
+	app.dispatch(Event{kind: .mouse, x: title.x, y: title.y, motion: true})
+	app.step(0)
+	assert title.is_hovered() && app.screen.cells[title_at].bg != app.theme.menu_bg
+	app.dispatch(Event{kind: .mouse, x: title.x, y: title.y, button: .left, pressed: true})
+	app.step(0)
+	assert app.screen.cells[title_at].bg == app.theme.sel_bg
+	p := app.popups.last()
+	x, y := p.x + 2, p.y + 1
+	assert app.screen.cells[y * app.width + x].bg == app.theme.sel_bg
+	app.dispatch(Event{kind: .mouse, x: x, y: y + 3, motion: true})
+	app.step(0)
+	assert second.is_hovered() && app.screen.cells[(y + 3) * app.width + x].bg == app.theme.sel_bg
+	assert app.screen.cells[y * app.width + x].bg == app.theme.bg
+	for hit in [Rect{x, y + 1, 1, 1}, Rect{x, y + 2, 1, 1}, Rect{p.x, y, 1, 1}] {
+		app.dispatch(Event{kind: .mouse, x: hit.x, y: hit.y, button: .left, pressed: true})
+		assert app.popups.len == 1 && p.value == 3 && app.clipboard == ''
+	}
+	app.dispatch(Event{key: int(Key.up)})
+	app.step(0)
+	assert p.value == 0 && app.screen.cells[y * app.width + x].bg == app.theme.sel_bg
+	app.dispatch(Event{kind: .mouse, x: x, y: y, motion: true})
+	assert first.is_hovered()
+}
+
 fn start_popup(app &App) &Ctl {
 	return app.app_popup or { panic('expected a Start menu') }
 }

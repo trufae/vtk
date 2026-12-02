@@ -41,6 +41,7 @@ pub fn (mut c Ctl) menu_separator() {
 }
 
 pub fn (mut app App) open_menu(owner &Ctl, x int, y int) {
+	if !owner.visible() { return }
 	if w := owner.owner_window() {
 		if !same_app(w.app, &app) || app.blocker(w) != none { return }
 	}
@@ -68,7 +69,7 @@ fn (mut app App) push_menu(owner &Ctl, x int, y int) {
 			0
 		}
 	}
-	for p.value < owner.kids.len - 1 && owner.kids[p.value].kind == .separator { p.value++ }
+	for p.value < owner.kids.len - 1 && !owner.kids[p.value].menu_choice() { p.value++ }
 	app.popups << p
 	app.layout_popups()
 	app.dirty = true
@@ -102,18 +103,52 @@ fn (mut app App) popup_outside_press(e Event) {
 }
 
 fn (app &App) menu_title_at(x int, y int) ?&Ctl {
-	for i := app.windows.len - 1; i >= 0; i-- {
-		w := app.windows[i]
-		if !app.on_desktop(w) || w.closed || w.minimized || w.hidden || !w.rect().contains(x, y) {
-			continue
-		}
-		if app.blocker(w) != none { return none }
-		for menu in w.kids {
-			if menu.kind == .menu && !menu.hidden && menu.rect().contains(x, y) { return menu }
-		}
-		return none
+	w := app.window_at(x, y) or { return none }
+	if w.on_frame(x, y) || app.blocker(w) != none { return none }
+	menu := w.menu_at(x, y) or { return none }
+	return if menu.visible() { menu } else { none }
+}
+
+fn (w &Ctl) menu_at(x int, y int) ?&Ctl {
+	for menu in w.kids {
+		if menu.kind == .menu && !menu.hidden && menu.rect().contains(x, y) { return menu }
 	}
 	return none
+}
+
+fn (c &Ctl) menu_choice() bool { return c.kind != .separator && c.visible() }
+
+fn (p &Ctl) popup_body() Rect { return Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2} }
+
+fn (p &Ctl) popup_row_at(x int, y int) ?(int, &Ctl) {
+	if !p.popup_body().contains(x, y) { return none }
+	owner := p.popup_owner or { return none }
+	row := p.top + y - p.y - 1
+	if row >= owner.kids.len { return none }
+	return row, owner.kids[row]
+}
+
+fn (mut app App) popup_mouse(e Event) {
+	// Releases belong to the press that opened or selected an item.
+	if !e.pressed && e.button == .left { return }
+	press := e.pressed && !e.motion
+	for at := app.popups.len - 1; at >= 0; at-- {
+		mut p := app.popups[at]
+		if !p.rect().contains(e.x, e.y) { continue }
+		// Moving across a parent leaves its submenu open.
+		if !press && at < app.popups.len - 1 { return }
+		row, item := p.popup_row_at(e.x, e.y) or { return }
+		if !item.menu_choice() { return }
+		for i := at + 1; i < app.popups.len; i++ { app.invalidate_area(app.popups[i].rect()) }
+		if at + 1 < app.popups.len { app.popups = app.popups[..at + 1] }
+		if p.value != row {
+			p.value = row
+			app.invalidate_area(p.rect())
+		}
+		if press && e.button == .left { app.choose_popup() }
+		return
+	}
+	if press { app.popup_outside_press(e) }
 }
 
 pub fn (mut app App) close_popups() {
@@ -125,7 +160,7 @@ pub fn (mut app App) close_popups() {
 
 fn (app &App) can_access_popup(popup &Ctl) bool {
 	owner := popup.popup_owner or { return false }
-	return app.can_access(owner)
+	return owner.visible() && app.can_access(owner)
 }
 
 fn (mut app App) layout_popups() {
@@ -183,7 +218,7 @@ fn (mut app App) choose_popup() {
 	mut owner := p.popup_owner or { return }
 	if p.value < 0 || p.value >= owner.kids.len { return }
 	mut item := owner.kids[p.value]
-	if item.disabled || item.kind == .separator { return }
+	if !item.menu_choice() { return }
 	if item.kind == .menu {
 		if prepare := item.prepare_submenu {
 			prepare(mut item, mut app)
@@ -214,7 +249,7 @@ fn (mut app App) popup_key(e Event) {
 		step := if e.key in [int(Key.up), int(`k`)] { -1 } else { 1 }
 		mut at := p.value + step
 		for at >= 0 && at < owner.kids.len {
-			if owner.kids[at].kind != .separator {
+			if owner.kids[at].menu_choice() {
 				p.value = at
 				break
 			}
@@ -227,18 +262,12 @@ fn (mut app App) popup_key(e Event) {
 		app.choose_popup()
 	} else if e.key in [int(Key.left), int(Key.right), int(`h`), int(`l`)]
 		&& owner.parent != none && owner.parent.kind == .window {
-		menus := owner.parent.kids.filter(it.kind == .menu)
-		for i, menu in menus {
-			if owner == menu {
-				next := menus[(i + (if e.key in [int(Key.left), int(`h`)] {
-					menus.len - 1
-				} else {
-					1
-				})) % menus.len]
-				app.open_menu(next, next.x, next.y + 1)
-				break
-			}
-		}
+		menus := owner.parent.kids.filter(it.kind == .menu && it.visible())
+		at := menus.index(owner)
+		if at < 0 { return }
+		step := if e.key in [int(Key.left), int(`h`)] { menus.len - 1 } else { 1 }
+		next := menus[(at + step) % menus.len]
+		app.open_menu(next, next.x, next.y + 1)
 	} else if e.key == int(Key.escape) {
 		app.close_popups()
 	}
@@ -252,20 +281,16 @@ fn (mut app App) draw_popups() {
 		owner := p.popup_owner or { continue }
 		app.screen.fill(p.rect(), ` `, t.fg, t.bg)
 		app.screen.frame(p.rect(), false, t.frame, t.bg)
-		old := app.screen.set_clip(Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2})
+		old := app.screen.set_clip(p.popup_body())
 		label_x := p.x + 2
 		content_width := p.w - 4
 		for i := p.top; i < owner.kids.len && i < p.top + p.h - 2; i++ {
 			item := owner.kids[i]
+			if item.hidden || item.closed { continue }
 			y := p.y + 1 + i - p.top
-			fg := if item.disabled {
-				t.dim
-			} else if i == p.value {
-				t.sel_fg
-			} else {
-				t.fg
-			}
-			bg := if i == p.value && !item.disabled { t.sel_bg } else { t.bg }
+			selected := i == p.value && item.menu_choice()
+			fg := if selected { t.sel_fg } else if item.disabled { t.dim } else { t.fg }
+			bg := if selected { t.sel_bg } else { t.bg }
 			app.screen.fill(Rect{p.x + 1, y, p.w - 2, 1}, if item.kind == .separator {
 				`─`
 			} else {

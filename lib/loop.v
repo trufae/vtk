@@ -278,13 +278,7 @@ pub fn (mut app App) dispatch(e Event) {
 	}
 	app.enforce_modal_input()
 	if e.kind == .mouse {
-		if app.mouse_cursor.enabled && (e.x != app.mouse_x || e.y != app.mouse_y) {
-			app.invalidate_area(Rect{app.mouse_x, app.mouse_y, 1, 1})
-			app.invalidate_area(Rect{e.x, e.y, 1, 1})
-		}
-		app.mouse_x = e.x
-		app.mouse_y = e.y
-		app.update_hover()
+		app.move_pointer(e.x, e.y)
 		app.mouse(e)
 		app.update_hover()
 		app.sync_mouse_pointer()
@@ -399,7 +393,7 @@ pub fn (mut app App) dispatch(e Event) {
 	if (e.key == int(Key.f10) || (e.alt && e.key == `m`)) && window != none {
 		w := window
 		for menu in w.kids {
-			if menu.kind == .menu {
+			if menu.kind == .menu && menu.visible() {
 				app.open_menu(menu, menu.x, menu.y + 1)
 				return
 			}
@@ -737,36 +731,7 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if app.popups.len > 0 {
-		// The release belongs to the press that opened or chose an item; it must
-		// not re-target or close the popups it just opened.
-		if !e.pressed && e.button == .left { return }
-		mut at := app.popups.len - 1
-		for at >= 0 && !app.popups[at].rect().contains(e.x, e.y) {
-			at--
-		}
-		if at < 0 {
-			if e.pressed && !e.motion { app.popup_outside_press(e) }
-			return
-		}
-		// Moving over a parent must not drop the submenu the pointer is heading
-		// for; only a press switches branches.
-		if e.motion && at < app.popups.len - 1 { return }
-		// A press on a parent menu switches branches; only the popups below it
-		// close, so sibling submenus stay one click away.
-		for i := at + 1; i < app.popups.len; i++ {
-			app.invalidate_area(app.popups[i].rect())
-		}
-		if at + 1 < app.popups.len { app.popups = app.popups[..at + 1] }
-		mut p := app.popups[at]
-		owner := p.popup_owner or { return }
-		row := p.top + e.y - p.y - 1
-		if row >= 0 && row < owner.kids.len {
-			if p.value != row {
-				p.value = row
-				app.invalidate_area(p.rect())
-			}
-			if e.pressed && !e.motion && e.button == .left { app.choose_popup() }
-		}
+		app.popup_mouse(e)
 		return
 	}
 	if app.bar_mouse(e) { return }
@@ -777,15 +742,7 @@ fn (mut app App) mouse(e Event) {
 			return
 		}
 	}
-	mut target := ?&Ctl(none)
-	for i := app.windows.len - 1; i >= 0; i-- {
-		candidate := app.windows[i]
-		if app.on_desktop(candidate) && !candidate.closed && !candidate.minimized && !candidate.hidden && candidate.rect().contains(e.x, e.y) {
-			target = candidate
-			break
-		}
-	}
-	mut w := target or {
+	mut w := app.window_at(e.x, e.y) or {
 		if e.pressed && e.button == .right && app.desktop { app.app_menu(e.x, e.y) }
 		return
 	}
@@ -794,7 +751,7 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if e.pressed && !e.motion && !same_ctl(app.top_window(), w) { app.raise(mut w) }
-	if e.y == w.y || e.x == w.x || e.x == w.x + w.w - 1 || e.y == w.y + w.h - 1 {
+	if w.on_frame(e.x, e.y) {
 		if e.button == .right && e.pressed && w.controls & window_menu != 0 {
 			app.window_menu(mut w, e.x, e.y)
 			return
@@ -802,19 +759,19 @@ fn (mut app App) mouse(e Event) {
 		if e.button != .left || !e.pressed || e.motion { return }
 		if e.y == w.y {
 			title := app.window_title_layout(w)
-			if title.close >= 0 && e.x >= title.close && e.x < title.close + 3 {
+			if title_button_rect(title.close, w.y).contains(e.x, e.y) {
 				app.close(mut w)
 				return
 			}
-			if title.maximize >= 0 && e.x >= title.maximize && e.x < title.maximize + 3 {
+			if title_button_rect(title.maximize, w.y).contains(e.x, e.y) {
 				if w.maximized { app.restore(mut w) } else { app.maximize(mut w) }
 				return
 			}
-			if title.minimize >= 0 && e.x >= title.minimize && e.x < title.minimize + 3 {
+			if title_button_rect(title.minimize, w.y).contains(e.x, e.y) {
 				app.minimize(mut w)
 				return
 			}
-			if title.menu >= 0 && e.x >= title.menu && e.x < title.menu + 3 {
+			if title_button_rect(title.menu, w.y).contains(e.x, e.y) {
 				app.window_menu(mut w, title.menu - 1, w.y + 1)
 				return
 			}
@@ -853,14 +810,12 @@ fn (mut app App) mouse(e Event) {
 		}
 		return
 	}
-	for menu in w.kids {
-		if menu.kind == .menu && menu.rect().contains(e.x, e.y) && e.pressed && !e.motion {
-			app.open_menu(menu, menu.x, menu.y + 1)
-			return
-		}
-	}
-	mut c := w.hit(e.x, e.y) or { return }
+	mut c := w.menu_at(e.x, e.y) or { w.hit_inside(e.x, e.y) }
 	if !c.visible() { return }
+	if c.kind == .menu {
+		if e.pressed && !e.motion { app.open_menu(c, c.x, c.y + 1) }
+		return
+	}
 	if c.kind == .terminal && c.term != none && c.term.mouse_mode != 0 && c.term.view_offset == 0
 		&& c.terminal_rect().contains(e.x, e.y) && !(e.shift && e.button.is_wheel() && c.term.history_size() > 0) {
 		mut term := c.term or { return }

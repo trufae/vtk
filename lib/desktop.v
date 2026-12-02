@@ -45,6 +45,10 @@ fn (app &App) bar_clock_rect() Rect {
 	return Rect{max(0, app.width - 5), app.bar_y(), min(5, app.width), 1}
 }
 
+fn (app &App) bar_start_rect() Rect {
+	return Rect{0, app.bar_y(), min(7, app.width), int(app.desktop)}
+}
+
 fn (app &App) bar_desktops_rect() Rect {
 	if !app.desktop || app.bar_height() == 0 { return Rect{} }
 	clock_width := if app.bar_clock { 6 } else { 0 }
@@ -68,13 +72,15 @@ fn (mut app App) draw_bar() {
 	t := app.theme
 	y := app.bar_y()
 	app.screen.fill(Rect{0, y, app.width, 1}, ` `, t.bar_fg, t.bar_bg)
+	hover := app.mouse_y == y && app.placement == none && app.popups.len == 0 && app.blocker(none) == none
 	if app.desktop {
-		app.screen.text(0, y, '[Start]', t.bar_fg, t.bar_bg, bold)
+		app.draw_bar_button(app.bar_start_rect(), '[Start]', bold, app.app_popup != none,
+			hover && !app.pointer_in(app.bar_clock_rect()))
 		old := app.screen.set_clip(app.bar_desktops_rect())
 		for i in 1 .. app.desktop_count + 1 {
 			active := i == app.active_desktop
-			app.screen.text(8 + (i - 1) * 3, y, if active { '[${i}]' } else { '[_]' },
-				if active { t.sel_fg } else { t.bar_fg }, if active { t.sel_bg } else { t.bar_bg }, 0)
+			app.draw_bar_button(Rect{8 + (i - 1) * 3, y, 3, 1}, if active { '[${i}]' } else { '[_]' },
+				0, active, hover)
 		}
 		app.screen.restore_clip(old)
 	}
@@ -84,19 +90,23 @@ fn (mut app App) draw_bar() {
 	top := app.top_window()
 	for w in app.bar_windows() {
 		text := '[= ${w.text}] '
-		active := same_ctl(top, w)
-		app.screen.text(x, y, text, if active { t.sel_fg } else { t.bar_fg }, if active {
-			t.sel_bg
-		} else {
-			t.bar_bg
-		}, 0)
-		x += text_width(text)
+		width := text_width(text)
+		app.draw_bar_button(Rect{x, y, width, 1}, text, 0, same_ctl(top, w), hover)
+		x += width
 	}
 	app.screen.restore_clip(old)
 	clock := app.bar_clock_rect()
 	if clock.w > 0 {
-		app.screen.text(clock.x, clock.y, time.now().hhmm(), t.bar_fg, t.bar_bg, 0)
+		app.draw_bar_button(clock, time.now().hhmm(), 0, false, hover && app.clock_clicked != none)
 	}
+}
+
+fn (mut app App) draw_bar_button(r Rect, text string, attr int, selected bool, hover bool) {
+	t := app.theme
+	fg := if selected { t.sel_fg } else { t.bar_fg }
+	base := if selected { t.sel_bg } else { t.bar_bg }
+	bg := hover_background(base, fg, hover && app.pointer_in(r) && app.pointer_in(app.screen.clip))
+	app.screen.text(r.x, r.y, text, fg, bg, attr)
 }
 
 fn (mut app App) layout_notices() {
@@ -206,7 +216,7 @@ fn (mut app App) bar_mouse(e Event) bool {
 		}
 		return true
 	}
-	if app.desktop && e.x >= 0 && e.x < 7 {
+	if app.bar_start_rect().contains(e.x, e.y) {
 		app.app_menu(0, e.y)
 		return true
 	}

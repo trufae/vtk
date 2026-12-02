@@ -32,11 +32,12 @@ fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int
 	if page.tab_w < 4 { return }
 	t := app.theme
 	tab_fg := if selected && !c.disabled { t.accent } else { t.dim }
+	tab_bg := hover_background(bg, tab_fg, app.hovers(c, Rect{x, c.y, page.tab_w, 2}))
 	attr := if selected { bold } else { 0 }
-	app.screen.fill(Rect{x, c.y, page.tab_w, 1}, ` `, tab_fg, bg)
-	app.screen.put(x, c.y, `╭`, tab_fg, bg, attr)
-	app.screen.aligned_text(x + 2, c.y, page.tab_w - 4, page.text, .left, tab_fg, bg, attr)
-	app.screen.put(x + page.tab_w - 1, c.y, `╮`, tab_fg, bg, attr)
+	app.screen.fill(Rect{x, c.y, page.tab_w, 1}, ` `, tab_fg, tab_bg)
+	app.screen.put(x, c.y, `╭`, tab_fg, tab_bg, attr)
+	app.screen.aligned_text(x + 2, c.y, page.tab_w - 4, page.text, .left, tab_fg, tab_bg, attr)
+	app.screen.put(x + page.tab_w - 1, c.y, `╮`, tab_fg, tab_bg, attr)
 	if selected {
 		// The open bottom joins the selected tab to its page.
 		app.screen.fill(Rect{x + 1, c.y + 1, page.tab_w - 2, 1}, ` `, fg, bg)

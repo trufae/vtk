@@ -553,7 +553,11 @@ fn (mut app App) draw_editor(mut c Ctl) {
 	} else {
 		t.fg
 	}
-	mut bg := if c.kind == .entry { t.field_bg } else { t.bg }
+	mut bg := if c.kind == .entry {
+		hover_background(t.field_bg, fg, app.hovers(c, c.content_rect()))
+	} else {
+		t.bg
+	}
 	mut text_paint := MarkdownPaint{fg: fg, bg: bg}
 	if c.kind == .markdown { text_paint = c.md.styles.paint(.text, t, text_paint) }
 	fg, bg = text_paint.fg, text_paint.bg

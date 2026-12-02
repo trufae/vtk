@@ -89,6 +89,65 @@ fn test_hover_transitions_do_not_activate_or_focus_controls() {
 	assert log.events.last() == 'leave:Two'
 }
 
+fn test_hover_paints_controls_and_custom_canvas_without_relayout() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Hover colors', 32, 10)
+	mut body := box(true)
+	mut run := button('Run')
+	mut disabled := button('Unavailable')
+	disabled.disabled = true
+	mut custom := canvas(8, 1, fn (mut c Ctl, mut screen Screen) {
+		screen.fill(c.content_rect(), ` `, white, hover_background(blue, white, c.is_hovered()))
+	})
+	body.add(mut run)
+	body.add(mut disabled)
+	body.add(mut custom)
+	w.add(mut body)
+	app.set_focus(run)
+	app.redraw()
+	base := app.screen.cells.clone()
+	at := run.y * app.width + run.x
+	canvas_at := custom.y * app.width + custom.x
+	pointer_move(mut app, run.x, run.y)
+	assert !app.dirty
+	app.step(0)
+	assert app.screen.cells[at].bg != base[at].bg
+	assert app.screen.cells[at].fg == base[at].fg
+	assert run.has_focus()
+	pointer_move(mut app, disabled.x, disabled.y)
+	app.step(0)
+	assert app.screen.cells == base
+	pointer_move(mut app, custom.x, custom.y)
+	app.step(0)
+	assert app.screen.cells[canvas_at].bg != base[canvas_at].bg
+	app.dispatch(Event{kind: .focus_out})
+	app.step(0)
+	assert app.screen.cells == base
+}
+
+fn test_hover_repaints_each_radio_row_without_changing_selection() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Radio', 24, 8)
+	mut choices := radio()
+	choices.add_item('One')
+	choices.add_item('Two')
+	w.add(mut choices)
+	app.redraw()
+	base := app.screen.cells.clone()
+	first := choices.y * app.width + choices.x
+	second := first + app.width
+	pointer_move(mut app, choices.x, choices.y)
+	app.step(0)
+	assert choices.is_hovered() && app.screen.cells[first].bg != base[first].bg
+	pointer_move(mut app, choices.x, choices.y + 1)
+	app.step(0)
+	assert app.screen.cells[first] == base[first]
+	assert app.screen.cells[second].bg != base[second].bg
+	assert choices.value == -1
+}
+
 fn test_hover_rechecks_tabs_visibility_detach_and_lifecycle() {
 	mut app := new_app()
 	app.desktop = false

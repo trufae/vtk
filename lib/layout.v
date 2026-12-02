@@ -210,25 +210,17 @@ fn (mut c Ctl) layout(r Rect) {
 	}
 	mut kids := c.content_kids()
 	// Removing the active tab can leave only hidden pages until layout selects one.
-	if kids.len == 0 && (c.kind != .tabs || c.kids.len == 0) { return }
+	if kids.len == 0 && c.kind != .window && (c.kind != .tabs || c.kids.len == 0) { return }
 	match c.kind {
 		.window {
-			y := c.y + 1
+			mut x := c.x + 2
 			for mut menu in c.kids {
-				if menu.kind == .menu {
-					menu.x = c.x + 2
-					menu.y = y
-					menu.w = text_width(menu.text) + 2
-					menu.h = 1
-				}
+				if menu.kind != .menu || menu.hidden { continue }
+				menu.layout_bounds(Rect{x, c.y + 1, text_width(menu.text) + 2, 1})
+				x += menu.rect().w + 1
 			}
-			mut menus := c.kids.filter(it.kind == .menu && !it.hidden)
-			mut mx := c.x + 2
-			for mut menu in menus {
-				menu.x = mx
-				mx += menu.w + 1
-			}
-			for mut child in kids { child.layout(c.content_rect()) }
+			body := c.content_rect()
+			for mut child in kids { child.layout(body) }
 		}
 		.box, .toolbar, .status, .popup {
 			if c.vertical {
