@@ -261,6 +261,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				}
 				rowfg := if same_ctl(c.selected_node, row.node) { if focused { t.focus_fg } else { t.sel_fg } } else { fg }
 				app.screen.fill(Rect{c.x, y, c.w, 1}, ` `, rowfg, rowbg)
+				app.screen.tree_branches(c.x, y, line, rowfg, rowbg)
 				if !line.continued && row.node.kids.len > 0 {
 					app.screen.text(c.x + row.depth * 2, y, if row.node.expanded {
 						'▾'

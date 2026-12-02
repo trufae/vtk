@@ -2,6 +2,37 @@ module vtk
 
 import math
 
+fn test_markdown_heading_levels_are_distinct_in_rendered_and_source_modes() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.theme = theme_preset(.dark)
+	app.screen.resize(36, 8)
+	mut c := markdown('# Title ##\n## Section\n  ###\t*Topic*\n#### Detail\n##### Note\n###### Aside\nPlain')
+	c.md.hide_status = true
+	c.layout(Rect{0, 0, 36, 8})
+	for mode in [MarkdownMode.edit, .read, .source, .source_read] {
+		c.markdown_mode(mode)
+		app.draw_editor(mut c)
+		source := mode in [.source, .source_read]
+		first_row := app.screen.cells[..36].map(it.glyph).join('').trim_space()
+		assert first_row == if source { '# Title ##' } else { 'Title' }
+		topic_row := app.screen.cells[72..108].map(it.glyph).join('').trim_space()
+		assert topic_row == if source { '###   *Topic*' } else { 'Topic' }
+		assert app.screen.cells[0].bg != app.theme.bg
+		assert app.screen.cells[36].bg == app.theme.bg
+		title_x := if source { 2 } else { 0 }
+		topic_x := if source { 9 } else { 0 }
+		assert app.screen.cells[title_x].fg == app.theme.accent
+		assert app.screen.cells[36].fg == app.theme.accent && app.screen.cells[36].attr == bold
+		assert app.screen.cells[72 + topic_x].fg == app.theme.fg
+		assert app.screen.cells[72 + topic_x].attr == if source { bold } else { bold | italic }
+		assert app.screen.cells[108].fg == app.theme.fg && app.screen.cells[108].attr == (bold | italic)
+		assert app.screen.cells[144].fg == app.theme.dim && app.screen.cells[144].attr == bold
+		assert app.screen.cells[180].fg == app.theme.dim && app.screen.cells[180].attr == (bold | italic)
+		assert app.screen.cells[216].attr == 0
+	}
+}
+
 fn test_markdown_text_decorations_survive_ansi_presentation() {
 	mut app := new_app()
 	app.screen.resize(48, 4)

@@ -98,8 +98,8 @@ fn test_incremental_markdown_matches_fresh_layout_at_append_boundaries() {
 	editor.w = 26
 	editor.set_wrap_mode(.word)
 	mut source := 'Intro\n\n'
-	for chunk in ['| Key | Value |', '\n| --- | --- |\n| α | content |', '\n| β | more |\n\n',
-		'```c\n/* comment\n', 'still in comment\ncontinued ', 'here */\nint n = 42;\n', '```\n\n',
+	for chunk in ['| Key | Value |', '\n| --- | --- |\n| α | content |', '\n| β | more |\n## Heading\n\n',
+		'```c\n/* comment\n', '# still in comment\ncontinued ', 'here */\nint n = 42;\n', '```\n\n',
 		'👩', '\u200d💻 reports', '\n'] {
 		source += chunk
 		editor.set_text(source)

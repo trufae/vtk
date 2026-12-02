@@ -66,6 +66,11 @@ Set `md.no_wrap` for natural table widths and horizontal scrolling. An explicit
 `md.column_width` caps the table and shrinks its columns to fit. Table borders
 are display glyphs. Selection, mouse hit testing, and copying use the
 original UTF-8 Markdown source. Fenced examples and source modes stay literal.
+Hash headings use level-dependent emphasis in both rendered and source modes.
+VTK Word nests outline entries under the nearest preceding heading of a higher
+level. Select an entry to jump to its source line.
+`vtk.markdown_headings(text)` returns heading titles, levels, and source byte
+offsets for applications that build their own outlines.
 Inline code accepts matching runs of multiple backticks. Fences retain source rows.
 Underline uses `<u>text</u>`. Strikethrough accepts `~~text~~` and `<s>text</s>`.
 In VTK Word, select text and use **Underline** or **Strikethrough** in the Format
@@ -107,6 +112,9 @@ viewer.md.styles = vtk.MarkdownStyles{
 Each element style accepts optional `fg` and `bg` colors and an `attr` mask.
 Styles are available for text, headings, inline code, code blocks, links, quotes,
 table headers and table borders. Unset colors inherit or use the active theme.
+By default, level-one headings have a tinted row, levels one and two use the
+accent color, and levels five and six use the theme's dim foreground.
+Levels four and six add italic emphasis to the shared heading style.
 Attributes add to explicit Markdown emphasis. `code_shading` mixes a percentage
 of foreground into the background, clamped to 0–100 with a default of 6.
 Set it to 0 to disable automatic shading. Explicit code backgrounds take priority. Selection colors

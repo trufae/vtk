@@ -108,3 +108,50 @@ fn test_wrap_outline_toggles_heading_rows_and_remembers_the_setting() ! {
 	assert doc.outline.wrap_mode() == .none && !load_prefs().outline_wrap
 	assert app.snapshot().split_into_lines()[outline.y + 2].contains('  Last heading')
 }
+
+fn test_outline_nests_headings_and_keeps_branches_aligned_when_labels_wrap() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.theme = vtk.theme_preset(.dark)
+	launch(mut app)
+	window := app.top_window() or { panic('missing Word window') }
+	mut doc := window.context[Document]() or { panic('missing Word document') }
+	doc.outline.hidden = false
+	doc.outline.set_wrap_mode(.character)
+	doc.view.markdown_mode(.source)
+	app.redraw()
+	outline := doc.outline.rect()
+	prefix := 'é'.repeat(outline.w - 7)
+	doc.view.set_text('# First\n   ### Section\n#### ${prefix}Tail\n### Sibling ##\n  ~~~~ markdown\n# Hidden\n~~~\n## Still hidden\n~~~~\n    # Indented code\n#hashtag\n####### Invalid\n# Last\n## Child of last')
+	update(mut doc)
+	app.redraw()
+
+	nodes := doc.outline.tree_rows()
+	assert nodes.map(it.depth) == [0, 1, 2, 1, 0, 1]
+	assert nodes.map(it.node.text) == ['First', 'Section', prefix + 'Tail', 'Sibling', 'Last', 'Child of last']
+	rows := app.snapshot().split_into_lines()
+	assert rows[outline.y + 1].contains('├─▾ Section')
+	assert rows[outline.y + 2].contains('│ └─  ' + prefix)
+	assert rows[outline.y + 3].contains('│     Tail')
+	assert rows[outline.y + 4].contains('└─  Sibling')
+
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: outline.x + 6, y: outline.y + 3})
+	assert doc.view.caret_position() == '# First\n   ### Section\n'.len
+	app.set_focus(doc.outline)
+	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+	assert doc.view.caret_position() == '# First\n   ### Section\n#### ${prefix}Tail\n'.len
+
+	app.theme.ascii = true
+	app.redraw()
+	ascii_rows := app.snapshot().split_into_lines()
+	assert ascii_rows[outline.y + 1].contains('|-v Section')
+	assert ascii_rows[outline.y + 4].contains('`-  Sibling')
+
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: outline.x + 2, y: outline.y + 1})
+	assert doc.outline.tree_rows().len == 5
+	assert doc.view.caret_position() == '# First\n'.len
+	app.redraw()
+	assert app.snapshot().split_into_lines()[outline.y + 1].contains('|-> Section')
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: outline.x + 2, y: outline.y + 1})
+	assert doc.outline.tree_rows().len == 6
+}

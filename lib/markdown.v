@@ -57,7 +57,6 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 	mut next := resume
 	mut offset := resume.offset
 	mut fence := resume.fence
-	mut fence_len := resume.fence_len
 	mut highlighter := resume.highlighter
 	mut align := resume.align
 	mut align_depth := resume.align_depth
@@ -69,30 +68,26 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 		line := lines[index]
 		line_no := resume.line + index
 		if index + 2 < lines.len {
-			next = TextCheckpoint{offset, line_no, fence, fence_len, align, align_depth, highlighter}
+			next = TextCheckpoint{offset, line_no, fence, align, align_depth, highlighter}
 		}
 		mut row := TextRow{ start: offset, end: offset + line.len, line: line_no }
 		trim := line.trim_left(' ')
 		indent := line.len - trim.len
-		mut fence_run := 0
-		if trim.len > 0 && trim[0] in [u8(96), u8(`~`)] {
-			for fence_run < trim.len && trim[fence_run] == trim[0] { fence_run++ }
-		}
-		is_fence := indent <= 3 && fence_run >= 3 && (fence == '' || (trim[0].ascii_str() == fence && fence_run >= fence_len && trim[fence_run..].trim_space() == ''))
-		was_code := fence != ''
+		was_code := fence.marker != 0
+		is_fence := fence.advance(trim, indent)
 		if is_fence {
-			if fence == '' {
-				fence = trim[0].ascii_str()
-				fence_len = fence_run
-				highlighter = code_highlighter(trim[fence_run..])
-			} else {
-				fence = ''
-				fence_len = 0
-				highlighter = code_highlighter('')
-			}
+			highlighter = code_highlighter(if was_code { '' } else { trim[fence.length..] })
 		}
 		row.code = was_code || line.starts_with('\t') || line.starts_with('    ')
 		if row.code && !is_fence { row.element = .code_block }
+		mut heading_start, mut heading_end := 0, line.len
+		if !row.code && !is_fence && indent <= 3 {
+			level, start, end := markdown_heading(trim)
+			if level > 0 {
+				row.heading_level = level
+				heading_start, heading_end = indent + start, indent + end
+			}
+		}
 		if !source && !row.code && !is_fence {
 			fence_align := markdown_align_open(line)
 			if fence_align != .none
@@ -111,7 +106,7 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 				continue
 			}
 		}
-		if !source && !row.code && !is_fence {
+		if !source && !row.code && !is_fence && row.heading_level == 0 {
 			if table := parse_markdown_table(lines, index, offset, resume.line) {
 				if offset >= section_a && offset <= section_b {
 					rows << c.render_markdown_table(table)
@@ -123,16 +118,10 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 		}
 		if source || (row.code && !is_fence) {
 			row.glyphs = line_glyphs(line, offset, 0, -1)
+		} else if row.heading_level > 0 {
+			row.glyphs = inline_markdown(line[heading_start..heading_end], offset + heading_start, 0)
 		} else if !is_fence {
 			mut skip := 0
-			if trim.starts_with('#') {
-				mut n := 0
-				for n < trim.len && trim[n] == `#` { n++ }
-				if n <= 6 && n < trim.len && trim[n] == ` ` {
-					skip = indent + n + 1
-					row.element = .heading
-				}
-			}
 			if trim.starts_with('> ') {
 				row.element = .quote
 				skip = indent + 2
@@ -185,26 +174,18 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 
 fn (c &Ctl) markdown_section_range() (int, int) {
 	if c.md.layout != .section { return 0, c.text.len }
-	mut start, mut end, mut depth, mut at := 0, c.text.len, 0, 0
-	mut fenced := false
-	for line in c.text.split('\n') {
-		if line.starts_with('```') || line.starts_with('~~~') { fenced = !fenced }
-		if !fenced && line.starts_with('#') {
-			mut level := 0
-			for level < line.len && line[level] == `#` { level++ }
-			if level <= 6 && level < line.len && line[level] == ` ` {
-				if at <= c.md.section_at {
-					start = at
-					depth = level
-				} else if depth == 0 || level <= depth {
-					end = at
-					break
-				}
-			}
+	mut start, mut depth := 0, 0
+	mut scanner := MarkdownHeadingScanner{text: c.text}
+	for {
+		heading := scanner.next() or { break }
+		if heading.offset <= c.md.section_at {
+			start = heading.offset
+			depth = heading.level
+		} else if depth == 0 || heading.level <= depth {
+			return start, heading.offset
 		}
-		at += line.len + 1
 	}
-	return start, end
+	return start, c.text.len
 }
 
 fn line_glyphs(text string, offset int, attr int, task int) []Glyph {

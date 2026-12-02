@@ -28,7 +28,6 @@ pub mut:
 
 enum MarkdownElement {
 	text
-	heading
 	inline_code
 	code_block
 	link
@@ -46,7 +45,6 @@ struct MarkdownPaint {
 fn (styles &MarkdownStyles) paint(element MarkdownElement, theme Theme, parent MarkdownPaint) MarkdownPaint {
 	style := match element {
 		.text { styles.text }
-		.heading { styles.heading }
 		.inline_code { styles.inline_code }
 		.code_block { styles.code_block }
 		.link { styles.link }
@@ -55,7 +53,7 @@ fn (styles &MarkdownStyles) paint(element MarkdownElement, theme Theme, parent M
 		.table_border { styles.table_border }
 	}
 	fg := style.fg or {
-		if element in [.heading, .table_header] { theme.accent } else { parent.fg }
+		if element == .table_header { theme.accent } else { parent.fg }
 	}
 	bg := style.bg or {
 		if element in [.inline_code, .code_block] && styles.code_shading > 0 {
@@ -65,4 +63,24 @@ fn (styles &MarkdownStyles) paint(element MarkdownElement, theme Theme, parent M
 		}
 	}
 	return MarkdownPaint{ fg: fg, bg: bg, attr: parent.attr | style.attr }
+}
+
+fn (styles &MarkdownStyles) heading_paint(level int, theme Theme, parent MarkdownPaint) MarkdownPaint {
+	style := styles.heading
+	fg := style.fg or {
+		match level {
+			1, 2 { theme.accent }
+			3, 4 { parent.fg }
+			else { theme.dim }
+		}
+	}
+	bg := style.bg or {
+		if level == 1 {
+			color_blend(color_as_rgb(parent.bg), color_as_rgb(fg), 10, 100)
+		} else {
+			parent.bg
+		}
+	}
+	emphasis := if level in [4, 6] { italic } else { 0 }
+	return MarkdownPaint{fg, bg, parent.attr | style.attr | emphasis}
 }

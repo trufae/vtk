@@ -36,9 +36,9 @@ arrow fixed on the right.
 The optional `shortcut` on a menu item is a right-aligned display hint.
 Handle the corresponding key in the window or control's key callback.
 
-For trees, pass `none` as the parent of a root node. Use each node's `expanded`
-flag to open branches. `tree_select(node)` schedules a redraw without firing
-`changed`.
+For trees, pass `none` as the parent of a root node. Child rows draw branch lines,
+including on wrapped labels. Use each node's `expanded` flag to open branches.
+`tree_select(node)` schedules a redraw without firing `changed`.
 
 ```v
 mut tree := vtk.tree()

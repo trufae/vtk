@@ -105,6 +105,8 @@ fn parse_markdown_table(lines []string, first int, offset int, line_base int) ?M
 			|| line.trim_space().starts_with('~~~') {
 			break
 		}
+		level, _, _ := markdown_heading(line.trim_left(' '))
+		if level > 0 { break }
 		if _ := markdown_table_alignments(line) { break }
 		mut cells := markdown_cells(line, at)
 		if cells.len == 0 { break }

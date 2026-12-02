@@ -37,6 +37,33 @@ fn (layout &TreeLayout) line(at int) TreeLine {
 
 fn (row TreeRow) text_indent() int { return row.depth * 2 + 2 }
 
+fn (mut s Screen) tree_branches(x int, y int, line TreeLine, fg int, bg int) {
+	mut node := line.row.node
+	for depth := line.row.depth - 1; depth >= 0; depth-- {
+		parent := node.parent or { break }
+		mut more := false
+		for i := parent.kids.len - 1; i >= 0; i-- {
+			sibling := parent.kids[i]
+			if sibling.hidden { continue }
+			more = sibling != node
+			break
+		}
+		col := x + depth * 2
+		if depth == line.row.depth - 1 && !line.continued {
+			branch := if s.ascii {
+				if more { `|` } else { `\`` }
+			} else {
+				if more { `├` } else { `└` }
+			}
+			s.put(col, y, branch, fg, bg, 0)
+			s.put(col + 1, y, `─`, fg, bg, 0)
+		} else if more {
+			s.put(col, y, `│`, fg, bg, 0)
+		}
+		node = parent
+	}
+}
+
 fn (c &Ctl) tree_line_at(y int) ?TreeLine {
 	layout := c.tree_layout()
 	at := c.top + y - c.y

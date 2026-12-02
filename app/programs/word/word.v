@@ -80,13 +80,19 @@ fn update(mut doc Document) {
 	name := if doc.path == '' { '[Untitled]' } else { os.file_name(doc.path) }
 	doc.window.text = name + (if doc.view.text != doc.saved { ' *' } else { '' }) + ' - VTK Word'
 	doc.outline.clear()
-	mut at := 0
-	for line in doc.view.text.split('\n') {
-		if line.starts_with('#') {
-			mut node := doc.outline.tree_add(none, line.trim_left('# '))
-			node.data = at
+	mut levels := [6]?&vtk.Ctl{}
+	for heading in vtk.markdown_headings(doc.view.text) {
+		mut parent := ?&vtk.Ctl(none)
+		for i := heading.level - 2; i >= 0; i-- {
+			if ancestor := levels[i] {
+				parent = ancestor
+				break
+			}
 		}
-		at += line.len + 1
+		mut node := doc.outline.tree_add(parent, heading.text)
+		node.data = heading.offset
+		levels[heading.level - 1] = node
+		for i in heading.level .. levels.len { levels[i] = none }
 	}
 	refresh_status(mut doc)
 }

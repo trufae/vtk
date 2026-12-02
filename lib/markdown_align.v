@@ -59,14 +59,6 @@ fn markdown_line_end(text string, at int) int {
 	return i
 }
 
-fn markdown_heading(trim string) bool {
-	mut level := 0
-	for level < trim.len && trim[level] == `#` {
-		level++
-	}
-	return level >= 1 && level <= 6 && level < trim.len && trim[level] == ` `
-}
-
 // Tables and fenced code stay verbatim: alignment rewrites whole paragraphs.
 fn markdown_table_start(text string, at int, line_end int) bool {
 	if line_end >= text.len { return false }
@@ -114,7 +106,8 @@ fn markdown_paragraph(text string, at int) MarkdownParagraph {
 	if line.starts_with('\t') || line.starts_with('    ') {
 		return MarkdownParagraph{ start: at, end: next, verbatim: true }
 	}
-	if markdown_heading(trim) {
+	level, _, _ := markdown_heading(trim)
+	if level > 0 {
 		return MarkdownParagraph{ start: at, end: next, body_start: at, body_end: stop }
 	}
 	if markdown_table_start(text, at, stop) {
@@ -131,8 +124,9 @@ fn markdown_paragraph(text string, at int) MarkdownParagraph {
 		end := markdown_line_end(text, p)
 		line_next := text[p..end]
 		trim_next := line_next.trim_space()
+		next_level, _, _ := markdown_heading(trim_next)
 		if trim_next == '' || markdown_align_open(line_next) != .none || trim_next == ':::'
-			|| markdown_heading(trim_next) || trim_next.starts_with('```')
+			|| next_level > 0 || trim_next.starts_with('```')
 			|| trim_next.starts_with('~~~') || markdown_table_start(text, p, end) {
 			break
 		}
@@ -305,7 +299,7 @@ fn markdown_align_final(rows []TextRow, i int) bool {
 	row, next := rows[i], rows[i + 1]
 	if next.align != row.align { return true }
 	if next.line == row.line { return false }
-	return next.glyphs.len == 0 || next.element == .heading || next.code
+	return next.glyphs.len == 0 || next.heading_level > 0 || next.code
 }
 
 fn markdown_align_gaps(row TextRow, pad int) []int {

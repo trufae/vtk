@@ -240,6 +240,7 @@ mut:
 	glyphs  []Glyph
 	code    bool
 	element MarkdownElement
+	heading_level int
 	no_wrap bool
 	color   ?int
 	attr    int
@@ -290,8 +291,7 @@ struct EditorRowsKey {
 struct TextCheckpoint {
 	offset int
 	line int
-	fence string
-	fence_len int
+	fence MarkdownFence
 	align MarkdownAlign
 	align_depth int
 	highlighter CodeHighlighter = CodeHighlighter{auto_diff: true}
@@ -548,10 +548,9 @@ fn (mut app App) draw_editor(mut c Ctl) {
 		t.fg
 	}
 	mut bg := if c.kind == .entry { t.field_bg } else { t.bg }
-	if c.kind == .markdown {
-		paint := c.md.styles.paint(.text, t, MarkdownPaint{ fg: fg, bg: bg })
-		fg, bg = paint.fg, paint.bg
-	}
+	mut text_paint := MarkdownPaint{fg: fg, bg: bg}
+	if c.kind == .markdown { text_paint = c.md.styles.paint(.text, t, text_paint) }
+	fg, bg = text_paint.fg, text_paint.bg
 	app.fill_ctl(c, fg, bg)
 	margin := c.editor_gutter()
 	inset := if c.kind == .markdown { int(c.md.ruler_top) } else { 0 }
@@ -589,19 +588,23 @@ fn (mut app App) draw_editor(mut c Ctl) {
 			app.screen.text(c.x + margin - 3, y, ' | ', t.dim, bg, 0)
 		}
 		old := app.screen.set_clip(Rect{c.x + margin, y, view_w, 1})
-		if c.kind == .markdown && row.element == .code_block {
-			text_paint := c.md.styles.paint(.text, t, MarkdownPaint{ fg: fg, bg: bg })
-			paint := c.md.styles.paint(.code_block, t, text_paint)
-			app.screen.fill(Rect{c.x + margin, y, view_w, 1}, ` `, paint.fg, paint.bg)
+		mut row_paint := text_paint
+		if c.kind == .markdown {
+			if row.heading_level > 0 {
+				row_paint = c.md.styles.heading_paint(row.heading_level, t, text_paint)
+			} else if row.element != .text {
+				row_paint = c.md.styles.paint(row.element, t, text_paint)
+			}
+			if row.element == .code_block || row.heading_level == 1 {
+				app.screen.fill(Rect{c.x + margin, y, view_w, 1}, ` `, row_paint.fg, row_paint.bg)
+			}
 		}
 		mut col := row.pad
 		for gi, g in row.glyphs {
 			if col - c.left >= view_w { break }
 			selected := g.at >= a && g.at < b
-			mut paint := MarkdownPaint{ fg: fg, bg: bg, attr: g.attr | row.attr }
+			mut paint := MarkdownPaint{ ...row_paint, attr: row_paint.attr | g.attr | row.attr }
 			if c.kind == .markdown {
-				paint = c.md.styles.paint(.text, t, paint)
-				if row.element != .text { paint = c.md.styles.paint(row.element, t, paint) }
 				if g.link != '' { paint = c.md.styles.paint(.link, t, paint) }
 				if g.element != .text { paint = c.md.styles.paint(g.element, t, paint) }
 			}
