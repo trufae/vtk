@@ -9,11 +9,22 @@ import vtk.app.programs.slides
 import vtk.app.programs.word
 import vtk.app.spread
 
+$if windows {
+	type ProgramArgument = u16
+} $else {
+	type ProgramArgument = char
+}
+
 @[export: 'vtk_program_main']
-fn program_main(program &char, argc i32, argv &&char) i32 {
+fn program_main(program &char, argc i32, argv &&ProgramArgument) i32 {
 	mut args := []string{cap: int(argc)}
 	for i in 0 .. argc {
-		args << copy_c_string(unsafe { argv[i] })
+		arg := unsafe { argv[i] }
+		$if windows {
+			args << unsafe { string_from_wide(&u16(arg)) }
+		} $else {
+			args << copy_c_string(&char(arg))
+		}
 	}
 	match copy_c_string(program) {
 		'calc' { calc.run() }

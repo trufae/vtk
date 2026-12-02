@@ -27,6 +27,7 @@ CC = gcc
 endif
 VTK_LIB_FLAGS = -ldflags '"$(abspath $(VTK_EXPORTS))" -Wl,--out-implib,"$(abspath $(@D))/libvtk.dll.a"'
 vtk_link_flags = -L"$(abspath $1)" -lvtk
+VTK_SHARED_ENTRY_FLAGS = -municode
 VTK_TEST_EXE = .exe
 else ifeq ($(shell uname -s),Darwin)
 VTK_LIB_NAME = libvtk.dylib
@@ -72,7 +73,7 @@ $(VTK_SHARED_LIBRARY): $(wildcard bindings/c/*.v) $(VTK_SHARED_EXPORTS) $(SOURCE
 	$(V) -cc "$(CC)" -d vtk_shared_apps $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
 $(VTK_SHARED_BINARIES): $(SHARED_DIR)/vtk-%$(VTK_TEST_EXE): app/shared/main.c $(VTK_SHARED_LIBRARY) Makefile
-	$(CC) $(CPPFLAGS) $(CFLAGS) -std=c99 -DVTK_PROGRAM='"$*"' "$<" $(LDFLAGS) -L"$(@D)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VTK_SHARED_ENTRY_FLAGS) -std=c99 -DVTK_PROGRAM='"$*"' "$<" $(LDFLAGS) -L"$(@D)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
 
 test-lib: lib
 	$(CC) -std=c99 -Wall -Wextra -Werror -Iinclude tests/shared/smoke.c $(VTK_LINK_FLAGS) -o "$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
