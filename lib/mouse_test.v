@@ -312,3 +312,75 @@ fn test_mouse_cursor_restores_unicode_cells_and_preserves_caret() {
 	terminal.feed(app.screen.diff())
 	assert_terminal_cells(terminal, &app.screen)
 }
+
+fn test_transparent_mouse_cursor_highlights_complete_graphemes() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Transparent pointer', 26, 6)
+	mut picture := canvas(8, 1, fn (mut c Ctl, mut s Screen) {
+		s.text(c.x, c.y, 'e\u0301', white, blue, bold | reverse)
+		s.text(c.x + 1, c.y, '👩‍💻', white, blue, underline)
+		s.put(c.x + 3, c.y, ` `, bright_white, bright_white, 0)
+	})
+	w.add(mut picture)
+	app.redraw()
+	base := app.screen.cells.clone()
+	at := picture.y * app.width + picture.x
+	mut terminal := new_terminal(app.width, app.height)
+	terminal.feed(app.screen.diff())
+	assert app.set_mouse_cursor(MouseCursor{ enabled: true, transparent: true })
+	pointer_move(mut app, picture.x, picture.y)
+	app.step(0)
+	assert app.screen.cells[at] == Cell{ ...base[at], fg: bright_white, bg: black, attr: bold }
+	terminal.feed(app.screen.diff())
+	assert terminal.cells == app.screen.cells
+	for x in [picture.x + 1, picture.x + 2] {
+		pointer_move(mut app, x, picture.y)
+		app.step(0)
+		assert app.screen.cells[at] == base[at]
+		assert app.screen.cells[at + 1] == Cell{ ...base[at + 1], fg: black, bg: bright_white }
+		assert app.screen.cells[at + 2] == Cell{ ...base[at + 2], fg: black, bg: bright_white }
+		terminal.feed(app.screen.diff())
+		assert terminal.cells == app.screen.cells
+	}
+	pointer_move(mut app, picture.x + 3, picture.y)
+	app.step(0)
+	assert app.screen.cells[at .. at + 3] == base[at .. at + 3]
+	assert app.screen.cells[at + 3] == Cell{ ...base[at + 3], bg: black }
+	terminal.feed(app.screen.diff())
+	assert terminal.cells == app.screen.cells
+	app.dispatch(Event{ kind: .focus_out })
+	app.step(0)
+	assert app.screen.cells == base
+	terminal.feed(app.screen.diff())
+	assert terminal.cells == base
+}
+
+fn test_transparent_mouse_cursor_highlights_desktop_and_window_bar() {
+	for preset in [Preset.dark, .light, .serial, .wineight] {
+		mut app := new_app()
+		app.theme = theme_preset(preset)
+		app.bar_clock = false
+		app.register('Test', fn (mut _ App) {})
+		app.redraw()
+		base := app.screen.cells.clone()
+		bar := app.bar_y() * app.width
+		mut terminal := new_terminal(app.width, app.height)
+		terminal.feed(app.screen.diff())
+		expected_bg := if preset == .light { black } else { bright_white }
+		expected_fg := if preset == .light { bright_white } else { black }
+		assert app.set_mouse_cursor(MouseCursor{ enabled: true, transparent: true })
+		pointer_move(mut app, 0, 0)
+		app.step(0)
+		assert app.screen.cells[0] == Cell{ ...base[0], fg: expected_fg, bg: expected_bg }
+		terminal.feed(app.screen.diff())
+		assert terminal.cells == app.screen.cells
+		pointer_move(mut app, 0, app.bar_y())
+		app.step(0)
+		assert app.screen.cells[0] == base[0]
+		bar_fg, bar_bg := if preset == .wineight { bright_white, black } else { black, bright_white }
+		assert app.screen.cells[bar] == Cell{ ...base[bar], fg: bar_fg, bg: bar_bg }
+		terminal.feed(app.screen.diff())
+		assert terminal.cells == app.screen.cells
+	}
+}

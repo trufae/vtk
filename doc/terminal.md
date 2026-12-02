@@ -138,8 +138,12 @@ ASCII themes translate its glyph using the normal fallback. Disable it with
 `app.set_mouse_cursor(vtk.MouseCursor{})`. `app.set_mouse_motion(false)` restores
 button/drag-only reporting when the software cursor is disabled. These settings
 can change while the app runs. In Settings, **Block mouse cursor** controls
-visibility. **Apply** previews the change, **Save** persists it, and **Reset**
-disables it.
+visibility. **Transparent block mouse cursor** keeps the character under the
+pointer visible and uses the cursor colors for a contrasting highlight. Set
+`MouseCursor.transparent` in code or `mouse_cursor_transparent = 1` in the INI
+file for the same behavior.
+**Apply** previews the settings, **Save** persists them, and **Reset** turns both
+options off.
 The widgets demo shows the block cursor and hover feedback in its status bar.
 
 `MouseCursor.hide_pointer` defaults to true. VTK asks the terminal whether

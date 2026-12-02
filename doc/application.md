@@ -131,7 +131,7 @@ on the left, in that order. Set `app.macos_buttons` or
 `macos_buttons = 1` in the INI file for the same layout. **Reset** restores
 the defaults.
 Settings persist theme colors, the bar position, visibility and clock,
-shadows, inactive dimming, mouse cursor visibility, Vim mode, and move/resize
+shadows, inactive dimming, mouse cursor options, Vim mode, and move/resize
 bindings. Theme presets are Borland, Light Borland, Dark, Light, Teal, Modern,
 Serial and `wineight`. Selecting `wineight` enables title gradients and uses a
 Windows 98-style RGB palette with a teal desktop, silver controls, white

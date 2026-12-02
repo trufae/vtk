@@ -1,5 +1,7 @@
 module vtk
 
+import math { abs }
+
 // MouseCursor is a software pointer, independent of the editor's caret.
 // glyph must occupy one terminal cell. ASCII themes use the usual fallback.
 pub struct MouseCursor {
@@ -10,6 +12,7 @@ pub mut:
 	fg           int  = bright_white
 	bg           int  = black
 	attr         int
+	transparent  bool // Highlight the cell while keeping its glyph.
 }
 
 // set_mouse_cursor rejects zero-width, wide and control glyphs.
@@ -154,8 +157,36 @@ fn (mut app App) clear_mouse() {
 }
 
 fn (mut app App) draw_mouse_cursor() {
-	if !app.mouse_cursor.enabled { return }
 	c := app.mouse_cursor
-	glyph := if rune_width(c.glyph) == 1 { c.glyph } else { `█` }
-	app.screen.put(app.mouse_x, app.mouse_y, glyph, c.fg, c.bg, c.attr)
+	if !c.enabled { return }
+	x, y := app.mouse_x, app.mouse_y
+	mut s := &app.screen
+	if !c.transparent {
+		glyph := if rune_width(c.glyph) == 1 { c.glyph } else { `█` }
+		s.put(x, y, glyph, c.fg, c.bg, c.attr)
+		return
+	}
+	if y < s.paint_y || y >= s.paint_end || x < 0 || x >= s.width { return }
+	row := y * s.width
+	// Terminals style wide glyphs as a unit, including their continuation cell.
+	first := if s.cells[row + x].continuation { x - 1 } else { x }
+	end := first + 1 + int(first + 1 < s.width && s.cells[row + first + 1].continuation)
+	cell := s.cells[row + first]
+	background := if cell.attr & reverse != 0 { cell.fg } else { cell.bg }
+	brightness := color_brightness(background)
+	mut fg, mut bg := c.bg, c.fg
+	if abs(brightness - color_brightness(bg)) < abs(brightness - color_brightness(fg)) {
+		fg, bg = bg, fg
+	}
+	for i in row + first .. row + end {
+		s.cells[i].fg = fg
+		s.cells[i].bg = bg
+		s.cells[i].attr = cell.attr & ~reverse
+	}
+	s.mark(first, end, y)
+}
+
+fn color_brightness(color int) int {
+	rgb := color_as_rgb(color)
+	return 299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255)
 }

@@ -116,6 +116,40 @@ fn test_settings_applies_saves_and_resets_bar_position() {
 	app.settings_dialog()
 }
 
+fn check_settings_mouse_cursor_transparency(mut app App) {
+	mut settings := app.top_window() or { panic('expected a window') }
+	body := settings.kids[0]
+	option := body.kids.filter(it.kind == .checkbox && it.text == 'Transparent block mouse cursor')[0]
+	buttons := body.kids.last().kids
+	assert option.value == 0
+	app.set_focus(option)
+	app.dispatch(Event{ key: int(Key.space) })
+	assert !app.mouse_cursor.transparent
+	buttons[0].fire() // Apply
+	assert app.mouse_cursor.enabled && app.mouse_cursor.transparent
+	buttons[1].fire() // Save
+	mut loaded := new_app()
+	loaded.settings_file(app.settings_filename())
+	loaded.settings_load() or { panic(err) }
+	assert loaded.mouse_cursor.enabled && loaded.mouse_cursor.transparent
+	buttons[2].fire() // Reset
+	assert !app.mouse_cursor.enabled && !app.mouse_cursor.transparent
+	assert option.value == 0 && !app.settings_saved()
+	app.close(mut settings)
+}
+
+fn test_settings_applies_saves_and_resets_mouse_cursor_transparency() {
+	path := os.join_path(os.temp_dir(), 'vtk-mouse-cursor-settings-${os.getpid()}.ini')
+	defer { os.rm(path) or {} }
+	os.write_file(path, '[vtk]\nmouse_cursor = 1\n') or { panic(err) }
+	mut app := new_app()
+	app.settings_file(path)
+	app.settings_load() or { panic(err) }
+	assert app.mouse_cursor.enabled && !app.mouse_cursor.transparent
+	app.after(0, check_settings_mouse_cursor_transparency)
+	app.settings_dialog()
+}
+
 fn change_settings_window_buttons(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
 	body := settings.kids[0]
