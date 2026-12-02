@@ -1,0 +1,96 @@
+module desktop
+
+import os
+import vtk
+import vtk.app.programs.common
+
+struct DesktopProgram {
+	title   string
+	command []string
+}
+
+const bundled_programs = [
+	DesktopProgram{'Word', ['vtk-word']},
+	DesktopProgram{'Slides', ['vtk-slides']},
+	DesktopProgram{'Spread', ['vtk-spreadsheet']},
+	DesktopProgram{'Paint', ['vtk-paint']},
+	DesktopProgram{'Calc', ['vtk-calc']},
+	DesktopProgram{'Clock', ['vtk-clock']},
+	DesktopProgram{'Files', ['vtk-files']},
+]
+
+fn parse_programs(text string) ?[]DesktopProgram {
+	mut found := false
+	mut programs := []DesktopProgram{}
+	for line in text.split_into_lines() {
+		entry := line.trim_space()
+		if entry.starts_with('[') && entry.ends_with(']') {
+			if found {
+				break
+			}
+			found = entry == '[programs]'
+			continue
+		}
+		if !found || entry.starts_with('#') || entry.starts_with(';') {
+			continue
+		}
+		parts := entry.split_nth('=', 2)
+		if parts.len != 2 || parts[0].trim_space() == '' {
+			continue
+		}
+		command := os.split_args(parts[1]) or { continue }
+		if command.len > 0 && command[0] != '' {
+			programs << DesktopProgram{parts[0].trim_space(), command}
+		}
+	}
+	return if found { programs } else { none }
+}
+
+fn configured_programs(path string) ?[]DesktopProgram {
+	text := os.read_file(path) or { return none }
+	return parse_programs(text)
+}
+
+fn configure_programs(mut app vtk.App, path string) {
+	if programs := configured_programs(path) {
+		app.clock_clicked = clock_clicked
+		for program in programs {
+			register_program(mut app, program)
+		}
+	} else {
+		register(mut app)
+	}
+}
+
+fn program_name(filename string) string {
+	$if windows {
+		return filename.to_lower().trim_string_right('.exe')
+	} $else {
+		return filename
+	}
+}
+
+fn bundled_program_id(command string) ?string {
+	filename := os.file_name(command)
+	if filename != command && os.real_path(os.dir(command)) != os.real_path(os.dir(os.executable())) {
+		return none
+	}
+	name := program_name(filename)
+	if bundled_programs.any(it.command[0] == name) {
+		return name.trim_string_left('vtk-')
+	}
+	return none
+}
+
+fn register_program(mut app vtk.App, program DesktopProgram) {
+	app.register(program.title, fn [program] (mut app vtk.App) {
+		if id := bundled_program_id(program.command[0]) {
+			launch_request(mut app, common.LaunchRequest{ program: id, args: program.command[1..] })
+			return
+		}
+		app.terminal_window(title: program.title, command: program.command, keep_open: true) or {
+			app.notify(err.msg(), 4000)
+			return
+		}
+	})
+}

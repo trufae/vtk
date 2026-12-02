@@ -98,6 +98,22 @@ in the existing desktop. File arguments are resolved from the launching
 shell's working directory. Running a launcher from your regular shell
 starts a standalone app.
 
+To customize **Start → Programs**, add a `[programs]` section to
+`~/.vtk-desktop.ini` and restart the desktop.
+
+```ini
+[programs]
+Notes = vtk-word "/path/to/meeting notes.md"
+Calculator = vtk-calc
+Files = vtk-files --icons
+System Monitor = /usr/bin/top
+```
+
+Entries appear in file order. Each value takes an executable followed by
+optional arguments. Quote paths and arguments that contain spaces. Bundled
+launchers open native windows. Other commands run in Terminal windows.
+An empty `[programs]` section leaves Terminal available on its own.
+
 For declarative layouts, run `make vml`. The compiler at `./build/vmlc`
 turns a `.vml` file such as `dialog.vml` into a V file with a
 `build_dialog(mut app)` function. Compile the generated file alongside the app.

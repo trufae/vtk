@@ -152,7 +152,7 @@ fn (mut app App) advance(timeout_ms int) bool {
 		for mut w in app.windows.filter(it.closed) { app.dispose_ctl(mut w) }
 	}
 	app.update_sources()
-	if !app.windows.any(!it.closed) && app.launchers.len == 0 { app.running = false }
+	if !app.keep_running_without_windows && app.launchers.len == 0 && !app.windows.any(!it.closed) { app.running = false }
 	if !app.running && app.driver.active { return false }
 	if app.needs_frame() && (!app.driver.active || (!app.driver.output_busy() && time.ticks() >= app.next_frame)) {
 		if app.dirty || app.damage.count > 0 { app.repaint() }
