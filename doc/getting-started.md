@@ -61,86 +61,15 @@ runs the event loop and restores the terminal on exit. See
 
 ## Link to VTK as a shared library
 
-Run `make lib` in the VTK checkout. It writes `build/libvtk.dylib` on macOS,
-`build/libvtk.so` on Linux, or `build/vtk.dll` and `build/libvtk.dll.a` on
-Windows with MinGW.
-
-The shared library exposes the C API in [`include/vtk.h`](../include/vtk.h).
-It covers the terminal loop, windows, boxes, labels, buttons, entries,
-checkboxes, and change callbacks. V programs can link to the same API
-through V's C interop.
-
-Save this as `hello.c` and run it in a terminal. Focus the button and press
-Enter to quit.
-
-```c
-#include "vtk.h"
-
-static void quit(vtk_control *button, void *userdata) {
-    (void)button;
-    vtk_app_quit(userdata);
-}
-
-int main(void) {
-    vtk_app *app = vtk_app_new();
-    vtk_control *window = vtk_app_window(app, "Hello", 40, 12);
-    vtk_control *body = vtk_box(window, true);
-    vtk_label(body, "Press Enter to quit.");
-    vtk_control *button = vtk_button(body, "Quit");
-    vtk_control_on_change(button, quit, app);
-    bool ran = vtk_app_run(app);
-    vtk_app_free(app);
-    return ran ? 0 : 1;
-}
-```
-
-Set `VTK_DIR` to the absolute path of the checkout. On macOS and Linux,
-link the program and set its runtime library search path with these flags.
+Build and run the C hello example from the checkout. Its Makefile builds the
+shared library and links the example to it.
 
 ```sh
-cc -I"$VTK_DIR/include" hello.c -L"$VTK_DIR/build" -lvtk \
-  -Wl,-rpath,"$VTK_DIR/build" -o hello
-./hello
+make -C examples/c run
 ```
 
-On Windows, use MinGW GCC with the same include and library directories and
-`-lvtk`. Place `vtk.dll` next to the executable or on `PATH`.
-
-For V, declare the C functions your program uses. This example creates a
-window and reads its title through the shared library.
-
-```v
-#include "vtk.h"
-
-fn C.vtk_app_new() voidptr
-fn C.vtk_app_window(app voidptr, title &char, width i32, height i32) voidptr
-fn C.vtk_control_copy_text(control voidptr, buffer &char, capacity uint) uint
-fn C.vtk_app_free(app voidptr) bool
-
-fn main() {
-	app := C.vtk_app_new()
-	window := C.vtk_app_window(app, c'Hello', 40, 12)
-	mut title := [6]char{}
-	C.vtk_control_copy_text(window, &title[0], title.len)
-	println(unsafe { cstring_to_vstring(&title[0]) })
-	C.vtk_app_free(app)
-}
-```
-
-On macOS and Linux, save it as `hello.v` and build it with the platform C compiler.
-
-```sh
-v -cc cc -cflags "-I\"$VTK_DIR/include\"" \
-  -ldflags "-L\"$VTK_DIR/build\" -lvtk -Wl,-rpath,\"$VTK_DIR/build\"" \
-  -o hello-v hello.v
-./hello-v
-```
-
-Call the API on the main thread. The app owns all its controls. Handles
-expire when their window closes, the event loop returns, or the app is
-freed. Release the app with `vtk_app_free` after the event loop returns.
-Strings passed in are copied. The caller owns callback userdata and keeps
-it valid while the callback is set.
+For build outputs, linking commands, and handle ownership, see the
+[C API guide](c-api.md).
 
 ## Run the included apps and examples
 
