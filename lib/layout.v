@@ -213,11 +213,13 @@ fn (mut c Ctl) layout(r Rect) {
 	if kids.len == 0 && c.kind != .window && (c.kind != .tabs || c.kids.len == 0) { return }
 	match c.kind {
 		.window {
-			mut x := c.x + 2
-			for mut menu in c.kids {
-				if menu.kind != .menu || menu.hidden { continue }
-				menu.layout_bounds(Rect{x, c.y + 1, text_width(menu.text) + 2, 1})
-				x += menu.rect().w + 1
+			if !c.is_fullscreen() {
+				mut x := c.x + 2
+				for mut menu in c.kids {
+					if menu.kind != .menu || menu.hidden { continue }
+					menu.layout_bounds(Rect{x, c.y + 1, text_width(menu.text) + 2, 1})
+					x += menu.rect().w + 1
+				}
 			}
 			body := c.content_rect()
 			for mut child in kids { child.layout(body) }

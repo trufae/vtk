@@ -207,7 +207,7 @@ fn (mut app App) paint_band(band Rect) {
 	app.screen.paint_y, app.screen.paint_end = band.y, band.y + band.h
 	defer { app.screen.paint_y, app.screen.paint_end = 0, app.height }
 	app.screen.fill(band, `▒`, app.theme.desk_fg, app.theme.desk_bg)
-	area := app.work_area()
+	area := app.display_area()
 	workspace_clip := app.screen.set_clip(area)
 	for i, mut w in app.windows {
 		if !app.paints_window(w) { continue }
@@ -312,6 +312,16 @@ pub fn (mut app App) dispatch(e Event) {
 	key := lower_key(e.key)
 	window := app.input_window()
 	ctrl_only := e.ctrl && !e.alt && !e.shift
+	fullscreen_key := key == int(Key.f11) && !e.ctrl && !e.alt && !e.shift
+	if fullscreen_key || (ctrl_only && key == `0`) {
+		if mut w := app.fullscreen_window() {
+			if app.set_fullscreen(mut w, false) { return }
+		} else if fullscreen_key || !app.desktop {
+			if mut w := window {
+				if app.set_fullscreen(mut w, true) { return }
+			}
+		}
+	}
 	ctrl_start := ctrl_only && key == `s`
 	if app.desktop && ((ctrl_only && key in [int(`0`), int(Key.f10)])
 		|| (ctrl_start && app.popups.len > 0)) {
@@ -397,7 +407,7 @@ pub fn (mut app App) dispatch(e Event) {
 	if (e.key == int(Key.f10) || (e.alt && e.key == `m`)) && window != none {
 		w := window
 		for menu in w.kids {
-			if menu.kind == .menu && menu.visible() {
+			if !w.is_fullscreen() && menu.kind == .menu && menu.visible() {
 				app.open_menu(menu, menu.x, menu.y + 1)
 				return
 			}

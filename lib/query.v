@@ -23,6 +23,7 @@ pub fn (c &Ctl) is_hovered() bool { return c.hovered }
 pub fn (c &Ctl) is_closed() bool { return c.closed }
 pub fn (c &Ctl) is_minimized() bool { return c.minimized }
 pub fn (c &Ctl) is_maximized() bool { return c.maximized }
+pub fn (c &Ctl) is_fullscreen() bool { return c.fullscreen_saved != none }
 pub fn (c &Ctl) is_always_on_top() bool { return c.always_on_top }
 pub fn (c &Ctl) is_modal() bool { return c.modal_scope != none }
 pub fn (c &Ctl) get_modal_scope() ?ModalScope { return c.modal_scope }

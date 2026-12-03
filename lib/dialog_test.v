@@ -8,6 +8,32 @@ fn file_pick_click(mut app App, list &Ctl, row int) {
 	app.dispatch(Event{ kind: .mouse, x: list.x, y: list.y + row, button: .left, pressed: true })
 }
 
+fn test_list_choice_filters_words_and_returns_the_original_index() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.after(0, fn (mut app App) {
+		assert (app.focused_ctl() or { panic('expected the item list') }).kind == .tree
+		app.dispatch(Event{key: `/`})
+		field := app.focused_ctl() or { panic('expected the filter field') }
+		assert field.kind == .entry
+		app.dispatch(Event{key: `z`})
+		app.redraw()
+		assert !app.snapshot().contains('Blue ocean')
+		app.dispatch(Event{key: int(Key.enter)})
+		dialog := field.owner_window() or { panic('expected the selector dialog') }
+		assert !dialog.is_closed()
+		app.dispatch(Event{key: int(Key.backspace)})
+		for letter in 'bLuE cloud'.runes() { app.dispatch(Event{key: int(letter)}) }
+		app.redraw()
+		assert !app.snapshot().contains('Blue ocean') && !app.snapshot().contains('Cloud red')
+		assert app.snapshot().contains('Blue cloud') && app.snapshot().contains('Cloud blue')
+		app.dispatch(Event{key: int(Key.down)})
+		app.dispatch(Event{key: int(Key.enter)})
+	})
+	assert app.list_choice_for(none, 'Select', ['Blue ocean', 'Blue cloud', 'Cloud red',
+		'Cloud blue'], 0) == 3
+}
+
 fn test_about_box_reports_app_and_toolkit_versions_and_author() ! {
 	manifest := vmod.decode(@VMOD_FILE)!
 	mut app := new_app()

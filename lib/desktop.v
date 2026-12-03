@@ -29,14 +29,23 @@ pub fn (mut app App) notice_close(mut notice Notice) {
 	app.dirty = true
 }
 
-fn (app &App) bar_height() int {
+fn (app &App) desktop_bar_height() int {
 	return int((app.desktop && app.bar_always) || app.windows.any(it.minimized && !it.closed))
+}
+
+fn (app &App) bar_height() int {
+	return if app.fullscreen_window() == none { app.desktop_bar_height() } else { 0 }
 }
 
 fn (app &App) bar_y() int { return if app.bar_top { 0 } else { app.height - 1 } }
 
 fn (app &App) work_area() Rect {
-	return Rect{0, if app.bar_top { app.bar_height() } else { 0 }, app.width, max(0, app.height - app.bar_height())}
+	bar := app.desktop_bar_height()
+	return Rect{0, if app.bar_top { bar } else { 0 }, app.width, max(0, app.height - bar)}
+}
+
+fn (app &App) display_area() Rect {
+	return if app.fullscreen_window() != none { Rect{0, 0, app.width, app.height} } else { app.work_area() }
 }
 
 // The clock's drawing and hit area share the same clipped geometry.

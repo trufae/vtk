@@ -216,6 +216,11 @@ supports these shortcuts.
 | Ctrl-W | Close the focused pane |
 | Alt-W | Close the current tab |
 | F10 | Open the menu bar |
+| F11 | Toggle fullscreen |
+| Ctrl+0 | Leave fullscreen |
+
+Run `build/terminal --fullscreen [directory [title]]` to start the standalone
+terminal in fullscreen. Tabs and splits remain available in fullscreen.
 
 To embed a single shell, create a
 control with `vtk.terminal(cols, rows, options)` and attach it to a layout.

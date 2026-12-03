@@ -286,6 +286,22 @@ fn list_accept(mut c Ctl, mut app App) {
 	app.close(mut w)
 }
 
+fn list_filter(mut c Ctl, mut _ App) {
+	mut list := c.link or { return }
+	words := c.text.to_lower().fields()
+	mut selection := ?&Ctl(none)
+	for mut node in list.kids {
+		text := node.text.to_lower()
+		node.hidden = words.any(!text.contains(it))
+		if !node.hidden && (selection == none || same_ctl(list.selected_node, node)) {
+			selection = node
+		}
+	}
+	list.selected_node = selection
+	list.scroll_hold = false
+	list.invalidate_paint()
+}
+
 pub fn (mut app App) list_choice_for(owner ?&Ctl, title string, items []string, selected int) int {
 	if !app.can_own_dialog(owner) { return -1 }
 	mut body := box(true)
@@ -298,12 +314,34 @@ pub fn (mut app App) list_choice_for(owner ?&Ctl, title string, items []string, 
 		node.data = i
 		if i == selected { list.selected_node = node }
 	}
+	mut search := box(false)
+	mut caption := label('Filter (/)')
+	mut field := entry('', 0)
+	field.expand = true
+	field.link = list
+	field.changed = list_filter
+	field.submit = list_accept
+	field.keyfn = fn (mut c Ctl, e Event, mut app App) bool {
+		if e.ctrl || e.alt || e.key !in [int(Key.up), int(Key.down), int(Key.page_up), int(Key.page_down)] {
+			return false
+		}
+		mut list := c.link or { return false }
+		return app.widget_key(mut list, e)
+	}
+	search.add(mut caption)
+	search.add(mut field)
 	mut apply := toolbutton('Apply')
 	apply.link = list
 	apply.changed = list_accept
+	body.add(mut search)
 	body.add(mut list)
 	body.add(mut apply)
 	mut w := app.dialog(title, mut body)
+	w.keyfn = fn [field] (mut _ Ctl, e Event, mut app App) bool {
+		if e.key != `/` || e.ctrl || e.alt { return false }
+		app.set_focus(field)
+		return true
+	}
 	app.set_focus(list)
 	result := app.modal_for(mut w, owner)
 	app.destroy_ctl(mut w)

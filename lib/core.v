@@ -189,6 +189,7 @@ mut:
 	destroyed     bool
 	minimized     bool
 	maximized     bool
+	fullscreen_saved ?Rect
 	always_on_top bool
 	saved         Rect
 	term          ?&Terminal

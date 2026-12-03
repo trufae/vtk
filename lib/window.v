@@ -45,7 +45,7 @@ pub fn (app &App) top_window() ?&Ctl {
 }
 
 fn (app &App) window_at(x int, y int) ?&Ctl {
-	if !app.work_area().contains(x, y) { return none }
+	if !app.display_area().contains(x, y) { return none }
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
 		if app.paints_window(w) && w.rect().contains(x, y) { return w }
@@ -54,7 +54,7 @@ fn (app &App) window_at(x int, y int) ?&Ctl {
 }
 
 fn (w &Ctl) on_frame(x int, y int) bool {
-	return x == w.x || x == w.x + w.w - 1 || y == w.y || y == w.y + w.h - 1
+	return !w.is_fullscreen() && (x == w.x || x == w.x + w.w - 1 || y == w.y || y == w.y + w.h - 1)
 }
 
 fn (app &App) input_window() ?&Ctl {
@@ -87,7 +87,7 @@ pub fn (mut app App) raise(mut w Ctl) {
 	if previous >= 0 { app.windows.delete(previous) }
 	w.minimized = false
 	mut at := app.windows.len
-	if !w.always_on_top {
+	if !w.always_on_top && !w.is_fullscreen() {
 		for i := app.windows.len - 1; i >= 0; i-- {
 			window := app.windows[i]
 			// A modal must stay above the windows it blocks, even when they are pinned.
@@ -134,7 +134,10 @@ fn (mut app App) close_windows(windows []&Ctl, all_windows bool) bool {
 		}
 	}
 	if approved.any(!same_app(it.app, &app)) { return false }
-	for mut w in approved { w.closed = true }
+	for mut w in approved {
+		w.leave_fullscreen()
+		w.closed = true
+	}
 	for mut w in approved {
 		if !same_app(w.app, &app) { continue }
 		app.release_ctl(w)
@@ -159,6 +162,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	if c.destroyed || !app.can_access(&c) { return }
 	c.destroyed = true
 	c.closed = true
+	c.leave_fullscreen()
 	app.release_ctl(&c)
 	for mut child in c.kids.clone() {
 		if same_ctl(child.parent, &c) { app.dispose_ctl(mut child) }
@@ -200,7 +204,7 @@ pub fn (mut app App) set_default_button(mut w Ctl, button ?&Ctl) bool {
 }
 
 pub fn (mut app App) move(mut w Ctl, x int, y int) {
-	if !app.can_manage(&w) { return }
+	if !app.can_manage(&w) || w.is_fullscreen() { return }
 	old := w.rect()
 	w.x, w.y = x, y
 	app.keep_window_reachable(mut w, app.work_area())
@@ -216,6 +220,7 @@ pub fn (mut app App) quit() {
 
 pub fn (mut app App) minimize(mut w Ctl) {
 	if !app.can_manage(&w) || w.is_modal() || app.blocker(&w) != none { return }
+	w.leave_fullscreen()
 	w.minimized = true
 	app.clear_hover_within(&w)
 	if app.focus != none && same_ctl(app.focus.owner_window(), &w) { app.focus = none }
@@ -225,6 +230,7 @@ pub fn (mut app App) minimize(mut w Ctl) {
 
 pub fn (mut app App) maximize(mut w Ctl) {
 	if !app.can_manage(&w) { return }
+	w.leave_fullscreen()
 	if !w.maximized { w.saved = w.rect() }
 	w.maximized = true
 	w.minimized = false
@@ -234,6 +240,10 @@ pub fn (mut app App) maximize(mut w Ctl) {
 
 pub fn (mut app App) restore(mut w Ctl) {
 	if !app.can_manage(&w) { return }
+	if w.is_fullscreen() {
+		app.set_fullscreen(mut w, false)
+		return
+	}
 	if w.maximized {
 		w.x = w.saved.x
 		w.y = w.saved.y
@@ -244,6 +254,41 @@ pub fn (mut app App) restore(mut w Ctl) {
 	w.minimized = false
 	app.keep_window_reachable(mut w, app.work_area())
 	app.raise(mut w)
+}
+
+fn (app &App) fullscreen_window() ?&Ctl {
+	for w in app.windows {
+		if w.is_fullscreen() && app.paints_window(w) { return w }
+	}
+	return none
+}
+
+fn (mut w Ctl) leave_fullscreen() {
+	area := w.fullscreen_saved or { return }
+	w.fullscreen_saved = none
+	w.layout_bounds(area)
+}
+
+// set_fullscreen fills the terminal with the client area of a visible window.
+// Leaving fullscreen restores the window's previous size and maximized state.
+pub fn (mut app App) set_fullscreen(mut w Ctl, enabled bool) bool {
+	if w.kind != .window || !same_app(w.app, &app) || !w.visible() || w.is_modal()
+		|| app.blocker(&w) != none { return false }
+	if w.is_fullscreen() == enabled { return true }
+	if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
+	app.close_popups()
+	app.drag, app.scroll_drag, app.title_click = none, none, none
+	app.clear_wheel()
+	if enabled {
+		for mut window in app.windows { window.leave_fullscreen() }
+		w.fullscreen_saved = w.rect()
+	} else {
+		w.leave_fullscreen()
+	}
+	app.raise(mut w)
+	w.measure()
+	w.layout(w.rect())
+	return true
 }
 
 pub fn (mut app App) always_on_top(mut w Ctl, enabled bool) {
@@ -257,7 +302,7 @@ pub fn (mut c Ctl) set_size_limits(min_w int, min_h int, max_w int, max_h int) {
 	c.min_h = max(minimum_window_height, min_h)
 	c.max_w = if max_w > 0 { max(c.min_w, max_w) } else { 0 }
 	c.max_h = if max_h > 0 { max(c.min_h, max_h) } else { 0 }
-	c.bound_size()
+	if !c.is_fullscreen() { c.bound_size() }
 	c.invalidate()
 }
 
@@ -284,6 +329,10 @@ fn (mut w Ctl) fit_window(area Rect) {
 }
 
 fn (app &App) keep_window_reachable(mut w Ctl, area Rect) {
+	if w.is_fullscreen() {
+		w.layout_bounds(Rect{0, 0, app.width, app.height})
+		return
+	}
 	if w.maximized {
 		w.fit_window(area)
 		return
@@ -319,6 +368,7 @@ fn (app &App) resize_window(mut w Ctl, width int, height int, from_left bool, fr
 
 pub fn (mut app App) tile_side(mut w Ctl, side TileSide) {
 	if !app.can_manage(&w) { return }
+	w.leave_fullscreen()
 	w.maximized = false
 	area := app.work_area()
 	h := area.h
@@ -358,6 +408,7 @@ pub fn (mut app App) tile() {
 	mut cols := 1
 	for cols * cols < windows.len { cols++ }
 	rows := (windows.len + cols - 1) / cols
+	for mut w in windows { w.leave_fullscreen() }
 	area := app.work_area()
 	for i, mut w in windows {
 		w.maximized = false
@@ -371,8 +422,10 @@ pub fn (mut app App) tile() {
 }
 
 pub fn (mut app App) cascade() {
+	mut windows := app.windows.filter(it.desktop_id == app.active_desktop && !it.closed && !it.minimized)
+	for mut w in windows { w.leave_fullscreen() }
 	area := app.work_area()
-	for i, mut w in app.windows.filter(it.desktop_id == app.active_desktop && !it.closed && !it.minimized) {
+	for i, mut w in windows {
 		w.maximized = false
 		w.x = (i * 3) % max(1, app.width / 3)
 		w.y = area.y + i % max(1, area.h / 3)
@@ -431,13 +484,12 @@ fn (app &App) window_title_layout(w &Ctl) WindowTitleLayout {
 	return title
 }
 
-fn (mut app App) draw_window(mut w Ctl) {
+fn (mut app App) draw_window_frame(w &Ctl) {
 	t := app.theme
-	active := same_ctl(app.top_window(), &w)
+	active := same_ctl(app.top_window(), w)
 	frame := if active || !app.dim_inactive { t.frame } else { t.dim }
 	title_fg := if active || !app.dim_inactive { t.title } else { t.inactive_title }
 	title_bg := if active || !app.dim_inactive { t.title_bg } else { t.inactive_title_bg }
-	app.screen.fill(w.rect(), ` `, t.fg, t.bg)
 	app.screen.frame(w.rect(), true, frame, t.bg)
 	app.screen.fill(Rect{w.x, w.y, w.w, 1}, ` `, title_fg, title_bg)
 	title := app.window_title_layout(w)
@@ -459,16 +511,25 @@ fn (mut app App) draw_window(mut w Ctl) {
 			app.screen.cells[w.y * app.screen.width + column].bg = hover_background(bg, title_fg, hovered.contains(column, w.y))
 		}
 	}
-	inside := app.screen.set_clip(Rect{w.x + 1, w.y + 1, w.w - 2, w.h - 2})
-	for mut menu in w.kids {
-		if menu.kind == .menu && !menu.hidden {
-			app.screen.fill(Rect{w.x + 1, menu.y, w.w - 2, 1}, ` `, t.menu_fg, t.menu_bg)
-			break
+}
+
+fn (mut app App) draw_window(mut w Ctl) {
+	t := app.theme
+	app.screen.fill(w.rect(), ` `, t.fg, t.bg)
+	fullscreen := w.is_fullscreen()
+	if !fullscreen { app.draw_window_frame(w) }
+	inside := app.screen.set_clip(w.window_interior())
+	if !fullscreen {
+		for menu in w.kids {
+			if menu.kind == .menu && !menu.hidden {
+				app.screen.fill(Rect{w.x + 1, menu.y, w.w - 2, 1}, ` `, t.menu_fg, t.menu_bg)
+				break
+			}
 		}
 	}
 	for mut child in w.kids {
 		if child.kind == .menu {
-			if child.hidden { continue }
+			if fullscreen || child.hidden { continue }
 			open := app.popups.len > 0 && same_ctl(app.popups[0].popup_owner, child)
 			fg := if open { t.sel_fg } else if child.disabled { t.dim } else { t.menu_fg }
 			bg := if open { t.sel_bg } else { hover_background(t.menu_bg, fg, child.hovered) }
@@ -572,7 +633,8 @@ fn (mut app App) focus_next(back bool) {
 }
 
 pub fn (mut app App) begin_placement(mut w Ctl, resize bool) {
-	if !app.can_manage(&w) || !app.on_desktop(&w) || w.maximized || w.minimized || app.blocker(&w) != none { return }
+	if !app.can_manage(&w) || !app.on_desktop(&w) || w.maximized || w.is_fullscreen() || w.minimized
+		|| app.blocker(&w) != none { return }
 	app.keep_window_reachable(mut w, app.work_area())
 	app.placement = &w
 	app.placement_resize = resize

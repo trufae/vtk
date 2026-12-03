@@ -113,6 +113,7 @@ fn (app &App) menu_title_at(x int, y int) ?&Ctl {
 }
 
 fn (w &Ctl) menu_at(x int, y int) ?&Ctl {
+	if w.is_fullscreen() { return none }
 	for menu in w.kids {
 		if menu.kind == .menu && !menu.hidden && menu.rect().contains(x, y) { return menu }
 	}
@@ -339,6 +340,7 @@ fn window_menu_action(mut item Ctl, mut app App) {
 		8 { app.tile_side(mut w, .right) }
 		9 { app.tile_side(mut w, .top) }
 		10 { app.tile_side(mut w, .bottom) }
+		11 { app.set_fullscreen(mut w, !w.is_fullscreen()) }
 		else {}
 	}
 }
@@ -353,6 +355,10 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 		item.link = &w
 		item.data = i64(i + 1)
 	}
+	mut fullscreen := menu.menu_item(if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' }, window_menu_action, shortcut: 'F11')
+	fullscreen.link = &w
+	fullscreen.data = 11
+	fullscreen.disabled = w.is_modal()
 	mut tile := menu.add_menu('Tile')
 	for i, name in ['Left', 'Right', 'Top', 'Bottom'] {
 		mut item := tile.menu_item(name, window_menu_action)

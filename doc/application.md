@@ -15,6 +15,11 @@ to bring one forward, `app.move(mut window, x, y)` to reposition it, and
 `app.minimize`, `app.maximize`, `app.restore`, and `app.always_on_top` act
 on individual windows. `app.tile()` and `app.cascade()` arrange the workspace.
 
+Call `app.set_fullscreen(mut window, true)` to fill the host terminal with the
+window's client area. The title, frame, window menus, and app bar are hidden.
+Pass `false` to restore the previous window geometry and maximized state. The
+method returns `false` if the window is unavailable or blocked by a modal dialog.
+
 On a shared VTK desktop, give each program an `application_id` and use it
 when creating each of its windows, for example
 `app.window('Document', 78, 24, application_id: 'my.editor')`. Windows with
@@ -49,6 +54,8 @@ Buttons keep their creation order when windows are raised, minimized or pinned.
 ## Keyboard shortcuts
 
 Tab and Shift-Tab cycle focus. Ctrl-Tab and Ctrl-Shift-Tab cycle windows.
+F11 toggles fullscreen. Ctrl+0 also leaves fullscreen and toggles it in a
+standalone app that disables the desktop.
 Ctrl+1 through Ctrl+9 select tabs in their current order. The shortcut uses
 the tab strip containing focus, or the first visible strip in the active window.
 F10 opens the window menubar. Ctrl-W closes the focused pane in a
@@ -57,7 +64,8 @@ the active window's hamburger menu. Use the arrow keys and Enter to choose Move,
 another window action.
 Ctrl-S opens Start when the active app leaves it available. Apps can use
 Ctrl-S for Save, and a focused terminal receives it as shell input. Use
-Ctrl+0 or Ctrl-F10 to toggle Start from any app or terminal. Ctrl-number
+Ctrl+0 to toggle Start on the windowed desktop, or Ctrl-F10 to open Start
+while a window is fullscreen. Ctrl-number
 shortcuts require a terminal that reports modified digits. Ctrl-O also opens
 Start when unused by the active app or when a terminal has focus.
 Menus also accept h/j/k/l. Escape closes dismissable windows.
@@ -98,6 +106,10 @@ including Start.
 | `color_pick(owner, title, rgb)`, `emoji_pick(owner)` | Optional color or emoji. |
 | `date_pick(owner, title, initial)` | Selected date as `?time.Time`. |
 | `history_for(owner, mut editor)` | An editor's undo history dialog. |
+
+In a `list_choice_for` dialog, press `/` to focus the filter. Every word must
+appear in an item's label, in any order and regardless of case. Use the arrow
+keys to choose a match and Enter to confirm.
 
 Pass `prompt: 'Are you sure?'` to `choice_for` to show a question above the
 choices and dock the choices at the bottom of the dialog.

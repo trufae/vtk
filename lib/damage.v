@@ -124,7 +124,7 @@ fn (app &App) spinner_rect(spinner &Ctl) Rect {
 }
 
 fn (app &App) visible_paint_rect(c &Ctl) Rect {
-	mut rect := c.rect().intersection(app.work_area())
+	mut rect := c.rect().intersection(app.display_area())
 	mut next := c.parent
 	for rect.w > 0 && rect.h > 0 {
 		p := next or { break }

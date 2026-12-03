@@ -25,7 +25,7 @@ mut:
 }
 
 fn (w &Ctl) joins_window_layout() bool {
-	return !w.minimized && !w.hidden && !w.maximized
+	return !w.minimized && !w.hidden && !w.maximized && !w.is_fullscreen()
 }
 
 fn (layout &WindowLayout) matches(windows []&Ctl, area Rect) bool {
@@ -78,7 +78,9 @@ fn (mut app App) resize_windows(old_area Rect) {
 	app.window_layout.applied_area = area
 	for mut p in app.window_layout.windows {
 		mut w := p.window
-		if p.rect.intersection(app.window_layout.area) == p.rect {
+		if w.is_fullscreen() {
+			app.keep_window_reachable(mut w, area)
+		} else if p.rect.intersection(app.window_layout.area) == p.rect {
 			w.fit_window(area)
 		} else {
 			w.layout_bounds(p.rect)

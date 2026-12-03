@@ -36,10 +36,15 @@ pub fn (mut c Ctl) set_padding(padding Insets) bool {
 // Window padding belongs to the client area, leaving its frame and menu intact.
 pub fn (c &Ctl) content_rect() Rect {
 	if c.kind == .window {
-		menus := int(c.kids.any(it.kind == .menu && !it.hidden))
-		return Rect{c.x + 1, c.y + 1 + menus, max(0, c.w - 2), max(0, c.h - 2 - menus)}.inset(c.padding)
+		menu_rows := int(!c.is_fullscreen() && c.kids.any(it.kind == .menu && !it.hidden))
+		return c.window_interior().inset(Insets{top: menu_rows}).inset(c.padding)
 	}
 	return Rect{c.x, c.y, c.w, c.h}
+}
+
+fn (c &Ctl) window_interior() Rect {
+	if c.is_fullscreen() { return c.rect() }
+	return Rect{c.x + 1, c.y + 1, max(0, c.w - 2), max(0, c.h - 2)}
 }
 
 fn (mut c Ctl) layout_bounds(r Rect) {
