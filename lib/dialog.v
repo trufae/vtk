@@ -310,7 +310,7 @@ pub fn (mut app App) list_choice_for(owner ?&Ctl, title string, items []string, 
 	list.min_h = 12
 	list.submit = list_accept
 	for i, text in items {
-		mut node := list.tree_add(none, text)
+		mut node := list.tree_add(none, text) or { continue }
 		node.data = i
 		if i == selected { list.selected_node = node }
 	}

@@ -18,7 +18,7 @@ Keep IDs stable when updating statuses. Follow [RULES.md](RULES.md) when address
 | API-12 | 🔎 Open | 🎨 [Mixed color encodings](lib/desktop.v) | Raw RGB and tagged toolkit colors share `int`, requiring manual conversions. |
 | API-13 | 🔎 Open | ⚙️ [Implicit startup settings](lib/loop.v) | Initialization loads shared settings, potentially overriding configuration and hiding errors. |
 | API-14 | ✅ Fixed | 🪟 [Unchecked window targets](lib/window.v) | Window actions share kind/ownership guards; dialogs reject invalid owners and modal cycles before mutation. |
-| API-15 | 🔎 Open | 🌳 [Unchecked tree parents](lib/layout.v) | `tree_add` accepts parents from other trees and can select a node outside its own tree. |
+| API-15 | ✅ Fixed | 🌳 [Unchecked tree parents](lib/layout.v) | `tree_add` returns `none` when the parent is outside the tree or the receiver is invalid. |
 
 API-03 covers direct field writes; API-05 covers the `set_text` mutation contract.
 API-06 retains distinct close and disposal operations with shared cleanup;

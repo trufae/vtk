@@ -84,7 +84,7 @@ fn main() {
 	text.scrollbar = true
 	tabs.add_tab('Text', mut text)
 	mut tree := vtk.tree()
-	root := tree.tree_add(none, 'Library')
+	root := tree.tree_add(none, 'Library') or { panic('could not add the Library root') }
 	tree.tree_add(root, 'Controls')
 	tree.tree_add(root, 'Layouts')
 	tree.tree_add(root, 'Editors')

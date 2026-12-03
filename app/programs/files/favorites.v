@@ -97,7 +97,7 @@ fn (mut form FavoritesForm) fill(selected int) {
 	form.list.top = 0
 	mut selection := ?&vtk.Ctl(none)
 	for i, favorite in form.favorites {
-		mut node := form.list.tree_add(none, favorite_label(favorite))
+		mut node := form.list.tree_add(none, favorite_label(favorite)) or { continue }
 		node.data = i64(i)
 		if i == selected { selection = node }
 	}

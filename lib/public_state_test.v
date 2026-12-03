@@ -79,15 +79,34 @@ fn test_control_replacement_preserves_order_and_repairs_references() {
 
 fn test_tree_selection_rejects_foreign_nodes_and_clears_on_detach() {
 	mut nodes := tree()
-	mut root := nodes.tree_add(none, 'Root')
-	child := nodes.tree_add(root, 'Child')
+	mut root := nodes.tree_add(none, 'Root') or { panic('expected root') }
+	child := nodes.tree_add(root, 'Child') or { panic('expected child') }
 	mut other := tree()
-	foreign := other.tree_add(none, 'Foreign')
+	foreign := other.tree_add(none, 'Foreign') or { panic('expected foreign node') }
 	assert nodes.tree_select(child) && nodes.tree_selection() == ?&Ctl(child)
 	assert !nodes.tree_select(foreign) && nodes.tree_selection() == ?&Ctl(child)
 	root.detach()
 	assert nodes.tree_selection() == none && nodes.children().len == 0
 	assert nodes.tree_select(none)
+}
+
+fn test_tree_add_rejects_foreign_detached_and_nonnode_parents() {
+	mut nodes := tree()
+	mut other := tree()
+	mut foreign := other.tree_add(none, 'Foreign') or { panic('expected root') }
+	assert nodes.tree_add(foreign, 'Wrong tree') == none
+	assert foreign.children().len == 0 && nodes.children().len == 0
+	assert nodes.tree_selection() == none
+	foreign.detach()
+	assert nodes.tree_add(foreign, 'Detached') == none
+	mut label := label('Label')
+	nodes.add(mut label)
+	assert nodes.tree_add(label, 'Wrong kind') == none
+	assert label.tree_add(none, 'Wrong receiver') == none
+	assert nodes.tree_selection() == none && label.children().len == 0
+	mut app := new_app()
+	app.destroy_ctl(mut nodes)
+	assert nodes.tree_add(none, 'Disposed') == none
 }
 
 fn test_render_and_history_snapshots_do_not_expose_mutable_storage() {

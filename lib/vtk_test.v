@@ -384,8 +384,8 @@ fn test_vim_selection_navigation_uses_arrows_and_respects_modifiers() {
 	}
 	app.vim_set(true)
 	mut tree := tree()
-	first := tree.tree_add(none, 'First')
-	second := tree.tree_add(none, 'Second')
+	first := tree.tree_add(none, 'First') or { panic('expected first node') }
+	second := tree.tree_add(none, 'Second') or { panic('expected second node') }
 	tree.selected_node = first
 	assert app.widget_key(mut tree, Event{ key: int(`j`) })
 	assert same_ctl(tree.selected_node, second)

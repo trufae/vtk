@@ -379,18 +379,34 @@ fn (c &Ctl) walk_tree(depth int, mut rows []TreeRow) {
 	}
 }
 
-pub fn (mut c Ctl) tree_add(parent ?&Ctl, text string) &Ctl {
-	mut node := &Ctl{ kind: .treenode, text: text, expanded: true }
+// tree_add returns none unless the node can be attached to this tree.
+pub fn (mut c Ctl) tree_add(parent ?&Ctl, text string) ?&Ctl {
+	if c.kind != .tree || c.destroyed { return none }
+	if target := parent {
+		if !c.owns_tree_node(target) { return none }
+	}
 	mut p := parent or { &c }
+	mut node := &Ctl{ kind: .treenode, text: text, expanded: true }
 	p.add(mut node)
+	if !same_ctl(node.parent, p) { return none }
 	if c.selected_node == none { c.selected_node = node }
 	return node
 }
 
+fn (c &Ctl) owns_tree_node(node &Ctl) bool {
+	mut current := &Ctl(node)
+	if current.kind != .treenode { return false }
+	for current.kind == .treenode {
+		if current.destroyed { return false }
+		current = current.parent or { return false }
+	}
+	return current == c
+}
+
 pub fn (mut c Ctl) tree_select(node ?&Ctl) bool {
-	if c.kind != .tree { return false }
+	if c.kind != .tree || c.destroyed { return false }
 	if value := node {
-		if value.kind != .treenode || !c.contains_ctl(value) { return false }
+		if !c.owns_tree_node(value) { return false }
 	}
 	c.selected_node = node
 	c.invalidate()

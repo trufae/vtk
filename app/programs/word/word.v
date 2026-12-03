@@ -89,7 +89,7 @@ fn update(mut doc Document) {
 				break
 			}
 		}
-		mut node := doc.outline.tree_add(parent, heading.text)
+		mut node := doc.outline.tree_add(parent, heading.text) or { continue }
 		node.data = heading.offset
 		levels[heading.level - 1] = node
 		for i in heading.level .. levels.len { levels[i] = none }

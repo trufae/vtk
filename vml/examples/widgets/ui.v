@@ -87,7 +87,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 							if node := tree.tree_selection() { status.set_text('Tree: ${node.text}') }
 						}
 	vml_16.add(mut topics)
-	root := topics.tree_add(none, 'VTK')
+	root := topics.tree_add(none, 'VTK') or { panic('could not add the VTK root') }
 	topics.tree_add(root, 'Controls')
 	topics.tree_add(root, 'Layouts')
 	topics.tree_add(root, 'Editors')

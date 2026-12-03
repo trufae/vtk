@@ -36,13 +36,15 @@ arrow fixed on the right.
 The optional `shortcut` on a menu item is a right-aligned display hint.
 Handle the corresponding key in the window or control's key callback.
 
-For trees, pass `none` as the parent of a root node. Child rows draw branch lines,
+For trees, pass `none` as the parent of a root node. `tree_add` returns the new
+node or `none` if the tree is disposed or the parent is invalid. A child needs
+a parent node from the same tree. Child rows draw branch lines,
 including on wrapped labels. Use each node's `expanded` flag to open branches.
 `tree_select(node)` schedules a redraw without firing `changed`.
 
 ```v
 mut tree := vtk.tree()
-mut projects := tree.tree_add(none, 'Projects')
+mut projects := tree.tree_add(none, 'Projects') or { panic('expected root') }
 projects.expanded = true
 tree.tree_add(projects, 'VTK')
 window.add(mut tree)

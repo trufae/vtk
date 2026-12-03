@@ -37,9 +37,9 @@ fn test_tree_selection_and_expansion_preserve_callback_associations() {
 	nodes.changed = fn (mut c Ctl, mut _ App) {
 		if mut status := c.link { status.set_text((c.selected_node or { panic('expected selected node') }).text) }
 	}
-	mut root := nodes.tree_add(none, 'Root')
-	child := nodes.tree_add(root, 'Child')
-	other := nodes.tree_add(none, 'Other')
+	mut root := nodes.tree_add(none, 'Root') or { panic('expected root') }
+	child := nodes.tree_add(root, 'Child') or { panic('expected child') }
+	other := nodes.tree_add(none, 'Other') or { panic('expected another root') }
 	body.add(mut nodes)
 	body.add(mut status)
 	w.add(mut body)

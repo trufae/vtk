@@ -159,7 +159,7 @@ fn (mut app App) new_file_picker(title string, directory string, initial string,
 	sidebar.submit = file_favorite_submit
 	sidebar.mousefn = file_favorite_click
 	for i, favorite in favorites {
-		mut node := sidebar.tree_add(none, favorite.name)
+		mut node := sidebar.tree_add(none, favorite.name) or { continue }
 		node.data = i64(i)
 	}
 	mut places := group('Favorites')
