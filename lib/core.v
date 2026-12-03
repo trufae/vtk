@@ -195,6 +195,7 @@ mut:
 	saved         Rect
 	term          ?&Terminal
 	terminal_workspace ?&TerminalWindow
+	table_header  ?&TableHeader
 	// Only roots (windows and standalone menus) retain the owning app.
 	app           ?&App
 	window_order  int
@@ -284,6 +285,7 @@ pub fn (mut c Ctl) add(mut child Ctl) {
 	if !c.can_adopt(&child) { return }
 	child.parent = c
 	c.kids << &child
+	if c.kind == .table { c.table_columns_changed(c.kids.len - 1, false) }
 	c.sources_changed()
 	c.invalidate()
 }
@@ -305,7 +307,13 @@ pub fn (mut c Ctl) detach() {
 	if mut parent := c.parent {
 		if same_ctl(parent.menu, &c) { parent.menu = none }
 		at := parent.kids.index(&c)
-		if at >= 0 { parent.kids.delete(at) }
+		if at >= 0 {
+			parent.kids.delete(at)
+			if parent.kind == .table {
+				if mut header := c.table_header { header.styles = {} }
+				parent.table_columns_changed(at, true)
+			}
+		}
 	}
 	if mut term := c.term { term.standalone_window = none }
 	c.parent = none
@@ -338,7 +346,9 @@ pub fn (mut c Ctl) replace(mut child Ctl, mut replacement Ctl) bool {
 	child.detach()
 	if !c.can_adopt(&replacement) || replacement.parent != none { return false }
 	replacement.parent = &c
-	c.kids.insert(clamp(at, 0, c.kids.len), &replacement)
+	index := clamp(at, 0, c.kids.len)
+	c.kids.insert(index, &replacement)
+	if c.kind == .table { c.table_columns_changed(index, false) }
 	c.sources_changed()
 	c.invalidate()
 	return true

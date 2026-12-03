@@ -56,9 +56,8 @@ pub fn (mut c Ctl) add_item(text string) &Ctl {
 pub fn (mut c Ctl) table_column(title string, options TableColumnOptions) int {
 	if c.kind != .table || c.destroyed { return -1 }
 	index := c.kids.len
-	c.add_item(title)
-	c.table.columns[index] = options
-	c.table.widths.delete(index)
+	mut column := &Ctl{kind: .item, text: title, table_header: &TableHeader{options: options}}
+	c.add(mut column)
 	return index
 }
 

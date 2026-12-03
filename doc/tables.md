@@ -41,6 +41,12 @@ explicit maximum), `align`, `numeric`, and `editable`. Reconfigure a column with
 and cells. `table_column_width(id)`, `table_column_rect(id)` and
 `table_cell_rect(source_row, source_column)` expose layout in terminal cells.
 
+Detaching or replacing a header shifts source column indexes with the child
+list and resets the column view order. Column options and widths follow their
+headers. Cell styles are cleared when their header leaves a table. Update the
+backing data to match the new source indexes and call `table_refresh()` when
+that data changes.
+
 ## Selection and coordinates
 
 `table_select(x, y, x2, y2)` selects an inclusive rectangle using zero-based

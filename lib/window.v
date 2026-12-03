@@ -187,6 +187,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.closing = none
 	c.cellfn = none
 	c.table = Table{}
+	c.table_header = none
 	c.chart = Chart{}
 	c.editor_cache = none
 	c.reordered = none

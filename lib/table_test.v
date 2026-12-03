@@ -180,7 +180,53 @@ fn test_table_cell_colors_follow_source_ids_and_selection_stays_legible() {
 	selected := app.screen.cells[cell.y * app.width + cell.x]
 	assert selected.bg == app.theme.focus_bg && selected.fg == app.theme.focus_fg
 	grid.table_clear_cell_styles()
-	assert grid.table.styles.len == 0
+	assert grid.table_cell_style(1, 1).bg == -1
+}
+
+fn test_detaching_columns_keeps_options_and_styles_with_surviving_headers() {
+	mut grid := table(fn (_ &Ctl, row int, _ int) string { return (2 - row).str() }, 3)
+	grid.table_column('Name', width: 7)
+	grid.table_column('Amount', width: 19, editable: false, numeric: true)
+	grid.table_column('Note', width: 9)
+	grid.table.editable = true
+	grid.table.edit = fn (mut c Ctl, _ []TableCellEdit) ! { c.data++ }
+	assert grid.table_set_column_width(1, 23)
+	assert grid.table_set_cell_style(0, 0, TableCellStyle{bg: red})
+	assert grid.table_set_cell_style(0, 1, TableCellStyle{bg: blue})
+	assert grid.table_select(1, 0, 1, 0) && grid.table_sort(1, .ascending)
+	assert grid.table_move_column(1, 0)
+	mut name := grid.kids[0]
+	name.detach()
+	assert grid.kids[0].text == 'Amount' && grid.table_column_width(0) == 23
+	assert grid.table_cell_style(0, 0).bg == blue && grid.table_cell_style(0, 1).bg == -1
+	assert grid.table_selected_column() == 0 && grid.table_column_at(0) == 0
+	column, direction := grid.table_sort_state()
+	assert column == 0 && direction == .ascending && grid.table_row_at(0) == 2
+	grid.table_apply([TableCellEdit{row: 0, column: 0, value: 'sample'}]) or {
+		assert err.msg() == 'Column is read only'
+	}
+	assert grid.data == 0
+	grid.add(mut name)
+	assert grid.table_column_width(2) == 7 && grid.table_cell_style(0, 2).bg == -1
+}
+
+fn test_replacing_and_clearing_columns_drop_removed_column_state() {
+	mut grid := table(fn (_ &Ctl, _ int, _ int) string { return '' }, 1)
+	grid.table_column('Name', width: 7, editable: false)
+	grid.table_column('Note', width: 9)
+	assert grid.table_set_cell_style(0, 0, TableCellStyle{bg: red})
+	assert grid.table_sort(0, .ascending)
+	assert grid.table_move_column(0, 1)
+	mut name := grid.kids[0]
+	mut new_header := label('Replacement')
+	assert grid.replace(mut name, mut new_header)
+	assert grid.table_column_at(0) == 0 && grid.table_column_width(1) == 9
+	assert grid.table_cell_style(0, 0).bg == -1 && grid.table_options(0).editable
+	column, direction := grid.table_sort_state()
+	assert column == -1 && direction == .none
+	grid.clear()
+	assert grid.table_column('New', width: 10) == 0
+	assert grid.table_column_width(0) == 10 && grid.table_cell_style(0, 0).bg == -1
 }
 
 fn test_table_data_parser_round_trips_quoted_cells_and_rejects_malformed_paste() ! {
@@ -279,6 +325,28 @@ fn test_table_editor_rejects_without_losing_the_draft_then_cancel_restores_focus
 	})
 	grid.table_begin_edit()
 	assert data.cells[0][0] == 'pear' && data.batches == 0 && same_ctl(app.focus, grid)
+}
+
+fn test_table_editor_rejects_a_draft_when_its_header_is_removed() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut grid, data := grid_setup(mut app)
+	grid.table.selection = .cells
+	grid.table.editable = true
+	grid.table.edit = grid_edit
+	grid.table_select(0, 0, 0, 0)
+	mut header := grid.kids[0]
+	app.after(0, fn [mut header] (mut app App) {
+		mut input := app.focus or { panic('expected an editor') }
+		header.detach()
+		input.set_text('draft')
+		app.dispatch(Event{key: int(Key.enter)})
+		draft := input.context[TableEditor]() or { panic('expected an open draft') }
+		assert draft.message.text == 'Column was removed'
+		app.dispatch(Event{key: int(Key.escape)})
+	})
+	grid.table_begin_edit()
+	assert data.batches == 0 && grid.kids[0].text == 'Count'
 }
 
 fn destroy_table_on_sort(mut c Ctl, mut app App) { app.destroy_ctl(mut c) }

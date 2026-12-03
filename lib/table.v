@@ -48,6 +48,13 @@ pub type TableEditCallback = fn (mut Ctl, []TableCellEdit) !
 pub type TableCompareCallback = fn (&Ctl, int, int, int) int
 pub type TableMoveCallback = fn (mut Ctl, int, int, mut App)
 
+@[heap]
+struct TableHeader {
+mut:
+	options TableColumnOptions
+	styles  map[int]TableCellStyle
+}
+
 pub struct Table {
 pub mut:
 	selection TableSelectionMode = .rows
@@ -72,9 +79,6 @@ pub mut:
 	column_reordered ?TableMoveCallback
 	row_reordered ?TableMoveCallback
 mut:
-	columns map[int]TableColumnOptions
-	widths map[int]int
-	styles map[u64]TableCellStyle
 	rows []int
 	column_order []int
 	known_rows int = -1
@@ -95,18 +99,24 @@ mut:
 
 pub fn (mut c Ctl) table_set_cell_style(row int, column int, style TableCellStyle) bool {
 	if c.kind != .table || c.destroyed || row < 0 || row >= c.row_count || column < 0 || column >= c.kids.len { return false }
-	c.table.styles[(u64(row) << 32) | u64(column)] = style
+	mut header := c.table_header_state(column)
+	header.styles[row] = style
 	c.invalidate()
 	return true
 }
 
 pub fn (mut c Ctl) table_clear_cell_styles() {
-	c.table.styles = map[u64]TableCellStyle{}
+	if c.kind != .table { return }
+	for mut child in c.kids {
+		if mut header := child.table_header { header.styles = {} }
+	}
 	c.invalidate()
 }
 
 fn (c &Ctl) table_cell_style(row int, column int) TableCellStyle {
-	base := c.table.styles[(u64(row) << 32) | u64(column)] or { TableCellStyle{} }
+	base := if header := c.table_header_at(column) {
+		header.styles[row] or { TableCellStyle{} }
+	} else { TableCellStyle{} }
 	if callback := c.table.cell_style {
 		style := callback(c, row, column)
 		return TableCellStyle{ fg: if style.fg >= 0 { style.fg } else { base.fg },
@@ -116,7 +126,48 @@ fn (c &Ctl) table_cell_style(row int, column int) TableCellStyle {
 }
 
 fn (c &Ctl) table_options(column int) TableColumnOptions {
-	return c.table.columns[column] or { TableColumnOptions{} }
+	header := c.table_header_at(column) or { return TableColumnOptions{} }
+	return header.options
+}
+
+fn (c &Ctl) table_header_at(column int) ?&TableHeader {
+	child := c.kids[column] or { return none }
+	return child.table_header
+}
+
+fn (mut c Ctl) table_header_state(column int) &TableHeader {
+	mut child := c.kids[column]
+	if header := child.table_header { return header }
+	header := &TableHeader{}
+	child.table_header = header
+	return header
+}
+
+// Source column indexes follow the child list. Keep selection and sort on
+// surviving headers and discard gestures and view order tied to the old list.
+fn (mut c Ctl) table_columns_changed(index int, removed bool) {
+	sorted := c.table.sort_column
+	first_shifted := index + int(removed)
+	shift := if removed { -1 } else { 1 }
+	if c.table.column >= first_shifted { c.table.column += shift }
+	c.table.column = clamp(c.table.column, 0, c.kids.len - 1)
+	if removed && sorted == index {
+		c.table.sort_column = -1
+		c.table.sort_direction = .none
+		c.table.rows = []
+	} else if sorted >= first_shifted {
+		c.table.sort_column += shift
+	}
+	c.table.anchor_row, c.table.anchor_column = -1, -1
+	c.table.known_columns = -1
+	c.table.column_order = []
+	c.table.left_hold = false
+	c.left = 0
+	c.table.drag = .none
+	c.table.last_boundary = -1
+	if mut app := c.root().app {
+		if same_ctl(app.drag, c) { app.drag = none }
+	}
 }
 
 // Source IDs are callback coordinates; top/left and TableRange are view coordinates.
@@ -146,8 +197,8 @@ pub fn (c &Ctl) table_selected_column() int { return c.table.column }
 
 pub fn (mut c Ctl) table_configure_column(column int, options TableColumnOptions) bool {
 	if c.kind != .table || c.destroyed || column < 0 || column >= c.kids.len { return false }
-	c.table.columns[column] = options
-	c.table.widths.delete(column)
+	mut header := c.table_header_state(column)
+	header.options = options
 	if c.table.sort_column == column && c.table.sort_direction != .none { c.table_refresh() }
 	c.invalidate()
 	return true
@@ -297,7 +348,8 @@ pub fn (mut c Ctl) table_set_column_width(column int, width int) bool {
 	if c.kind != .table || c.destroyed || column < 0 || column >= c.kids.len || width < 1 { return false }
 	options := c.table_options(column)
 	limit := if options.max_width > 0 { math.max(options.min_width, options.max_width) } else { 10000 }
-	c.table.widths[column] = clamp(width, math.max(1, options.min_width), limit)
+	mut header := c.table_header_state(column)
+	header.options = TableColumnOptions{...options, width: clamp(width, math.max(1, options.min_width), limit)}
 	c.invalidate()
 	if mut app := c.root().app { if callback := c.table.column_resized { callback(mut c, mut app) } }
 	return true

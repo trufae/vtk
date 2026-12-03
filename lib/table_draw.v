@@ -9,7 +9,7 @@ fn (c &Ctl) table_gutter() int {
 pub fn (c &Ctl) table_column_width(column int) int {
 	if column < 0 || column >= c.kids.len { return 0 }
 	options := c.table_options(column)
-	width := c.table.widths[column] or { options.width }
+	width := options.width
 	actual := if width > 0 { width } else { (c.w - int(c.scrollbar) - c.table_gutter()) / max(1, c.kids.len) }
 	return clamp(actual, max(1, options.min_width), if options.max_width > 0 { max(options.min_width, options.max_width) } else { 10000 })
 }

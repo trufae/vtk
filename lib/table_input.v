@@ -200,14 +200,19 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 struct TableEditor {
 	table &Ctl
 	row int
-	column int
+	header &Ctl
 	entry &Ctl
 	message &Ctl
 }
 
 fn table_editor_accept(mut button Ctl, mut app App) {
 	mut editor := button.context[TableEditor]() or { return }
-	editor.table.table_apply([TableCellEdit{row: editor.row, column: editor.column, value: editor.entry.text}]) or {
+	column := editor.table.kids.index(editor.header)
+	if column < 0 {
+		editor.message.set_text('Column was removed')
+		return
+	}
+	editor.table.table_apply([TableCellEdit{row: editor.row, column: column, value: editor.entry.text}]) or {
 		editor.message.set_text(err.msg()); return
 	}
 	if button.destroyed { return }
@@ -224,21 +229,22 @@ pub fn (mut c Ctl) table_begin_edit() {
 fn (mut c Ctl) table_edit_dialog(initial ?string, mut app App) {
 	if c.value < 0 || c.value >= c.row_count || c.table.column < 0 || c.table.column >= c.kids.len || !c.table.editable || c.table.selection == .none || c.readonly || c.destroyed { return }
 	if !c.table_options(c.table.column).editable { app.notify('Column is read only', 2000); return }
+	row, header := c.value, c.kids[c.table.column]
 	mut body := box(true)
-	mut input := entry(initial or { c.table_edit_text(c.value, c.table.column) }, 0)
+	mut input := entry(initial or { c.table_edit_text(row, c.table.column) }, 0)
 	input.min_w = min(56, max(16, app.width - 8))
 	input.expand = false
 	mut message := label('')
 	mut buttons := button_bar()
 	mut save := button('Apply')
 	mut cancel := dialog_button('Cancel', false)
-	editor := &TableEditor{ table: &c, row: c.value, column: c.table.column, entry: input, message: message }
+	editor := &TableEditor{ table: &c, row: row, header: header, entry: input, message: message }
 	save.set_context(editor)
 	input.set_context(editor)
 	save.changed, input.submit = table_editor_accept, table_editor_accept
 	buttons.add(mut save); buttons.add(mut cancel)
 	body.add(mut input); body.add(mut message); body.add(mut buttons)
-	mut dialog := app.dialog('Edit ${c.kids[c.table.column].text}, row ${c.value + 1}', mut body)
+	mut dialog := app.dialog('Edit ${header.text}, row ${row + 1}', mut body)
 	app.set_default_button(mut dialog, save)
 	app.set_focus(input)
 	app.modal_for(mut dialog, c.owner_window())
