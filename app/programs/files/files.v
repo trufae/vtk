@@ -856,7 +856,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	start := if os.is_dir(resolved) { resolved } else { os.home_dir() }
 	mut win := app.window('Files', 84, 24, application_id: 'vtk.files')
 	win.destroy = window_destroyed
-	win.set_size_limits(40, 8, 0, 0)
+	app.set_size_limits(mut win, 40, 8, 0, 0)
 
 	mut field := vtk.entry(start, 0)
 	mut go_button := vtk.button('Go')

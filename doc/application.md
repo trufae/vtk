@@ -11,7 +11,8 @@ directly. See the [headless example](terminal.md#headless-previews-and-tests).
 Create a window with `app.window(title, width, height)`. Window dimensions
 and positions are measured in terminal cells. Use `app.raise(mut window)`
 to bring one forward, `app.move(mut window, x, y)` to reposition it, and
-`window.set_size_limits(min_w, min_h, max_w, max_h)` to constrain resizing.
+`app.set_size_limits(mut window, min_w, min_h, max_w, max_h)` to constrain
+resizing. It returns false for targets other than open windows owned by the app.
 `app.minimize`, `app.maximize`, `app.restore`, and `app.always_on_top` act
 on individual windows. `app.tile()` and `app.cascade()` arrange the workspace.
 

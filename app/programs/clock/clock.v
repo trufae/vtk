@@ -226,7 +226,7 @@ fn new_clock(mut app vtk.App) &Clock {
 		dial: vtk.canvas(minimum_width - 2, minimum_height - 4, paint_dial)
 		status: vtk.statusbar('')
 	}
-	clock.window.set_size_limits(minimum_width, minimum_height, 0, 0)
+	app.set_size_limits(mut clock.window, minimum_width, minimum_height, 0, 0)
 	clock.window.set_context(clock)
 	clock.window.keyfn = key
 	mut clock_menu := clock.window.add_menu('Clock')

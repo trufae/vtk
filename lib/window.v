@@ -300,13 +300,15 @@ pub fn (mut app App) always_on_top(mut w Ctl, enabled bool) {
 	app.raise(mut w)
 }
 
-pub fn (mut c Ctl) set_size_limits(min_w int, min_h int, max_w int, max_h int) {
-	c.min_w = max(minimum_window_width, min_w)
-	c.min_h = max(minimum_window_height, min_h)
-	c.max_w = if max_w > 0 { max(c.min_w, max_w) } else { 0 }
-	c.max_h = if max_h > 0 { max(c.min_h, max_h) } else { 0 }
-	if !c.is_fullscreen() { c.bound_size() }
-	c.invalidate()
+pub fn (mut app App) set_size_limits(mut w Ctl, min_w int, min_h int, max_w int, max_h int) bool {
+	if w.kind != .window || w.closed || !same_app(w.app, &app) { return false }
+	w.min_w = max(minimum_window_width, min_w)
+	w.min_h = max(minimum_window_height, min_h)
+	w.max_w = if max_w > 0 { max(w.min_w, max_w) } else { 0 }
+	w.max_h = if max_h > 0 { max(w.min_h, max_h) } else { 0 }
+	if !w.is_fullscreen() { w.bound_size() }
+	app.invalidate()
+	return true
 }
 
 fn (mut c Ctl) bound_size() {

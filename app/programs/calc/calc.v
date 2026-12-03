@@ -249,7 +249,7 @@ fn new_calculator(mut app vtk.App) &Calculator {
 		window: app.window('VTK Calc', window_width, window_height, application_id: 'vtk.calc')
 		display: vtk.canvas(window_width - 2, 2, paint_display)
 	}
-	calc.window.set_size_limits(window_width, window_height, 0, 0)
+	app.set_size_limits(mut calc.window, window_width, window_height, 0, 0)
 	calc.window.set_context(calc)
 	calc.window.keyfn = key
 	mut calc_menu := calc.window.add_menu('Calc')

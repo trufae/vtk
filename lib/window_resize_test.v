@@ -120,7 +120,7 @@ fn test_terminal_resize_moves_shared_edges_to_respect_size_limits() {
 	app.height = 30
 	mut left := resize_test_window(mut app, 'Left', Rect{0, 0, 50, 30})
 	right := resize_test_window(mut app, 'Right', Rect{50, 0, 50, 30})
-	left.set_size_limits(50, 3, 60, 0)
+	assert app.set_size_limits(mut left, 50, 3, 60, 0)
 	app.dispatch(Event{ kind: .resize, width: 90, height: 30 })
 	assert left.rect() == Rect{0, 0, 50, 30}
 	assert right.rect() == Rect{50, 0, 40, 30}
@@ -226,9 +226,9 @@ fn test_terminal_resize_propagates_size_limits_through_a_chain_of_tiles() {
 	mut left := resize_test_window(mut app, 'Left', Rect{0, 0, 40, 30})
 	mut middle := resize_test_window(mut app, 'Middle', Rect{40, 0, 30, 30})
 	mut right := resize_test_window(mut app, 'Right', Rect{70, 0, 30, 30})
-	left.set_size_limits(30, 3, 45, 0)
-	middle.set_size_limits(25, 3, 40, 0)
-	right.set_size_limits(20, 3, 0, 0)
+	assert app.set_size_limits(mut left, 30, 3, 45, 0)
+	assert app.set_size_limits(mut middle, 25, 3, 40, 0)
+	assert app.set_size_limits(mut right, 20, 3, 0, 0)
 	app.dispatch(Event{ kind: .resize, width: 75, height: 30 })
 	assert left.rect() == Rect{0, 0, 30, 30}
 	assert middle.rect() == Rect{30, 0, 25, 30}

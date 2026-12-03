@@ -125,7 +125,7 @@ fn test_structural_and_presentation_mutations_invalidate_without_callbacks() {
 	text.vim_mode(true)
 	assert app.dirty
 	app.dirty = false
-	w.set_size_limits(20, 8, 60, 20)
+	assert app.set_size_limits(mut w, 20, 8, 60, 20)
 	assert app.dirty
 	for c in [choices, pages, nodes, text] {
 		assert c.data == 0

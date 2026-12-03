@@ -13,6 +13,7 @@ fn test_window_actions_reject_widget_targets_before_mutation() {
 		fn (mut app App, mut c Ctl) { app.window_menu(mut c, 0, 0) },
 		fn (mut app App, mut c Ctl) { assert !app.close(mut c) },
 		fn (mut app App, mut c Ctl) { assert !app.set_default_button(mut c, none) },
+		fn (mut app App, mut c Ctl) { assert !app.set_size_limits(mut c, 20, 6, 40, 12) },
 		fn (mut app App, mut c Ctl) { assert !app.move_window_to_desktop(mut c, 2) },
 		fn (mut app App, mut c Ctl) { assert app.modal_for(mut c, none) == -1 },
 	]
@@ -38,6 +39,24 @@ fn test_window_actions_reject_widget_targets_before_mutation() {
 			assert (c.parent_ctl() != none) == attached
 		}
 	}
+}
+
+fn test_window_size_limits_require_an_open_owned_window() {
+	mut app := new_app()
+	mut other := new_app()
+	defer { app.fini(); other.fini() }
+	mut window := app.window('Owner', 30, 8)
+	before := window.rect()
+	assert !other.set_size_limits(mut window, 40, 10, 0, 0)
+	assert window.rect() == before && window.min_w == 16 && window.min_h == 3
+	assert app.set_size_limits(mut window, 40, 10, 0, 0)
+	assert window.rect().w == 40 && window.rect().h == 10
+	window.detach()
+	assert !app.set_size_limits(mut window, 50, 12, 0, 0)
+	app.raise(mut window)
+	assert app.close(mut window)
+	assert !app.set_size_limits(mut window, 50, 12, 0, 0)
+	assert window.rect().w == 40 && window.rect().h == 10
 }
 
 fn test_default_button_respects_visibility_and_enabled_state() {

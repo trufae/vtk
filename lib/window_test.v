@@ -239,9 +239,9 @@ fn test_window_minimum_size_limits_and_resizing() {
 	app.desktop = false
 	mut w := app.window('Tiny', 1, 1)
 	assert w.w == 16 && w.h == 3 && w.min_w == 16 && w.min_h == 3
-	w.set_size_limits(1, 1, 8, 2)
+	assert app.set_size_limits(mut w, 1, 1, 8, 2)
 	assert w.w == 16 && w.h == 3 && w.max_w == 16 && w.max_h == 3
-	w.set_size_limits(16, 3, 0, 0)
+	assert app.set_size_limits(mut w, 16, 3, 0, 0)
 	w.w = 30
 	w.h = 10
 	app.redraw()
@@ -262,7 +262,7 @@ fn test_window_minimum_size_limits_and_resizing() {
 	assert w.w == 16 && w.h == 3
 	app.cascade()
 	assert w.w == 16 && w.h == 3
-	w.set_size_limits(20, 6, 0, 0)
+	assert app.set_size_limits(mut w, 20, 6, 0, 0)
 	app.cascade()
 	assert w.w == 20 && w.h == 6
 }
@@ -381,7 +381,7 @@ fn test_terminal_resize_preserves_minimum_sizes_and_cancels_stale_placement() {
 	mut app := new_app()
 	app.bar_top = true
 	mut w := app.window('Bounded', 30, 10)
-	w.set_size_limits(24, 6, 40, 12)
+	assert app.set_size_limits(mut w, 24, 6, 40, 12)
 	app.begin_placement(mut w, false)
 	app.dispatch(Event{ key: int(Key.right), shift: true })
 	app.drag = w
@@ -538,7 +538,7 @@ fn test_maximized_corner_drag_resizes_from_current_bounds_and_preserves_the_oppo
 fn test_maximized_frame_resize_respects_size_limits_and_only_unmaximizes_when_size_changes() {
 	mut app := new_app()
 	mut w := app.window('Maximized', 30, 8)
-	w.set_size_limits(24, 6, 50, 12)
+	assert app.set_size_limits(mut w, 24, 6, 50, 12)
 	app.maximize(mut w)
 	area := app.work_area()
 	app.dispatch(Event{ kind: .mouse, x: w.x, y: w.y, button: .left, pressed: true })
@@ -547,7 +547,7 @@ fn test_maximized_frame_resize_respects_size_limits_and_only_unmaximizes_when_si
 	app.dispatch(Event{ kind: .mouse, x: 200, y: 200, button: .left, pressed: true, motion: true })
 	assert w.rect() == Rect{56, area.y + area.h - 6, 24, 6}
 	app.dispatch(Event{ kind: .mouse, x: 200, y: 200, button: .left })
-	w.set_size_limits(16, 3, 0, 0)
+	assert app.set_size_limits(mut w, 16, 3, 0, 0)
 	app.maximize(mut w)
 	x, y := w.x + w.w - 1, w.y + w.h - 1
 	app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true })
@@ -601,7 +601,7 @@ fn test_tiling_and_cascading_keep_minimum_sized_windows_inside_the_workspace() {
 		app.bar_top = bar_top
 		for i in 0 .. 4 {
 			mut w := app.window('Window ${i}', 30, 6)
-			w.set_size_limits(20, 6, 0, 0)
+			assert app.set_size_limits(mut w, 20, 6, 0, 0)
 		}
 		for side in [TileSide.left, .right, .top, .bottom] {
 			for mut w in app.windows.clone() { app.tile_side(mut w, side) }
