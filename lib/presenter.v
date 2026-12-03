@@ -28,8 +28,8 @@ const tty_mouse_drag = '\x1b[?1002h'
 const tty_mouse_all = '\x1b[?1003h'
 const tty_mouse_drag_off = '\x1b[?1002l'
 const tty_mouse_all_off = '\x1b[?1003l'
-// Request modified keys using xterm's mode and Kitty's disambiguation flag.
-const tty_keys_on = '\x1b[>4;2m\x1b[>1u'
+// Request key actions, alternate keys, and text. Query the flags actually enabled.
+const tty_keys_on = '\x1b[>4;2m\x1b[>31u\x1b[?u'
 const tty_keys_off = '\x1b[>4m\x1b[<u'
 const tty_setup = '\x1b[?1049h\x1b[?25l\x1b[?1006h\x1b[?1004h\x1b[?2004h\x1b[2J' + tty_mouse_drag + tty_keys_on
 

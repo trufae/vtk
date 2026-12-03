@@ -759,8 +759,12 @@ fn (mut c Ctl) editor_key(e Event, mut app App) bool {
 			}
 		}
 		else {
-			if e.alt || e.key < 32 || e.key >= 0x110000 { return false }
-			c.replace_selection(rune(e.key).str())
+			if e.text != '' {
+				c.replace_selection(e.text)
+			} else {
+				if e.alt || e.key < 32 || e.key >= 0x110000 { return false }
+				c.replace_selection(rune(e.key).str())
+			}
 		}
 	}
 	return true

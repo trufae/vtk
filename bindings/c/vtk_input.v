@@ -75,6 +75,33 @@ fn control_on_key(mut control vtk.Ctl, callback CInput, userdata voidptr) {
 	control.keyfn = input_callback(callback, userdata)
 }
 
+struct CKeyboardEvent {
+	event CEvent
+	action i32
+	key_id i32
+}
+
+type CKeyboard = fn (&vtk.Ctl, &CKeyboardEvent, voidptr) bool
+
+@[export: 'vtk_control_on_keyboard']
+fn control_on_keyboard(mut control vtk.Ctl, callback CKeyboard, userdata voidptr) {
+	if isnil(callback) {
+		control.keyboardfn = none
+		return
+	}
+	control.keyboardfn = fn [callback, userdata] (mut ctl vtk.Ctl, event vtk.Event, mut _ vtk.App) bool {
+		c_callback_depth++
+		defer { c_callback_depth-- }
+		converted := CKeyboardEvent{ c_event(event), i32(event.key_action), i32(event.key_id()) }
+		return callback(&ctl, &converted, userdata)
+	}
+}
+
+@[export: 'vtk_app_key_releases_available']
+fn app_key_releases_available(handle &CApp) bool {
+	return handle.app.key_releases_available()
+}
+
 @[export: 'vtk_control_on_mouse']
 fn control_on_mouse(mut control vtk.Ctl, callback CInput, userdata voidptr) {
 	control.mousefn = input_callback(callback, userdata)

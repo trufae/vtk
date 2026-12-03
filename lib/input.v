@@ -43,6 +43,13 @@ pub enum EventKind {
 	focus_in
 	focus_out
 	pointer_shape
+	keyboard_flags
+}
+
+pub enum KeyAction {
+	press
+	repeat
+	release
 }
 
 pub enum MouseButton {
@@ -64,6 +71,7 @@ pub struct Event {
 pub:
 	kind    EventKind
 	key     int
+	key_action KeyAction
 	text    string
 	ctrl    bool
 	alt     bool
@@ -77,6 +85,14 @@ pub:
 	height  int
 mut:
 	wheel_at u64
+	key_base int
+	key_alternates string
+	key_extra_modifiers int
+}
+
+// key_id identifies a key across press and release, even if Shift changes in between.
+pub fn (e Event) key_id() int {
+	return if e.key_base != 0 { e.key_base } else { lower_key(e.key) }
 }
 
 pub struct Binding {
@@ -343,50 +359,21 @@ fn parse_escape(seq string) ?Event {
 	if seq == 'Z' { return Event{ key: int(Key.tab), shift: true } }
 	last := seq[seq.len - 1]
 	parts := seq[..seq.len - 1].split(';')
-	mods := if parts.len > 1 { max(0, parts[1].int() - 1) } else { 0 }
-	mut key := match last {
-		`A` { int(Key.up) }
-		`B` { int(Key.down) }
-		`C` { int(Key.right) }
-		`D` { int(Key.left) }
-		`H` { int(Key.home) }
-		`F` { int(Key.end) }
-		`P` { int(Key.f1) }
-		`Q` { int(Key.f2) }
-		`R` { int(Key.f3) }
-		`S` { int(Key.f4) }
-		else { 0 }
+	if last == `u` && seq.starts_with('?') {
+		return Event{ kind: .keyboard_flags, key: seq[1..seq.len - 1].int() & kitty_keyboard_flags }
 	}
+	mut key := csi_letter_keys[rune(last)] or { 0 }
 	if last == `~` {
 		key = match parts[0].int() {
-			1, 7 { int(Key.home) }
-			2 { int(Key.insert) }
-			3 { int(Key.delete) }
-			4, 8 { int(Key.end) }
-			5 { int(Key.page_up) }
-			6 { int(Key.page_down) }
-			11 { int(Key.f1) }
-			12 { int(Key.f2) }
-			13 { int(Key.f3) }
-			14 { int(Key.f4) }
-			15 { int(Key.f5) }
-			17 { int(Key.f6) }
-			18 { int(Key.f7) }
-			19 { int(Key.f8) }
-			20 { int(Key.f9) }
-			21 { int(Key.f10) }
-			23 { int(Key.f11) }
-			24 { int(Key.f12) }
+			7 { int(Key.home) }
+			8 { int(Key.end) }
 			27 { if parts.len == 3 { parts[2].int() } else { 0 } }
-			else { 0 }
+			else { csi_tilde_keys[parts[0].int()] or { 0 } }
 		}
 	}
 	if last == `u` {
-		if parts.len > 1 && parts[1].ends_with(':3') { return none }
-		key = parts[0].int()
+		return parse_csi_u(parts)
 	}
-	if key == `\r` { key = int(Key.enter) }
-	if key == 8 { key = int(Key.backspace) }
 	if key == 0 { return none }
-	return Event{ key: key, shift: mods & 1 != 0, alt: mods & 2 != 0, ctrl: mods & 4 != 0 }
+	return reported_key(normalize_reported_key(key), parts[1] or { '' })
 }

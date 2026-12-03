@@ -97,9 +97,22 @@ typedef struct vtk_event {
     int32_t width, height;
 } vtk_event;
 
+enum vtk_key_action {
+    VTK_KEY_PRESS,
+    VTK_KEY_REPEAT,
+    VTK_KEY_RELEASE
+};
+
+typedef struct vtk_keyboard_event {
+    vtk_event event;
+    int32_t action, key_id;
+} vtk_keyboard_event;
+
 /* The screen and event (including its text) are borrowed for the callback. */
 typedef void (*vtk_paint_callback)(vtk_control *control, vtk_screen *screen, void *userdata);
 typedef bool (*vtk_input_callback)(vtk_control *control, const vtk_event *event, void *userdata);
+typedef bool (*vtk_keyboard_callback)(vtk_control *control, const vtk_keyboard_event *event,
+    void *userdata);
 typedef bool (*vtk_close_callback)(vtk_control *window, void *userdata);
 typedef void (*vtk_destroy_callback)(void *userdata);
 
@@ -172,6 +185,9 @@ void vtk_control_set_mouse_capture(vtk_control *control, bool enabled);
 bool vtk_control_has_mouse_capture(const vtk_control *control);
 /* Return true to consume an event. NULL clears the callback. */
 void vtk_control_on_key(vtk_control *control, vtk_input_callback callback, void *userdata);
+/* Receives key actions and focus events before default key handling. NULL clears it. */
+void vtk_control_on_keyboard(vtk_control *control, vtk_keyboard_callback callback, void *userdata);
+bool vtk_app_key_releases_available(const vtk_app *app);
 void vtk_control_on_mouse(vtk_control *control, vtk_input_callback callback, void *userdata);
 
 int32_t vtk_color_rgb(int32_t red, int32_t green, int32_t blue);

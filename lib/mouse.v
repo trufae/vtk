@@ -200,6 +200,12 @@ fn (mut app App) release_ctl(c &Ctl) {
 	if c.contains_ctl(app.placement) { app.placement = none }
 	if c.contains_ctl(app.title_click) { app.title_click = none }
 	if app.popups.any(c.contains_ctl(it.popup_owner)) { app.close_popups() }
+	if mut previous := app.keyboard_target {
+		if c.contains_ctl(previous) {
+			app.keyboard_target = none
+			app.report_keyboard_focus(mut previous, false)
+		}
+	}
 }
 
 fn (mut app App) update_hover() {

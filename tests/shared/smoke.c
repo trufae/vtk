@@ -26,6 +26,7 @@ struct canvas_state {
 	int commands;
 	int closes;
 	int destroys;
+	int keyboard_presses;
 };
 
 static void paint(vtk_control *canvas, vtk_screen *screen, void *userdata) {
@@ -50,6 +51,18 @@ static bool key(vtk_control *canvas, const vtk_event *event, void *userdata) {
 	assert(event->key == VTK_KEY_F6);
 	assert(event->alt);
 	state->keys++;
+	return true;
+}
+
+static bool keyboard(vtk_control *canvas, const vtk_keyboard_event *event, void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(canvas == state->canvas);
+	if (event->event.kind != VTK_EVENT_KEY) {
+		return false;
+	}
+	assert(event->action == VTK_KEY_PRESS);
+	assert(event->key_id == 'w');
+	state->keyboard_presses++;
 	return true;
 }
 
@@ -101,6 +114,12 @@ static void test_canvas(void) {
 	vtk_control_on_key(state.canvas, key, &state);
 	vtk_app_dispatch(state.app, &event);
 	assert(state.keys == 1);
+	assert(!vtk_app_key_releases_available(state.app));
+	vtk_control_on_keyboard(state.canvas, keyboard, &state);
+	vtk_event press = {.kind = VTK_EVENT_KEY, .key = 'w'};
+	vtk_app_dispatch(state.app, &press);
+	assert(state.keyboard_presses == 1 && state.keys == 1);
+	vtk_control_on_keyboard(state.canvas, NULL, NULL);
 	vtk_control_on_key(state.canvas, NULL, NULL);
 	vtk_app_dispatch(state.app, &event);
 	assert(state.keys == 1);

@@ -5,6 +5,8 @@ fn test_terminal_recovers_from_cancelled_frame_and_clipboard_output() {
 		mut t := new_terminal(20, 10)
 		t.feed(tty_setup + tty_mouse_drag_off + tty_mouse_all + '\x1b[2;8r')
 		assert t.mouse_mode == 1003 && t.mouse_sgr && t.cursor_hidden && t.top == 1
+		assert t.pending == '\x1b[?0u'
+		t.pending = ''
 		t.feed(incomplete)
 		t.feed('\x18\x1b[r' + tty_restore(false, ''))
 		assert t.mouse_mode == 0 && !t.mouse_sgr && !t.cursor_hidden && t.top == 0

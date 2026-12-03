@@ -178,6 +178,20 @@ inside the terminal. Idle movement and hover require terminal motion reports.
 Leaving the terminal while it retains focus can leave the last pointer
 position visible because the protocol has no portable pointer-exit event.
 
+## Key presses, repeats, and releases
+
+Set `control.keyboardfn` to receive keyboard input before VTK handles shortcuts
+or widget behavior. Inspect `event.key_action` for `.press`, `.repeat`, or
+`.release`. Return true to consume an event, for example to suppress OS repeats
+while a game handles movement on its own timer. Track held keys with
+`event.key_id()`, which stays stable when modifiers change. Clear the held
+keys on `.focus_out`. A window can handle these events when focus is on a
+regular control without its own keyboard handler.
+
+`app.key_releases_available()` reports whether the host terminal confirmed
+that it can send releases for all keys. Legacy terminals still deliver
+ordinary presses, with repeats encoded like presses.
+
 ## Embedded terminals
 
 The terminal control uses a Unix PTY or Windows ConPTY. Its xterm subset
@@ -185,6 +199,12 @@ supports cursor movement, erasing, insert/delete, scroll regions, SGR,
 16/256/RGB colors, UTF-8, the alternate screen, and bracketed paste. VTK polls
 output in bounded batches and releases the child process and PTY when its pane
 closes.
+
+Programs in an embedded terminal can request Kitty keyboard reports. VTK
+forwards presses, repeats, and releases according to the host terminal's
+capabilities and the program's requested mode. Each pane keeps its own
+keyboard modes and releases forwarded keys on focus loss. Programs can also
+enable focus reports with DEC mode 1004.
 
 Applications can request X10, normal, button-motion or any-motion mouse
 tracking (modes 9, 1000, 1002 and 1003), with legacy or SGR (1006) reports.

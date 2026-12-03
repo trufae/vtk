@@ -45,6 +45,8 @@ pub fn (mut app App) fini() {
 	app.windows = []
 	app.clear_desktop_input()
 	app.focus = none
+	app.keyboard_target = none
+	app.keyboard_flags = 0
 	app.desktop_focus = [4]?&Ctl{}
 	app.hooks = []
 	app.terminals, app.spinners = [], []
@@ -140,6 +142,7 @@ fn (mut app App) advance(timeout_ms int) bool {
 	app.update_sources()
 	app.tick()
 	app.update_sources()
+	app.sync_keyboard_focus()
 	if !app.driver.active || app.driver.terminals_ready {
 		// Retain the list if an exit callback rebuilds app.terminals in a nested step.
 		terminals := app.terminals
@@ -243,6 +246,10 @@ fn (mut app App) paint_band(band Rect) {
 }
 
 pub fn (mut app App) dispatch(e Event) {
+	if e.kind == .keyboard_flags {
+		app.keyboard_flags = e.key
+		return
+	}
 	if e.kind == .pointer_shape {
 		app.driver.pointer.reply(e.text, time.ticks())
 		app.sync_mouse_pointer()
@@ -263,6 +270,7 @@ pub fn (mut app App) dispatch(e Event) {
 			app.scroll_drag = none
 		}
 		app.sync_mouse_pointer()
+		app.sync_keyboard_focus()
 		return
 	}
 	if e.kind == .resize {
@@ -305,6 +313,19 @@ pub fn (mut app App) dispatch(e Event) {
 		}
 		return
 	}
+	app.sync_keyboard_focus()
+	if mut c := app.keyboard_target {
+		if f := c.keyboardfn {
+			if f(mut c, e, mut app) {
+				app.dirty = true
+				return
+			}
+		}
+		if e.key_action == .release && same_ctl(app.keyboard_recipient(), c) {
+			if mut term := c.term { term.key(e) }
+		}
+	}
+	if e.key_action == .release { return }
 	if app.placement != none {
 		app.placement_key(e)
 		return

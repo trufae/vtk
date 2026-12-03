@@ -25,6 +25,7 @@ fn (mut t Terminal) restore_cursor(cursor TerminalCursor) {
 
 fn (mut t Terminal) switch_screen(mode int, alternate bool) {
 	if alternate == t.alternate { return }
+	t.release_keys()
 	if alternate && mode == 1049 { t.normal_cursor = t.current_cursor() }
 	if !alternate && mode == 1047 { t.blank_cells(0, t.cells.len) }
 	if t.other_cells.len == 0 { t.other_cells = []Cell{len: t.cells.len} }

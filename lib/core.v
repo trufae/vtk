@@ -100,6 +100,7 @@ pub mut:
 	reordered     ?TabReorderCallback
 	submit        ?Callback
 	keyfn         ?KeyCallback
+	keyboardfn    ?KeyCallback
 	scrollfn      ?ScrollCallback
 	closing       ?CloseCallback
 	destroy       ?Callback
@@ -527,6 +528,8 @@ mut:
 	hover            ?&Ctl
 	updating_hover   bool
 	terminal_focused bool = true
+	keyboard_flags int
+	keyboard_target ?&Ctl
 }
 
 pub fn new_app() &App {

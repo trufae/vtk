@@ -22,6 +22,7 @@ EXPORTS
     vtk_app_copy_snapshot
     vtk_app_dispatch
     vtk_app_init
+    vtk_app_key_releases_available
     vtk_app_set_clipboard_text
     vtk_app_set_copy_shortcut
     vtk_app_set_focus
@@ -35,6 +36,7 @@ EXPORTS
     vtk_control_has_mouse_capture
     vtk_control_invalidate_paint
     vtk_control_on_key
+    vtk_control_on_keyboard
     vtk_control_on_mouse
     vtk_control_set_expand
     vtk_control_set_focusable

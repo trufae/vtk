@@ -118,6 +118,11 @@ in `~/.vtk-desktop.ini`.
 
 ## Draw a canvas and handle input
 
+Use `vtk_control_on_keyboard` for key actions and focus changes. Its
+`vtk_keyboard_event` includes the usual event, the action, and a key ID that
+stays stable across modifier changes. Return true to consume a key before
+default handling. Use `vtk_app_key_releases_available` to check host support.
+
 Add a canvas to a window with `vtk_canvas`. During the paint callback, use
 `vtk_control_content_rect` to find its drawing area and the `vtk_screen_*`
 functions to paint in terminal cells. Borrow the screen only for the callback.

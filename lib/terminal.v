@@ -36,6 +36,11 @@ mut:
 	mouse_button MouseButton
 	focus_order u64
 	bracketed_paste bool
+	focus_reports bool
+	keyboard_focused bool
+	host_keyboard_flags int
+	keyboard_modes [2]TerminalKeyboardMode
+	held_keys map[int]Event
 	alternate   bool
 	other_cells []Cell
 	other_saved_cursor TerminalCursor
@@ -269,6 +274,9 @@ pub fn (mut t Terminal) feed(bytes string) {
 						t.mouse_mode = 0
 						t.mouse_sgr = false
 						t.bracketed_paste = false
+						t.focus_reports = false
+						t.release_keys()
+						t.keyboard_modes = [2]TerminalKeyboardMode{}
 						t.fg = white
 						t.bg = black
 						t.attr = 0
@@ -306,6 +314,7 @@ fn param(params []int, i int, fallback int) int {
 }
 
 fn (mut t Terminal) csi(final u8) {
+	if final == `u` && t.keyboard_command() { return }
 	private := t.sequence.starts_with('?')
 	mut p := [0]
 	for i in int(private) .. t.sequence.len {
@@ -406,6 +415,10 @@ fn (mut t Terminal) csi(final u8) {
 						if final == `h` { t.mouse_mode = mode } else if t.mouse_mode == mode { t.mouse_mode = 0 }
 					}
 					if mode == 1006 { t.mouse_sgr = final == `h` }
+					if mode == 1004 {
+						t.focus_reports = final == `h`
+						if t.focus_reports && t.keyboard_focused { t.write('\x1b[I') }
+					}
 					if mode == 2004 { t.bracketed_paste = final == `h` }
 					if mode in [47, 1047, 1049] { t.switch_screen(mode, final == `h`) }
 					if mode == 1048 {
@@ -512,6 +525,11 @@ fn (mut t Terminal) flush_input() {
 }
 
 pub fn (mut t Terminal) key(e Event) {
+	if t.report_key(e) { return }
+	if e.text != '' && !e.ctrl && !e.alt {
+		t.write(e.text)
+		return
+	}
 	mut text := match e.key {
 		int(Key.enter) { '\r' }
 		int(Key.tab) { '\t' }
@@ -557,6 +575,10 @@ pub fn (mut t Terminal) close() {
 	t.pending = ''
 	t.mouse_mode = 0
 	t.mouse_sgr = false
+	t.held_keys = map[int]Event{}
+	t.keyboard_modes = [2]TerminalKeyboardMode{}
+	t.keyboard_focused = false
+	t.focus_reports = false
 	t.on_exit = none
 	t.standalone_window = none
 }
@@ -581,6 +603,7 @@ fn (mut app App) pump_terminal(mut c Ctl) {
 	if c.closed || !same_app(c.root().app, &app) { return }
 	mut t := c.term or { return }
 	if t.exited { return }
+	t.set_host_keyboard_flags(app.keyboard_flags)
 	// Check first so all available output is read after the child has exited.
 	alive := t.pty.alive()
 	if alive { t.flush_input() }
