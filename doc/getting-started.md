@@ -136,10 +136,11 @@ for an executable that stayed in place. `./build/start` prints the catalog
 using the same configuration and cache.
 
 Bundled applications accept `--app-info` to print their metadata without
-starting the interface. External applications can provide the same UTF-8
-format in a file beside their launcher, such as `vtk-notes.vtk-app` or
-`vtk-notes.exe.vtk-app`. PATH discovery reads these files without running
-the launchers.
+starting the interface. Each bundled app declares its own `vtk.AppInfo`
+record for the launcher, Start menu, and About dialog. External applications
+can provide the same UTF-8 format in a file beside their launcher, such as
+`vtk-notes.vtk-app` or `vtk-notes.exe.vtk-app`. PATH discovery reads these
+files without running the launchers.
 
 ```ini
 format=1

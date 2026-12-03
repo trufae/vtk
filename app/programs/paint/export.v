@@ -104,7 +104,7 @@ fn export_art(mut out io.Writer, file DrawingFile, options ExportOptions) ! {
 	area := options.area or { file.page.bounds() }
 	if options.format == .html {
 		charset := if options.utf8 { 'utf-8' } else { 'us-ascii' }
-		header := '<!doctype html>\n<html lang="en">\n<meta charset="${charset}">\n<title>${app_name}</title>\n<pre style="font-family:monospace;white-space:pre;color:#${default_fg:06x};background-color:#${default_bg:06x};width:max-content">'
+		header := '<!doctype html>\n<html lang="en">\n<meta charset="${charset}">\n<title>${app_info.name}</title>\n<pre style="font-family:monospace;white-space:pre;color:#${default_fg:06x};background-color:#${default_bg:06x};width:max-content">'
 		write_export_chunk(mut out, header.bytes())!
 	} else if options.format == .text && options.header {
 		page := if options.area == none { file.page } else { Page{width: area.w, height: area.h} }

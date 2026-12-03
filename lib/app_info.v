@@ -1,5 +1,14 @@
 module vtk
 
+import v.vmod
+
+pub const version = project_version()
+
+fn project_version() string {
+	manifest := vmod.decode(@VMOD_FILE) or { return 'unknown' }
+	return manifest.version
+}
+
 pub struct AppInfo {
 pub:
 	name        string
@@ -11,11 +20,16 @@ pub:
 
 // run_program handles the metadata query before calling the application's entry point.
 pub fn run_program(args []string, info AppInfo, run fn ([]string)) {
-	if args.len == 1 && args[0] == '--app-info' {
-		print(info.encode())
-		return
+	if !info.print_query(args) {
+		run(args)
 	}
-	run(args)
+}
+
+// print_query prints metadata for an explicit --app-info invocation.
+pub fn (info AppInfo) print_query(args []string) bool {
+	if args.len != 1 || args[0] != '--app-info' { return false }
+	print(info.encode())
+	return true
 }
 
 pub fn (info AppInfo) encode() string {

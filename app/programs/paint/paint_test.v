@@ -359,9 +359,14 @@ fn test_paint_menus() {
 	assert draw_item.text.starts_with('[x]') && erase_item.text.starts_with('[ ]')
 	help := menus.filter(it.text == 'Help')[0]
 	mut about := help.children().filter(it.text == 'About')[0]
+	app.after(0, fn (mut app vtk.App) {
+		app.redraw()
+		text := app.snapshot()
+		assert text.contains('${app_info.name} version ${app_info.version}')
+		assert text.contains(app_info.description)
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
 	about.fire()
-	app.redraw()
-	assert app.snapshot().contains('Paint ${app_version}')
 }
 
 fn submit_file_path(path string, mut app vtk.App) {

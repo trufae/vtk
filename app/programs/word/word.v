@@ -5,6 +5,14 @@ import os
 import vtk
 import vtk.app.programs.common
 
+pub const app_info = vtk.AppInfo{
+	name:        'Word'
+	version:     vtk.version
+	icon:        '▤'
+	description: 'Edit Markdown and plain-text documents'
+	category:    'office'
+}
+
 const recent_scope = 'word'
 
 enum Cmd {
@@ -226,8 +234,6 @@ const page_entries = [MenuEntry{'Line numbers', .line_numbers}, MenuEntry{'Top r
 	MenuEntry{'Left ruler', .ruler_left}]
 const align_entries = [MenuEntry{'Left', .align_left}, MenuEntry{'Center', .align_center},
 	MenuEntry{'Right', .align_right}, MenuEntry{'Justify', .align_justify}]
-const app_name = 'VtkWord'
-const app_version = '0.1.0'
 
 fn ticked(name string, on bool) string {
 	return if on { '✓ ${name}' } else { '  ${name}' }
@@ -539,7 +545,7 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 		.align_justify { doc.view.markdown_align(.justify) }
 		.insert_table { insert_table(mut doc, mut app) }
 		.choose_font { choose_font(mut doc, mut app) }
-		.about { app.about_for(doc.window, app_name, app_version) }
+		.about { app.about_app_for(doc.window, app_info) }
 		else {}
 	}
 	sync_view_menu(mut doc)
@@ -768,7 +774,8 @@ pub fn run_args(args []string) {
 	app.ctrl_c = .copy
 	app.native_clipboard = true
 	common.run(mut app, fn [args] (mut app vtk.App) {
-		app.register('Word', standalone_launch)
+		app.register(app_info.name, standalone_launch, icon: app_info.icon,
+			description: app_info.description)
 		new_document(mut app, if args.len > 0 { args[0] } else { '' }, true)
 	})
 }

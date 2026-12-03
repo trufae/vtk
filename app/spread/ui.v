@@ -5,8 +5,14 @@ import os
 import vtk
 import vtk.app.programs.common
 
-const app_name = 'VtkSheets'
-const app_version = '0.1.0'
+pub const app_info = vtk.AppInfo{
+	name:        'Spread'
+	version:     vtk.version
+	icon:        '⊞'
+	description: 'Edit spreadsheets and charts'
+	category:    'office'
+}
+
 const recent_scope = 'sheets'
 
 enum SheetAction { new_sheet open save save_as import_csv export_csv quit edit apply copy paste undo redo ascending descending reset color clear_color chart help about }
@@ -231,7 +237,7 @@ fn open_recent_workbook(mut window vtk.Ctl, path string, mut app vtk.App) {
 
 fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 	if action == .about {
-		app.about_for(view.window, app_name, app_version)
+		app.about_app_for(view.window, app_info)
 		return
 	}
 	mut current := view.current() or { return }

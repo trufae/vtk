@@ -100,6 +100,11 @@ gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
   returns, or the app is freed. `vtk_app_free` returns `false` during the
   loop or a callback.
 
+Set the application details once in a `vtk_app_info` record. Call
+`vtk_app_info_query(&info, argc - 1, argv + 1)` before opening the terminal,
+and return success if it handles the query. Use `vtk_dialog_about` with
+the same record for an About dialog.
+
 ## Desktop plugins
 
 A desktop plugin is a dynamic library linked against the same shared VTK

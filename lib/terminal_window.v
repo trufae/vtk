@@ -2,7 +2,12 @@ module vtk
 
 import os
 
-const terminal_app_version = '0.1.0'
+pub const terminal_info = AppInfo{
+	name:        'Terminal'
+	version:     version
+	description: 'Run commands in terminal windows'
+	category:    'utilities'
+}
 
 @[heap]
 struct TerminalWindow {
@@ -161,7 +166,7 @@ fn (mut app App) terminal_action(mut w Ctl, action TerminalAction) {
 		return
 	}
 	if action == .about {
-		app.about_for(w, 'Terminal', terminal_app_version)
+		app.about_app_for(w, terminal_info)
 		return
 	}
 	if action == .new_tab {

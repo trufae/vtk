@@ -29,7 +29,7 @@ fn program_main(program &char, argc i32, argv &&ProgramArgument) i32 {
 		}
 	}
 	id := copy_c_string(program)
-	info := if id == 'desktop' { start.desktop_info } else { start.apps[id] or { return 1 } }
+	info := if id == 'desktop' { desktop.app_info } else { start.apps[id] or { return 1 } }
 	vtk.run_program(args, info, fn [id] (args []string) {
 		launch_program(id, args)
 	})

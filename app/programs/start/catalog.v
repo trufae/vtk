@@ -1,80 +1,23 @@
 module start
 
 import os
-import v.vmod
 import vtk
-
-fn project_version() string {
-	manifest := vmod.decode(@VMOD_FILE) or { return '' }
-	return manifest.version
-}
-
-const version = project_version()
-
-pub const desktop_info = vtk.AppInfo{
-	name:        'VTK Desktop'
-	version:     version
-	icon:        '▣'
-	description: 'Start the VTK desktop'
-}
-
-pub const menu_info = vtk.AppInfo{
-	name:        'VTK Menu'
-	version:     version
-	icon:        '≡'
-	description: 'List the applications in the VTK Start menu'
-}
+import vtk.app.programs.calc
+import vtk.app.programs.clock
+import vtk.app.programs.files
+import vtk.app.programs.paint
+import vtk.app.programs.slides
+import vtk.app.spread
+import vtk.app.programs.word
 
 pub const apps = {
-	'calc':        vtk.AppInfo{
-		name:        'Calc'
-		version:     version
-		icon:        '▦'
-		description: 'Do arithmetic and scientific calculations'
-		category:    'utilities'
-	}
-	'clock':       vtk.AppInfo{
-		name:        'Clock'
-		version:     version
-		icon:        '◷'
-		description: 'View the time and date'
-		category:    'utilities'
-	}
-	'files':       vtk.AppInfo{
-		name:        'Files'
-		version:     version
-		icon:        '▣'
-		description: 'Browse and manage files'
-		category:    'utilities'
-	}
-	'paint':       vtk.AppInfo{
-		name:        'Paint'
-		version:     version
-		icon:        '▧'
-		description: 'Draw and edit artwork'
-		category:    'graphics'
-	}
-	'slides':      vtk.AppInfo{
-		name:        'Slides'
-		version:     version
-		icon:        '▱'
-		description: 'Create and present slide decks'
-		category:    'office'
-	}
-	'spreadsheet': vtk.AppInfo{
-		name:        'Spread'
-		version:     version
-		icon:        '⊞'
-		description: 'Edit spreadsheets and charts'
-		category:    'office'
-	}
-	'word':        vtk.AppInfo{
-		name:        'Word'
-		version:     version
-		icon:        '▤'
-		description: 'Edit Markdown and plain-text documents'
-		category:    'office'
-	}
+	'calc':        calc.app_info
+	'clock':       clock.app_info
+	'files':       files.app_info
+	'paint':       paint.app_info
+	'slides':      slides.app_info
+	'spreadsheet': spread.app_info
+	'word':        word.app_info
 }
 
 pub struct Program {

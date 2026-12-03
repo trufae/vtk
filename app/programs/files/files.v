@@ -17,9 +17,14 @@ struct SortEntry {
 const sort_entries = [SortEntry{'Name', .name}, SortEntry{'Size', .size}, SortEntry{'Type', .kind},
 	SortEntry{'Modified', .date}]
 
-const app_name = 'Files'
-const app_version = '0.1.0'
-const title_prefix = app_name + ' - '
+pub const app_info = vtk.AppInfo{
+	name:        'Files'
+	version:     vtk.version
+	icon:        '▣'
+	description: 'Browse and manage files'
+	category:    'utilities'
+}
+const title_prefix = app_info.name + ' - '
 
 // Shared state is heap allocated once and referenced by every Files window, so
 // any window can read the drag state without module globals.
@@ -715,7 +720,7 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 				+ 'Drag files between folders.\n'
 				+ 'Hold Ctrl to copy or Shift to move.')
 		}
-		.about { app.about_for(p.win, app_name, app_version) }
+		.about { app.about_app_for(p.win, app_info) }
 	}
 	return true
 }

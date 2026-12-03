@@ -229,12 +229,17 @@ pub fn (mut app App) app_menu(x int, y int) {
 		item.data = i
 	}
 	if app.launchers.len > 0 { launchers_menu.menu_separator() }
-	mut terminal_item := launchers_menu.menu_item('Terminal', desktop_action)
+	mut terminal_item := launchers_menu.menu_item(terminal_info.name, desktop_action)
 	terminal_item.data = 3
 	if app.start_programs && !grouped { menu.menu_separator() }
 	menu.menu_item('Run...', run_command_dialog)
 	mut settings := menu.menu_item('Settings...', desktop_action)
 	settings.data = 1
+	if info := app.desktop_info {
+		menu.menu_item('About ${info.name}', fn [info] (mut _ Ctl, mut app App) {
+			app.about_app_for(none, info)
+		})
+	}
 	mut quit := menu.menu_item('Quit', desktop_action)
 	quit.data = 2
 	app.show_menu(menu, x, y)

@@ -5,8 +5,13 @@ import math
 import vtk
 import vtk.app.programs.common
 
-const app_name = 'VtkCalc'
-const app_version = '0.1.0'
+pub const app_info = vtk.AppInfo{
+	name:        'Calc'
+	version:     vtk.version
+	icon:        '▦'
+	description: 'Do arithmetic and scientific calculations'
+	category:    'utilities'
+}
 // Narrower windows would hide the rightmost keypad column.
 const key_width = 7
 const window_width = key_width * 4 + 5 // four keys, three dividers, two borders
@@ -232,7 +237,7 @@ fn menu_action(mut c vtk.Ctl, mut app vtk.App) {
 			app.invalidate()
 		}
 		.help { app.msgbox_for(calc.window, 'Calculator keys', help_text) }
-		.about { app.about_for(calc.window, app_name, app_version) }
+		.about { app.about_app_for(calc.window, app_info) }
 		.quit { app.close(mut calc.window) }
 	}
 }

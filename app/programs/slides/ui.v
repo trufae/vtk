@@ -7,13 +7,18 @@ import os
 import vtk
 import vtk.app.programs.common
 
+pub const app_info = vtk.AppInfo{
+	name:        'Slides'
+	version:     vtk.version
+	icon:        '▱'
+	description: 'Create and present slide decks'
+	category:    'office'
+}
+
 const application_id = 'vtk.slides'
 
 const recent_scope = 'slides'
 
-const app_name = 'VtkSlides'
-
-const app_version = '0.1.0'
 
 const thumbnail_height = 12
 
@@ -629,7 +634,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 			deck.editor.redo()
 			app.invalidate()
 		}
-		.about { app.about_for(deck.window, app_name, app_version) }
+		.about { app.about_app_for(deck.window, app_info) }
 		.help {
 			app.msgbox_for(deck.window, 'VTK Slides',
 				'Edit slides as Markdown. **bold**, *italic*, `code`, lists, tables and images are rendered in previews and presentations.\n\nShape blocks:\n```slide\nrect 10 10 40 30 #59adff\nline 10 80 90 80 #ffd114\ncircle 75 25 10 #79c942\n```\n\nCoordinates are percentages of the slide. Shapes accept #rrggbb or named colors.\n\nChart blocks:\n```chart columns|Revenue\n|Q1|Q2|Q3|Q4\nRevenue|12|18|15|24\nPlan|10|14|18|20\n```\n\nImages are Markdown image links: ![caption](image.png). PNG and JPEG are decoded.\n\nDecks save as Markdown separated by <!-- slide -->. Speaker notes live below the slide editor and are saved in hidden HTML comments, so they never appear in previews or presentations. File > Settings chooses the presentation transition: none, slide (direction follows next/previous), or fade out/in. F5 presents, F9 toggles the sidebar, Ctrl-E shows source, Ctrl-Shift-N toggles notes.')

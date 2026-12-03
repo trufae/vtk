@@ -465,6 +465,7 @@ pub mut:
 	bar_top          bool
 	bar_clock        bool = true
 	start_programs   bool
+	desktop_info     ?AppInfo
 	keep_running_without_windows bool
 	clock_clicked    ?fn (Event, mut App)
 	window_shadow    bool = true

@@ -6,8 +6,13 @@ import time
 import vtk
 import vtk.app.programs.common
 
-const app_name = 'VtkClock'
-const app_version = '0.1.0'
+pub const app_info = vtk.AppInfo{
+	name:        'Clock'
+	version:     vtk.version
+	icon:        '◷'
+	description: 'View the time and date'
+	category:    'utilities'
+}
 const window_width = 44
 const window_height = 22
 // The dial and the date line must both stay readable, so narrower or shorter
@@ -207,7 +212,7 @@ fn menu_action(mut c vtk.Ctl, mut app vtk.App) {
 	cmd := ClockAction.from(c.data) or { return }
 	match cmd {
 		.help { app.msgbox_for(clock.window, 'Clock keys', help_text) }
-		.about { app.about_for(clock.window, app_name, app_version) }
+		.about { app.about_app_for(clock.window, app_info) }
 		.quit { app.close(mut clock.window) }
 	}
 }

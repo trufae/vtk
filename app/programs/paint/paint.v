@@ -7,8 +7,13 @@ import strconv
 import vtk
 import vtk.app.programs.common
 
-const app_name = 'Paint'
-const app_version = '0.1.0'
+pub const app_info = vtk.AppInfo{
+	name:        'Paint'
+	version:     vtk.version
+	icon:        '▧'
+	description: 'Draw and edit artwork'
+	category:    'graphics'
+}
 const recent_scope = 'paint'
 const tip_names = ['Round', 'Square', 'Diamond', 'Horizontal', 'Vertical']
 const mode_names = ['Draw', 'Paint FG', 'Paint BG', 'Erase']
@@ -288,7 +293,7 @@ fn paint_palette(mut c vtk.Ctl, mut screen vtk.Screen) {
 
 fn update(mut drawing Drawing) {
 	name := if drawing.path == '' { '[Untitled]' } else { os.file_name(drawing.path) }
-	drawing.window.text = name + (if drawing.dirty() { ' *' } else { '' }) + ' - ${app_name}'
+	drawing.window.text = name + (if drawing.dirty() { ' *' } else { '' }) + ' - ${app_info.name}'
 	drawing.mode_picker.value = int(drawing.mode)
 	drawing.tool_picker.value = int(drawing.tool)
 	drawing.fill_toggle.hidden = !drawing.tool.closed_shape()
@@ -705,7 +710,7 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 		.help {
 			app.msgbox_for(drawing.window, 'Paint help', 'D draws, P paints the palette channel, E erases.\nhjkl moves the caret. HJKL paints. +/- resizes the pencil.\nDrag a shape. Fill adds its interior. Esc cancels its preview.\nS selects. Ctrl-C/X/V copy, cut and paste on the active layer.\nPick a color in Select to recolor its foreground or background.\nI types into cells. Esc enters Normal mode.\nPan with arrows or the mouse wheel. 0 returns to the page origin.\nEdit > Page Settings sets dimensions and margins.\nFile > Import loads text or ANSI into a new layer.\nFile > Export offers Canvas, Layer and Selection.\nCtrl-Z/Y undo or redo. F10 opens the menus.')
 		}
-		.about { app.notify('${app_name} ${app_version}', 3000) }
+		.about { app.about_app_for(drawing.window, app_info) }
 	}
 	update(mut drawing)
 	app.set_focus(drawing.canvas)
@@ -835,7 +840,7 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	mut drawing := &Drawing{
 		layers: initial_layers.clone()
 		layer_panel: new_layer_panel()
-		window: app.window(app_name, 78, 23, application_id: 'vtk.paint')
+		window: app.window(app_info.name, 78, 23, application_id: 'vtk.paint')
 		mode_picker: picker(mode_names)
 		tool_picker: picker(tool_names)
 		fill_toggle: vtk.checkbox('Fill', false)

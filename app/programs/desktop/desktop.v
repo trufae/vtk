@@ -11,6 +11,13 @@ import vtk.app.programs.start
 import vtk.app.programs.word
 import vtk.app.spread
 
+pub const app_info = vtk.AppInfo{
+	name:        'VTK Desktop'
+	version:     vtk.version
+	icon:        '▣'
+	description: 'Start the VTK desktop'
+}
+
 fn clock_clicked(event vtk.Event, mut app vtk.App) {
 	if event.button == .left {
 		clock.open_or_raise(mut app)
@@ -33,6 +40,7 @@ pub fn run(mut app vtk.App, options RunOptions) {
 	}
 	defer { session.close() }
 	app.start_programs = true
+	app.desktop_info = app_info
 	app.keep_running_without_windows = true
 	app.ctrl_c = .copy
 	app.native_clipboard = true

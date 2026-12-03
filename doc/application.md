@@ -92,6 +92,11 @@ a dismissible notification. A zero timeout keeps it visible until closed.
 repeating callbacks on the event-loop thread. Save the returned ID for
 `app.cancel_hook(id)`.
 
+Declare your app's details once in a `vtk.AppInfo` record. Pass it to
+`vtk.run_program(args, info, launch)` to support `--app-info`, and to
+`app.about_app_for(owner, info)` to show the same name, version, and
+description in Help → About.
+
 ## Dialogs
 
 Built-in dialogs run a nested event loop until dismissed. With a window as

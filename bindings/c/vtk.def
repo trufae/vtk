@@ -5,6 +5,7 @@ EXPORTS
     vtk_app_run
     vtk_app_quit
     vtk_app_notify
+    vtk_app_info_query
     vtk_app_window
     vtk_window_close
     vtk_box
@@ -42,6 +43,7 @@ EXPORTS
     vtk_control_set_focusable
     vtk_control_set_mouse_capture
     vtk_dialog_choice
+    vtk_dialog_about
     vtk_dialog_color
     vtk_dialog_confirm
     vtk_dialog_list_choice

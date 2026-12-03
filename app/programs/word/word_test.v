@@ -4,6 +4,26 @@ import io.util
 import os
 import vtk
 
+fn test_help_about_uses_the_word_app_details() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	window := app.top_window() or { panic('missing Word window') }
+	help := window.children().filter(it.text == 'Help')[0]
+	mut about := help.children().filter(it.text == 'About')[0]
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing Word About dialog') }
+		assert dialog.text == 'About ${app_info.name}'
+		app.redraw()
+		text := app.snapshot()
+		assert text.contains('${app_info.name} version ${app_info.version}')
+		assert text.contains(app_info.description)
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	about.fire()
+	assert app.top_window() == ?&vtk.Ctl(window)
+}
+
 fn test_canceling_save_as_keeps_the_edit_group_open() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

@@ -14,6 +14,10 @@ typedef struct vtk__Ctl vtk_control;
 typedef struct vtk__Screen vtk_screen;
 typedef void (*vtk_change_callback)(vtk_control *control, void *userdata);
 
+typedef struct vtk_app_info {
+    const char *name, *version, *icon, *description, *category;
+} vtk_app_info;
+
 typedef struct vtk_rect {
     int32_t x, y, width, height;
 } vtk_rect;
@@ -131,6 +135,8 @@ bool vtk_app_free(vtk_app *app);
 bool vtk_app_run(vtk_app *app);
 void vtk_app_quit(vtk_app *app);
 void vtk_app_notify(vtk_app *app, const char *text, int32_t timeout_ms);
+/* Prints metadata and returns true for --app-info. Pass args after argv[0]. */
+bool vtk_app_info_query(const vtk_app_info *info, int32_t argc, const char *const *argv);
 
 /* Text inputs are copied. NULL text is treated as an empty string. */
 /* Controls belong to their window. Handles expire when it closes or run ends. */
@@ -205,6 +211,7 @@ void vtk_screen_fill(vtk_screen *screen, vtk_rect rect, uint32_t glyph, int32_t 
  * Text and file dialogs return -1 on cancellation, otherwise the full UTF-8 byte
  * length. If the result is at least capacity, the buffer could not hold it. */
 void vtk_dialog_message(vtk_app *app, vtk_control *owner, const char *title, const char *message);
+void vtk_dialog_about(vtk_app *app, vtk_control *owner, const vtk_app_info *info);
 bool vtk_dialog_confirm(vtk_app *app, vtk_control *owner, const char *title, const char *message);
 int64_t vtk_dialog_prompt(vtk_app *app, vtk_control *owner, const char *title, const char *message,
     const char *initial, char *buffer, size_t capacity);

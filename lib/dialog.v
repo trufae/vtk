@@ -1,7 +1,6 @@
 module vtk
 
 import math
-import v.vmod
 
 pub enum ModalScope {
 	window
@@ -192,8 +191,13 @@ pub fn (mut app App) msgbox(title string, text string) {
 
 // about_for shows the application version, VTK version, and author.
 pub fn (mut app App) about_for(owner ?&Ctl, name string, version string) {
-	vtk_version := if manifest := vmod.decode(@VMOD_FILE) { manifest.version } else { 'unknown' }
-	app.msgbox_for(owner, 'About ${name}', '${name} version ${version}\nVTK version ${vtk_version}\nAuthor: pancake')
+	app.about_app_for(owner, AppInfo{ name: name, version: version })
+}
+
+// about_app_for shows the details declared by the application.
+pub fn (mut app App) about_app_for(owner ?&Ctl, info AppInfo) {
+	description := if info.description == '' { '' } else { '\n${info.description}' }
+	app.msgbox_for(owner, 'About ${info.name}', '${info.name} version ${info.version}${description}\nVTK version ${version}\nAuthor: pancake')
 }
 
 pub fn (mut app App) confirm_for(owner ?&Ctl, title string, text string) bool {

@@ -374,7 +374,7 @@ fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
 		dialog := app.top_window() or { panic('expected an About dialog') }
 		assert dialog.text == 'About Terminal' && same_ctl(dialog.modal_owner, new_window)
 		app.redraw()
-		assert app.snapshot().contains('Terminal version ${terminal_app_version}')
+		assert app.snapshot().contains('${terminal_info.name} version ${terminal_info.version}')
 		app.dispatch(Event{key: int(Key.enter)})
 	})
 	app.dispatch(Event{key: int(Key.enter)})

@@ -85,7 +85,8 @@ fn test_files_menubar_dispatches_window_edit_view_and_help_actions() ! {
 		assert dialog.text == 'About Files'
 		app.redraw()
 		text := app.snapshot()
-		assert text.contains('Files version ${app_version}')
+		assert text.contains('${app_info.name} version ${app_info.version}')
+		assert text.contains(app_info.description)
 		assert text.contains('VTK version ')
 		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	})
