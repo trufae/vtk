@@ -15,6 +15,13 @@ to make several changes one undo step. Use `set_text(text)` to load new
 contents and reset selection and undo history. It can load read-only controls
 and skips edit validation and the `changed` callback.
 
+Use `edit_state()` to inspect a control's undo history. To share text and undo
+history, create a buffer with `vtk.new_edit(text)` and attach it with
+`control.set_edit(buffer)`. In a `changed` callback, call `set_edit` on the other
+views to refresh their text and selection while preserving history. An editor
+whose text differs from its buffer rejects edits and undo/redo. Use `set_text`
+to load replacement text, including when migrating direct text assignments.
+
 Multiline and Markdown controls expose three wrapping modes:
 
 ```v

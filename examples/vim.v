@@ -9,9 +9,8 @@ struct Buffer {
 mut:
 	id      int
 	path    string
-	text    string
 	saved   string
-	history &vtk.Edit = &vtk.Edit{}
+	edit    &vtk.Edit @[required]
 }
 
 @[heap]
@@ -47,20 +46,17 @@ fn buffer_open(mut editor Editor, path string, mut app vtk.App) ?&Buffer {
 	} else {
 		''
 	}
-	mut buffer := &Buffer{ id: editor.buffers.len + 1, path: path, text: text, saved: text }
+	mut buffer := &Buffer{ id: editor.buffers.len + 1, path: path, edit: vtk.new_edit(text), saved: text }
 	editor.buffers << buffer
 	return buffer
 }
 
 fn pane_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut pane := c.context[Pane]() or { return }
-	pane.buffer.text = c.text
 	for mut other in pane.editor.panes {
 		p := other.context[Pane]() or { continue }
 		if other != &c && p.buffer == pane.buffer {
-			other.text = c.text
-			other.cursor = vtk.clamp(other.cursor, 0, c.text.len)
-			other.anchor = -1
+			other.set_edit(pane.buffer.edit)
 		}
 	}
 	status(mut pane.editor, &c)
@@ -102,8 +98,8 @@ fn write_buffer(mut c vtk.Ctl, path string, force bool, mut app vtk.App) bool {
 
 fn make_pane(mut editor Editor, buffer &Buffer) &vtk.Ctl {
 	mut pane := &Pane{ editor: editor, buffer: buffer }
-	mut c := vtk.markdown(buffer.text)
-	c.edit = buffer.history
+	mut c := vtk.markdown('')
+	c.set_edit(buffer.edit)
 	c.set_context(pane)
 	c.markdown_mode(.source)
 	c.set_wrap_mode(.none)
@@ -227,8 +223,7 @@ fn command(mut c vtk.Ctl, source string, mut app vtk.App) {
 				buffer = buffer_open(mut editor, arg, mut app) or { return }
 			}
 			pane.buffer = buffer
-			c.text = buffer.text
-			c.edit = buffer.history
+			c.set_edit(buffer.edit)
 			c.cursor = 0
 			c.anchor = -1
 			c.top = 0
@@ -241,7 +236,7 @@ fn command(mut c vtk.Ctl, source string, mut app vtk.App) {
 			}
 		}
 		'ls', 'buffers' {
-			app.msgbox_for(editor.window, 'Buffers', editor.buffers.map('${it.id} ${it.path}${if it.text != it.saved {
+			app.msgbox_for(editor.window, 'Buffers', editor.buffers.map('${it.id} ${it.path}${if it.edit.text() != it.saved {
 				' [+]'
 			} else {
 				''
@@ -336,7 +331,7 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 	mut editor := w.context[Editor]() or { return true }
 	if editor.force_close { return true }
-	if editor.buffers.any(it.text != it.saved) {
+	if editor.buffers.any(it.edit.text() != it.saved) {
 		app.notify('Unsaved buffers; use :w or :qa!', 2500)
 		return false
 	}

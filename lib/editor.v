@@ -45,6 +45,7 @@ pub:
 @[heap]
 pub struct Edit {
 mut:
+	text     string
 	undo     []Change
 	redo     []Change
 	revision u64
@@ -54,16 +55,32 @@ mut:
 	group_anchor int
 }
 
-pub fn (mut edit Edit) reset() {
-	edit = Edit{revision: edit.revision + 1}
+// new_edit creates a shareable editor buffer with empty undo and redo history.
+pub fn new_edit(text string) &Edit {
+	return &Edit{text: text}
+}
+
+pub fn (edit &Edit) text() string { return edit.text }
+
+pub fn (c &Ctl) edit_state() &Edit { return c.edit }
+
+fn (mut edit Edit) reset(text string) {
+	edit = Edit{text: text, revision: edit.revision + 1}
+}
+
+// set_edit attaches or refreshes a shared buffer without resetting its history.
+pub fn (mut c Ctl) set_edit(edit &Edit) {
+	if c.destroyed || c.kind !in [.entry, .multiline, .markdown] { return }
+	c.edit = edit
+	c.load_text(edit.text)
 }
 
 pub fn entry(text string, byte_limit int) &Ctl {
-	return &Ctl{ kind: .entry, text: text, byte_limit: max(0, byte_limit), cursor: text.len, expand: true, focusable: true }
+	return &Ctl{ kind: .entry, text: text, edit: new_edit(text), byte_limit: max(0, byte_limit), cursor: text.len, expand: true, focusable: true }
 }
 
 pub fn multiline(text string) &Ctl {
-	return &Ctl{ kind: .multiline, text: text, expand: true, focusable: true }
+	return &Ctl{ kind: .multiline, text: text, edit: new_edit(text), expand: true, focusable: true }
 }
 
 pub fn (c &Ctl) selection() (int, int) {
@@ -72,7 +89,7 @@ pub fn (c &Ctl) selection() (int, int) {
 }
 
 pub fn (mut c Ctl) begin_edit_group() {
-	if c.edit.grouping { return }
+	if c.edit.grouping || c.text != c.edit.text { return }
 	c.edit.grouping = true
 	c.edit.group_text = c.text
 	c.edit.group_cursor = c.cursor
@@ -80,17 +97,24 @@ pub fn (mut c Ctl) begin_edit_group() {
 }
 
 pub fn (mut c Ctl) end_edit_group() {
-	if !c.edit.grouping { return }
+	if !c.edit.grouping || c.text != c.edit.text { return }
 	c.edit.grouping = false
 	if c.text != c.edit.group_text {
 		c.edit.undo << Change{0, c.edit.group_text, c.text, c.edit.group_cursor, c.edit.group_anchor, c.cursor}
 	}
+	c.edit.group_text = ''
+}
+
+fn (mut c Ctl) update_edit_text(text string) {
+	c.text = text
+	c.edit.text = text
+	c.edit.revision++
 }
 
 // replace_range validates byte boundaries and byte limits before mutation.
 // The result reports whether an edit occurred; read-only editors are inert.
 pub fn (mut c Ctl) replace_range(from int, to int, text string) bool {
-	if c.readonly || from < 0 || to < from || to > c.text.len || boundary(c.text, from) != from || boundary(c.text, to) != to {
+	if c.readonly || c.text != c.edit.text || from < 0 || to < from || to > c.text.len || boundary(c.text, from) != from || boundary(c.text, to) != to {
 		return false
 	}
 	mut insertion := text
@@ -110,8 +134,7 @@ pub fn (mut c Ctl) replace_range(from int, to int, text string) bool {
 		c.edit.undo << Change{from, before, insertion, c.cursor, c.anchor, from + insertion.len}
 	}
 	c.edit.redo = []
-	c.edit.revision++
-	c.text = c.text[..from] + insertion + c.text[to..]
+	c.update_edit_text(c.text[..from] + insertion + c.text[to..])
 	c.cursor = from + insertion.len
 	c.anchor = -1
 	c.scroll_hold = false
@@ -126,28 +149,26 @@ pub fn (mut c Ctl) replace_selection(text string) bool {
 
 pub fn (mut c Ctl) undo() bool {
 	c.end_edit_group()
-	if c.readonly || c.edit.undo.len == 0 { return false }
+	if c.readonly || c.text != c.edit.text || c.edit.undo.len == 0 { return false }
 	change := c.edit.undo.last()
 	c.edit.undo.delete_last()
-	c.text = c.text[..change.at] + change.before + c.text[change.at + change.after.len..]
-	c.cursor = change.cursor
-	c.anchor = change.anchor
+	c.update_edit_text(c.text[..change.at] + change.before + c.text[change.at + change.after.len..])
+	c.cursor = boundary(c.text, clamp(change.cursor, 0, c.text.len))
+	c.anchor = if change.anchor < 0 { -1 } else { boundary(c.text, clamp(change.anchor, 0, c.text.len)) }
 	c.edit.redo << change
-	c.edit.revision++
 	c.scroll_hold = false
 	c.fire()
 	return true
 }
 
 pub fn (mut c Ctl) redo() bool {
-	if c.readonly || c.edit.redo.len == 0 { return false }
+	if c.readonly || c.text != c.edit.text || c.edit.redo.len == 0 { return false }
 	change := c.edit.redo.last()
 	c.edit.redo.delete_last()
-	c.text = c.text[..change.at] + change.after + c.text[change.at + change.before.len..]
+	c.update_edit_text(c.text[..change.at] + change.after + c.text[change.at + change.before.len..])
 	c.cursor = change.after_cursor
 	c.anchor = -1
 	c.edit.undo << change
-	c.edit.revision++
 	c.scroll_hold = false
 	c.fire()
 	return true

@@ -150,12 +150,12 @@ pub mut:
 	mouse_capture bool
 	controls      int         = window_default_controls
 	cursor_shape  CursorShape = .bar
-	edit          &Edit = &Edit{}
 	md            Markdown
 	vim           Vim
 	table         Table
 	chart         Chart
 mut:
+	edit          &Edit = &Edit{}
 	callback_context ?ControlContext
 	prepare_submenu ?Callback
 	menu_shortcut string
@@ -353,6 +353,11 @@ pub fn (c &Ctl) owner_window() ?&Ctl {
 }
 
 pub fn (mut c Ctl) set_text(text string) {
+	c.edit.reset(text)
+	c.load_text(text)
+}
+
+fn (mut c Ctl) load_text(text string) {
 	cursor := boundary(text, clamp(c.cursor, 0, text.len))
 	changed := c.text != text || cursor != c.cursor || (c.anchor >= 0 && c.anchor != c.cursor)
 	mut paint_only := c.kind in [.entry, .multiline, .markdown]
@@ -367,7 +372,6 @@ pub fn (mut c Ctl) set_text(text string) {
 	c.text = text
 	c.cursor = cursor
 	c.anchor = -1
-	c.edit.reset()
 	if !changed { return }
 	if paint_only { c.invalidate_paint() } else { c.invalidate() }
 }

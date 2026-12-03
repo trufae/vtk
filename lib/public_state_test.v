@@ -116,8 +116,8 @@ fn test_render_and_history_snapshots_do_not_expose_mutable_storage() {
 	assert terminal.has_exited()
 	mut editor := entry('', 0)
 	assert editor.replace_selection('A')
-	mut undo := editor.edit.undo_changes()
+	mut undo := editor.edit_state().undo_changes()
 	undo.clear()
-	assert editor.edit.undo_changes().len == 1 && editor.edit.revision_number() == 1
-	assert editor.undo() && editor.edit.redo_changes().len == 1
+	assert editor.edit_state().undo_changes().len == 1 && editor.edit_state().revision_number() == 1
+	assert editor.undo() && editor.edit_state().redo_changes().len == 1
 }

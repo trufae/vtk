@@ -37,7 +37,7 @@ mut:
 }
 
 pub fn markdown(text string) &Ctl {
-	return &Ctl{ kind: .markdown, text: text, expand: true, focusable: true }
+	return &Ctl{ kind: .markdown, text: text, edit: new_edit(text), expand: true, focusable: true }
 }
 
 pub fn (mut c Ctl) markdown_mode(mode MarkdownMode) {
@@ -306,7 +306,7 @@ fn task_offset(line string) int {
 }
 
 pub fn (mut c Ctl) toggle_task(at int) bool {
-	if !c.md.task_interactive { return false }
+	if !c.md.task_interactive || c.text != c.edit.text { return false }
 	rows := c.markdown_rows()
 	mut task := -1
 	for row in rows {
@@ -323,8 +323,7 @@ pub fn (mut c Ctl) toggle_task(at int) bool {
 	after := if c.text[task] == ` ` { 'x' } else { ' ' }
 	c.edit.undo << Change{task, c.text[task..task + 1], after, c.cursor, c.anchor, c.cursor}
 	c.edit.redo = []
-	c.edit.revision++
-	c.text = c.text[..task] + after + c.text[task + 1..]
+	c.update_edit_text(c.text[..task] + after + c.text[task + 1..])
 	c.fire()
 	return true
 }

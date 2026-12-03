@@ -48,7 +48,42 @@ fn test_edit_reset_releases_old_group_and_history_storage() {
 	assert c.undo() && c.redo()
 	c.set_text('loaded')
 	assert c.edit.undo.cap == 0 && c.edit.redo.cap == 0 && c.edit.group_text == ''
+	assert !c.undo() && !c.redo() && c.text == 'loaded'
 	assert history.len == 1 && history[0].before == 'before' && history[0].after == 'after'
+}
+
+fn test_shared_editor_refresh_keeps_text_and_history_together() {
+	buffer := new_edit('')
+	mut first := multiline('')
+	mut second := multiline('')
+	first.set_edit(buffer)
+	second.set_edit(buffer)
+	assert first.replace_selection('long text')
+	assert !second.undo() && !second.replace_selection('stale')
+	second.set_edit(buffer)
+	assert second.text == 'long text' && second.undo()
+	assert !first.redo()
+	first.set_edit(buffer)
+	assert first.text == '' && first.redo()
+	other := new_edit('é')
+	first.set_edit(other)
+	assert first.text == 'é' && first.cursor == 'é'.len && !first.undo()
+	first.set_edit(buffer)
+	assert first.text == 'long text' && first.undo()
+}
+
+fn test_direct_editor_text_assignment_rejects_stale_undo_and_redo() {
+	mut field := entry('', 0)
+	assert field.replace_selection('long text')
+	field.text = 'short'
+	assert !field.undo() && field.text == 'short'
+	field.set_edit(field.edit_state())
+	assert field.undo()
+	field.text = 'other'
+	assert !field.redo() && field.text == 'other'
+	field.set_text('new')
+	assert field.replace_range(0, 3, 'ok') && field.undo()
+	assert field.text == 'new'
 }
 
 fn test_event_loop_disposes_closed_windows_without_a_second_cleanup_call() {
