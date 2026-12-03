@@ -405,6 +405,7 @@ pub fn (c &Ctl) invalidate() {
 }
 
 pub fn (mut c Ctl) fire() {
+	if c.kind in [.button, .toolbutton] && !c.visible() { return }
 	mut app := c.root().app or { return }
 	if f := c.changed {
 		app.dirty = true

@@ -180,7 +180,7 @@ pub fn (mut app App) msgbox_for(owner ?&Ctl, title string, text string) {
 	row.add(mut ok)
 	body.add(mut row)
 	mut w := app.dialog(title, mut body)
-	w.default_button = ok
+	app.set_default_button(mut w, ok)
 	app.set_focus(ok)
 	app.modal_for(mut w, owner)
 	app.destroy_ctl(mut w)
@@ -206,7 +206,7 @@ pub fn (mut app App) confirm_for(owner ?&Ctl, title string, text string) bool {
 	row.add(mut no)
 	body.add(mut row)
 	mut w := app.dialog(title, mut body)
-	w.default_button = yes
+	app.set_default_button(mut w, yes)
 	app.set_focus(no)
 	result := app.modal_for(mut w, owner) == 1
 	app.destroy_ctl(mut w)
@@ -231,7 +231,7 @@ pub fn (mut app App) prompt_for(owner ?&Ctl, title string, text string, initial 
 	row.add(mut cancel)
 	body.add(mut row)
 	mut w := app.dialog(title, mut body)
-	w.default_button = ok
+	app.set_default_button(mut w, ok)
 	app.set_focus(field)
 	accepted := app.modal_for(mut w, owner) == 1
 	result := field.text
@@ -444,7 +444,7 @@ pub fn (mut app App) color_pick(owner ?&Ctl, title string, rgb int) ?int {
 	row.add(mut cancel)
 	body.add(mut row)
 	mut w := app.dialog(title, mut body)
-	w.default_button = ok
+	app.set_default_button(mut w, ok)
 	accepted := app.modal_for(mut w, owner) == 1
 	result := r.value << 16 | g.value << 8 | b.value
 	app.destroy_ctl(mut w)

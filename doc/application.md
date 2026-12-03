@@ -136,7 +136,9 @@ editor keeps five paths in `vtk.ini`, and Files shows the combined list.
 
 For a custom dialog, build a control subtree and pass it to
 `app.dialog(title, mut body)`. Register a default button with
-`app.set_default_button(mut dialog, button)`. A button callback can set
+`app.set_default_button(mut dialog, button)`. The target must be a button or
+toolbutton in the dialog. Enter activates it only while visible and enabled.
+A button callback can set
 `dialog.dialog_result` and close the dialog. `app.modal_for` returns that
 result when the dialog closes.
 

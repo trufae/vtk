@@ -161,7 +161,7 @@ pub fn (mut app App) date_pick(owner ?&Ctl, title string, initial time.Time) ?ti
 	body.add(mut picker)
 	body.add(mut row)
 	mut w := app.dialog(title, mut body)
-	w.default_button = ok
+	app.set_default_button(mut w, ok)
 	app.set_focus(picker)
 	accepted := app.modal_for(mut w, owner) == 1
 	result := picker.date()

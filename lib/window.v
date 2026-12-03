@@ -197,8 +197,10 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 }
 
 pub fn (mut app App) set_default_button(mut w Ctl, button ?&Ctl) bool {
-	if w.kind != .window || !same_app(w.app, &app) { return false }
-	if button != none && !w.contains_ctl(button) { return false }
+	if w.kind != .window || w.closed || !same_app(w.app, &app) { return false }
+	if target := button {
+		if target.kind !in [.button, .toolbutton] || !w.contains_ctl(target) { return false }
+	}
 	w.default_button = button
 	app.dirty = true
 	return true

@@ -159,7 +159,8 @@ identical reports before invoking the callback.
 
 Use widget methods for changes. `set_value`, `replace_selection`, `undo`,
 `redo`, and `toggle_task` notify `changed` when an attached control's state
-changes. Use `fire()` to invoke `changed` directly. Detached controls can be
+changes. Use `fire()` to invoke `changed` directly. Buttons and toolbuttons
+must be visible and enabled to fire. Detached controls can be
 initialized without an app. Attachment starts callback delivery for future
 changes.
 

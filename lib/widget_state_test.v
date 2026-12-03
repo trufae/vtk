@@ -79,7 +79,7 @@ fn test_dialog_result_and_default_button_preserve_callback_associations() {
 	body.add(mut accept)
 	body.add(mut associated)
 	mut dialog := app.dialog('Default button', mut body)
-	dialog.default_button = accept
+	assert app.set_default_button(mut dialog, accept)
 	dialog.link = associated
 	app.set_focus(field)
 	app.after(0, fn [dialog, associated, accept] (mut app App) {

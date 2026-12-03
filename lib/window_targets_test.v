@@ -40,6 +40,40 @@ fn test_window_actions_reject_widget_targets_before_mutation() {
 	}
 }
 
+fn test_default_button_respects_visibility_and_enabled_state() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut window := app.window('Default', 30, 8)
+	mut field := entry('', 0)
+	mut row := button_bar()
+	mut action := button('Apply')
+	action.changed = fn (mut c Ctl, mut _ App) { c.data++ }
+	window.add(mut field)
+	window.add(mut row)
+	row.add(mut action)
+	app.set_focus(field)
+	assert app.set_default_button(mut window, action)
+	assert !app.set_default_button(mut window, field)
+	assert !app.set_default_button(mut window, window)
+	assert window.get_default_button() == ?&Ctl(action)
+	enter := Event{key: int(Key.enter)}
+	action.disabled = true
+	app.dispatch(enter)
+	action.fire()
+	assert action.data == 0
+	action.disabled = false
+	action.hidden = true
+	app.dispatch(enter)
+	assert action.data == 0
+	action.hidden = false
+	row.disabled = true
+	app.dispatch(enter)
+	assert action.data == 0
+	row.disabled = false
+	app.dispatch(enter)
+	assert action.data == 1
+}
+
 fn test_modal_requests_reject_nonwindow_owners_and_dependency_cycles() {
 	mut app := new_app()
 	defer { app.fini() }
