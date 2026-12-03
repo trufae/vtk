@@ -1,0 +1,9 @@
+prefix=${pcfiledir}/../..
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: VTK
+Description: Vorland Toolkit
+Version: @version@
+Libs: -L${libdir} -lvtk @rpath@
+Cflags: -I${includedir}

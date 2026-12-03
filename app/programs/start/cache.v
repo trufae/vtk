@@ -78,10 +78,8 @@ fn discover_programs(path_list string, cache_path string) []Program {
 	paths := candidates(path_list)
 	mut programs := []Program{cap: paths.len}
 	for path in paths {
-		info := cached[path] or {
-			changed = true
-			read_info(path)
-		}
+		info := read_info(path)
+		changed = changed || cached[path] != info
 		programs << Program{ info: info, command: [path] }
 	}
 	if changed || cached.len != paths.len {

@@ -45,7 +45,23 @@ Run `make shared` to build the bundled launchers and a library in
 `VTK_LIB_DIR` at `build/shared` to use that build. Run `make test-shared`
 to run the C and V link tests against it.
 
-## Link your own C program
+## Link with pkg-config
+
+Run `make install PREFIX="$HOME/.local"`, then add the package directory to
+`PKG_CONFIG_PATH` when using a non-system prefix.
+
+```sh
+export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+cc my-app.c $(pkg-config --cflags --libs vtk) -o my-app
+```
+
+With r2pm, `r2pm -r pkg-config --cflags --libs vtk` looks up the installed
+package. In a V C binding, add `#pkgconfig vtk` and `#include <vtk.h>` to
+consume the same flags. For Vala, use them when compiling and linking the C
+generated from your Vala source and bindings. On Windows, keep the installed
+`bin` directory on `PATH` so clients can load `vtk.dll`.
+
+## Link your own C program from a checkout or SDK
 
 Include `vtk.h` in your C source. Set `VTK_DIR` to the absolute path of the
 unpacked SDK or the VTK checkout. Set `VTK_LIB_DIR` to the directory for your

@@ -34,7 +34,7 @@ fn fixture_executable(directory string, name string) !string {
 	return path
 }
 
-fn test_menu_cache_reuses_metadata_and_tracks_effective_path() ! {
+fn test_menu_cache_refreshes_metadata_and_tracks_effective_path() ! {
 	directory := util.temp_dir(pattern: 'vtk-path-')!
 	defer { os.rmdir_all(directory) or {} }
 	first := os.join_path(directory, 'first = here')
@@ -69,13 +69,14 @@ fn test_menu_cache_reuses_metadata_and_tracks_effective_path() ! {
 	assert programs[0].command == [primary]
 	saved := os.read_file(cache)!
 	os.write_file(primary + '.vtk-app', vtk.AppInfo{ name: 'Edited' }.encode())!
-	assert load(config, cache, path_list).programs.filter(it.bundled == '') == programs
-	assert os.read_file(cache)! == saved
+	updated := load(config, cache, path_list).programs.filter(it.bundled == '')
+	assert updated[0].info.name == 'Edited'
+	assert os.read_file(cache)! != saved
 
 	added := fixture_executable(first, 'vtk-new-tool')!
 	os.write_file(added + '.vtk-app', 'invalid')!
 	assert load(config, cache, path_list).programs.filter(it.bundled == '').map(it.info.name) ==
-		['Example', 'New Tool']
+		['Edited', 'New Tool']
 	swapped := load(config, cache, [second, first].join(os.path_delimiter)).programs.filter(it.bundled == '')
 	assert swapped[0].info.name == 'Alternate'
 	assert swapped[0].command == [alternate]

@@ -51,7 +51,14 @@ VTK_LIBRARY = $(BUILD_DIR)/$(VTK_LIB_NAME)
 VTK_SHARED_LIBRARY = $(SHARED_DIR)/$(VTK_LIB_NAME)
 VTK_SHARED_BINARIES = $(addsuffix $(VTK_TEST_EXE),$(addprefix $(SHARED_DIR)/vtk-,$(SHARED_PROGRAMS)))
 VTK_DESKTOP_LAUNCHER = $(SHARED_DIR)/vtk-desktop$(VTK_TEST_EXE)
-VTK_INSTALL_BIN = $(DESTDIR)$(PREFIX)/bin
+VTK_INSTALL_PREFIX = $(DESTDIR)$(PREFIX)
+VTK_INSTALL_BIN = $(VTK_INSTALL_PREFIX)/bin
+VTK_INSTALL_LIB = $(VTK_INSTALL_PREFIX)/lib
+VTK_PC = $(BUILD_DIR)/vtk.pc
+VTK_VERSION = $(shell sed -n "s/^[[:space:]]*version: '\([^']*\)'.*/\1/p" v.mod)
+ifneq ($(OS),Windows_NT)
+VTK_PC_RPATH = -Wl,-rpath,$${libdir}
+endif
 
 all: $(BINARIES) vml
 
@@ -63,13 +70,25 @@ $(VTK_LIBRARY): $(C_BINDINGS) $(VTK_LIB_INPUTS) $(SOURCES) Makefile
 
 shared: $(VTK_SHARED_BINARIES)
 
-install: shared
-	install -d "$(VTK_INSTALL_BIN)"
+install: shared $(VTK_PC)
+	install -d "$(VTK_INSTALL_BIN)" "$(VTK_INSTALL_LIB)/pkgconfig" "$(VTK_INSTALL_PREFIX)/include"
 	install -m 755 "$(VTK_DESKTOP_LAUNCHER)" "$(VTK_INSTALL_BIN)/vtk$(VTK_TEST_EXE)"
+ifeq ($(OS),Windows_NT)
 	install -m 755 "$(VTK_SHARED_LIBRARY)" "$(VTK_INSTALL_BIN)"
+	install -m 644 "$(SHARED_DIR)/libvtk.dll.a" "$(VTK_INSTALL_LIB)"
+else
+	install -m 755 "$(VTK_SHARED_LIBRARY)" "$(VTK_INSTALL_LIB)"
+	ln -sf "../lib/$(VTK_LIB_NAME)" "$(VTK_INSTALL_BIN)/$(VTK_LIB_NAME)"
+endif
+	install -m 644 include/vtk.h "$(VTK_INSTALL_PREFIX)/include"
+	install -m 644 "$(VTK_PC)" "$(VTK_INSTALL_LIB)/pkgconfig"
 	@set -e; for launcher in $(filter-out $(VTK_DESKTOP_LAUNCHER),$(VTK_SHARED_BINARIES)); do \
 		install -m 755 "$$launcher" "$(VTK_INSTALL_BIN)"; \
 	done
+
+$(VTK_PC): vtk.pc.in v.mod Makefile
+	@mkdir -p "$(@D)"
+	sed -e 's|@version@|$(VTK_VERSION)|' -e 's|@rpath@|$(VTK_PC_RPATH)|' "$<" > "$@"
 
 ifeq ($(OS),Windows_NT)
 $(VTK_SHARED_EXPORTS): bindings/c/vtk.def Makefile

@@ -94,9 +94,10 @@ library in the same directory as the launchers. On Windows the launchers
 have an `.exe` extension.
 
 Run `make install PREFIX="$HOME/.local"` to install the shared launchers and
-library in `$HOME/.local/bin`. The installed desktop command is `vtk`
-(`vtk.exe` on Windows). `PREFIX` defaults to `/usr/local` and `DESTDIR` can
-stage the installation.
+library. The installed desktop command is `vtk` (`vtk.exe` on Windows).
+The install also provides `vtk.h` and a `vtk.pc` file for
+[linking against VTK](c-api.md#link-with-pkg-config). `PREFIX` defaults to
+`/usr/local` and `DESTDIR` can stage the installation.
 
 Run a bundled launcher from a Terminal window inside VTK to open its app
 in the existing desktop. File arguments are resolved from the launching
@@ -130,11 +131,8 @@ An empty `[programs]` section leaves Terminal under **Programs → Utilities**.
 When `~/.vtk-desktop.ini` exists, the desktop skips PATH discovery. A file
 without a `[programs]` section uses the bundled applications. With no
 configuration file, the desktop scans PATH for executable names beginning with
-`vtk-` and caches their metadata in `~/.vtk-menu.ini`. It reuses metadata for
-the same executable paths and updates the cache as entries appear, disappear,
-or resolve to a different PATH directory. Delete the cache to refresh metadata
-for an executable that stayed in place. `./build/start` prints the catalog
-using the same configuration and cache.
+`vtk-` and refreshes the metadata in `~/.vtk-menu.ini` when you start the
+desktop. `./build/start` prints the catalog using the same configuration.
 
 Bundled applications accept `--app-info` to print their metadata without
 starting the interface. Each bundled app declares its own `vtk.AppInfo`
@@ -177,11 +175,7 @@ and append `.vtk-plugin.so` on Linux, `.vtk-plugin.dylib` on macOS, or
 pairs with `vtk-3d.exe.vtk-plugin.dll` on Windows. The desktop uses the
 plugin when launching the command and passes it the command's arguments.
 
-Without a `[programs]` section, the desktop lists the bundled apps and adds
-executable programs with a `vtk` prefix found on `PATH`. The hyphen after
-`vtk` is optional, so `vtk3d` and `vtk-3d` are treated as the same entry
-and the first match wins. Windows discovery looks for `.exe` files.
-For example, `vtk-system-monitor` appears as **System Monitor**.
+Windows discovery looks for `vtk-*.exe` launchers.
 
 For declarative layouts, run `make vml`. The compiler at `./build/vmlc`
 turns a `.vml` file such as `dialog.vml` into a V file with a
