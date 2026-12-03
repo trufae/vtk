@@ -100,6 +100,22 @@ gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
   returns, or the app is freed. `vtk_app_free` returns `false` during the
   loop or a callback.
 
+## Desktop plugins
+
+A desktop plugin is a dynamic library linked against the same shared VTK
+library as `vtk-desktop`. Export `vtk_plugin_open_v1` with the signature of
+`vtk_plugin_open_v1_fn` in `vtk.h`. The desktop calls it on the main thread
+with its app handle, the configured arguments, and the working directory.
+The arguments and directory are UTF-8 strings borrowed for the call.
+
+Create windows with the supplied app handle. The desktop owns the handle and
+its event loop. Use `vtk_window_close` to close your window and
+`vtk_window_on_destroy` to release callback state, including during desktop
+shutdown. Report startup errors with `vtk_app_notify`.
+
+Add the library with [an `@plugin` entry](getting-started.md#run-the-included-apps-and-examples)
+in `~/.vtk-desktop.ini`.
+
 ## Draw a canvas and handle input
 
 Add a canvas to a window with `vtk_canvas`. During the paint callback, use

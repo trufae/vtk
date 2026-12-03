@@ -6,8 +6,9 @@ import vtk
 @[heap]
 struct CApp {
 mut:
-	app     &vtk.App @[required]
-	in_loop bool
+	app         &vtk.App @[required]
+	borrowed    bool
+	in_loop     bool
 	initialized bool
 }
 
@@ -34,7 +35,7 @@ fn app_free(mut handle CApp) bool {
 	if isnil(&handle) {
 		return true
 	}
-	if handle.in_loop || c_callback_depth > 0 {
+	if handle.borrowed || handle.in_loop || c_callback_depth > 0 {
 		return false
 	}
 	handle.app.fini()
@@ -44,7 +45,7 @@ fn app_free(mut handle CApp) bool {
 
 @[export: 'vtk_app_run']
 fn app_run(mut handle CApp) bool {
-	if handle.in_loop || c_callback_depth > 0 || !handle.app.is_running() {
+	if handle.borrowed || handle.in_loop || c_callback_depth > 0 || !handle.app.is_running() {
 		return false
 	}
 	handle.in_loop = true
@@ -55,7 +56,7 @@ fn app_run(mut handle CApp) bool {
 
 @[export: 'vtk_app_quit']
 fn app_quit(mut handle CApp) {
-	handle.app.quit()
+	if !handle.borrowed { handle.app.quit() }
 }
 
 @[export: 'vtk_app_notify']

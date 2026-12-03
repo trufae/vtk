@@ -24,20 +24,27 @@ pub fn register(mut app vtk.App) {
 	}
 }
 
-pub fn run() {
+pub type PluginLauncher = fn (string, []string, string) !
+
+@[params]
+pub struct RunOptions {
+pub:
+	plugin ?PluginLauncher
+}
+
+pub fn run(mut app vtk.App, options RunOptions) {
 	if common.forward_launch('desktop', []) { return }
 	mut session := common.start_desktop_session() or {
 		eprintln(err)
 		return
 	}
 	defer { session.close() }
-	mut app := vtk.new_app()
 	app.start_programs = true
 	app.keep_running_without_windows = true
 	app.ctrl_c = .copy
 	app.native_clipboard = true
-	common.run(mut app, fn [session] (mut app vtk.App) {
-		configure_programs(mut app, os.join_path(os.home_dir(), '.vtk-desktop.ini'))
+	common.run(mut app, fn [session, options] (mut app vtk.App) {
+		configure_programs(mut app, os.join_path(os.home_dir(), '.vtk-desktop.ini'), options.plugin)
 		app.notify('Click Start or press Ctrl+0 to begin', 5000)
 		app.every(100, fn [session] (mut app vtk.App) {
 			for request in session.requests() {

@@ -111,8 +111,21 @@ System Monitor = /usr/bin/top
 
 Entries appear in file order. Each value takes an executable followed by
 optional arguments. Quote paths and arguments that contain spaces. Bundled
-launchers open native windows. Other commands run in Terminal windows.
+launchers open desktop windows. Ordinary commands run in Terminal windows.
 An empty `[programs]` section leaves Terminal available on its own.
+
+With the shared desktop, use `@plugin` followed by a trusted plugin library
+path and optional arguments to open a third-party window on the desktop.
+
+```ini
+[programs]
+3D = @plugin "/absolute/path/to/vtk3d-plugin.dylib" "/path/to/scene.vtk3d"
+Calculator = vtk-calc
+```
+
+Use the library suffix for your platform, such as `.so` on Linux or `.dll`
+on Windows. Plugins run in the desktop process. See the [C API](c-api.md#desktop-plugins)
+for the entry point and handle lifetime.
 
 Without a `[programs]` section, the desktop lists the bundled apps and adds
 executable programs with a `vtk` prefix found on `PATH`. The hyphen after

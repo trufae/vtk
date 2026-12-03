@@ -1,5 +1,6 @@
 module vtk_c
 
+import vtk
 import vtk.app.programs.calc
 import vtk.app.programs.clock
 import vtk.app.programs.desktop
@@ -29,7 +30,14 @@ fn program_main(program &char, argc i32, argv &&ProgramArgument) i32 {
 	match copy_c_string(program) {
 		'calc' { calc.run() }
 		'clock' { clock.run() }
-		'desktop' { desktop.run() }
+		'desktop' {
+			mut handle := &CApp{ app: vtk.new_app(), borrowed: true }
+			c_apps[uint(handle)] = handle
+			defer { c_apps.delete(uint(handle)) }
+			desktop.run(mut handle.app, plugin: fn [handle] (path string, args []string, directory string) ! {
+				launch_plugin(handle, path, args, directory)!
+			})
+		}
 		'files' { files.run_args(args) }
 		'paint' { paint.run_args(args) }
 		'slides' { slides.run_args(args) }

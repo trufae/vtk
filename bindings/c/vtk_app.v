@@ -4,7 +4,7 @@ import vtk
 
 @[export: 'vtk_app_init']
 fn app_init(mut handle CApp, headless bool) bool {
-	if !handle.app.is_running() {
+	if handle.borrowed || !handle.app.is_running() {
 		return false
 	}
 	if !handle.initialized && headless {
@@ -17,12 +17,27 @@ fn app_init(mut handle CApp, headless bool) bool {
 
 @[export: 'vtk_app_step']
 fn app_step(mut handle CApp, timeout_ms i32) bool {
-	if !handle.initialized || handle.in_loop || c_callback_depth > 0 {
+	if handle.borrowed || !handle.initialized || handle.in_loop || c_callback_depth > 0 {
 		return false
 	}
 	handle.in_loop = true
 	defer { handle.in_loop = false }
 	return handle.app.step(int(timeout_ms))
+}
+
+type DestroyCallback = fn (voidptr)
+
+@[export: 'vtk_window_on_destroy']
+fn window_on_destroy(mut window vtk.Ctl, callback DestroyCallback, userdata voidptr) {
+	window.destroy = if isnil(callback) {
+		none
+	} else {
+		fn [callback, userdata] (mut _ vtk.Ctl, mut _ vtk.App) {
+			c_callback_depth++
+			defer { c_callback_depth-- }
+			callback(userdata)
+		}
+	}
 }
 
 @[export: 'vtk_app_copy_snapshot']

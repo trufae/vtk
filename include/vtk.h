@@ -101,6 +101,14 @@ typedef struct vtk_event {
 typedef void (*vtk_paint_callback)(vtk_control *control, vtk_screen *screen, void *userdata);
 typedef bool (*vtk_input_callback)(vtk_control *control, const vtk_event *event, void *userdata);
 typedef bool (*vtk_close_callback)(vtk_control *window, void *userdata);
+typedef void (*vtk_destroy_callback)(void *userdata);
+
+/* Export vtk_plugin_open_v1 with this signature for VTK Desktop.
+ * The desktop owns app and drives the event loop. The app handle remains
+ * valid until desktop shutdown. argv and directory are valid for this call.
+ * Report application startup errors with vtk_app_notify. */
+typedef void (*vtk_plugin_open_v1_fn)(vtk_app *app, int32_t argc,
+    const char *const *argv, const char *directory);
 
 /* Use VTK from the program's main thread. */
 vtk_app *vtk_app_new(void);
@@ -145,6 +153,9 @@ void vtk_app_set_focus(vtk_app *app, const vtk_control *control);
 void vtk_window_maximize(vtk_app *app, vtk_control *window);
 /* Return true to close the window. NULL clears the callback. */
 void vtk_window_on_close(vtk_control *window, vtk_close_callback callback, void *userdata);
+/* Called once after the window's children are disposed, including on app
+ * shutdown. The window is no longer usable. NULL clears the callback. */
+void vtk_window_on_destroy(vtk_control *window, vtk_destroy_callback callback, void *userdata);
 
 vtk_control *vtk_canvas(vtk_control *parent, int32_t width, int32_t height,
     vtk_paint_callback callback, void *userdata);

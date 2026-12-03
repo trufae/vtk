@@ -51,11 +51,11 @@ fn configured_programs(path string) ?[]DesktopProgram {
 	return parse_programs(text)
 }
 
-fn configure_programs(mut app vtk.App, path string) {
+fn configure_programs(mut app vtk.App, path string, plugin ?PluginLauncher) {
 	if programs := configured_programs(path) {
 		app.clock_clicked = clock_clicked
 		for program in programs {
-			register_program(mut app, program)
+			register_program(mut app, program, plugin: plugin)
 		}
 	} else {
 		register(mut app)
@@ -123,8 +123,20 @@ fn bundled_program_id(command string) ?string {
 	return none
 }
 
-fn register_program(mut app vtk.App, program DesktopProgram) {
-	app.register(program.title, fn [program] (mut app vtk.App) {
+fn register_program(mut app vtk.App, program DesktopProgram, options RunOptions) {
+	app.register(program.title, fn [program, options] (mut app vtk.App) {
+		if program.command[0] == '@plugin' {
+			if program.command.len < 2 || program.command[1] == '' {
+				app.notify('Missing plugin path for ${program.title}', 4000)
+			} else if launch := options.plugin {
+				launch(program.command[1], program.command[2..], os.getwd()) or {
+					app.notify(err.msg(), 4000)
+				}
+			} else {
+				app.notify('Plugins require the shared VTK Desktop build', 4000)
+			}
+			return
+		}
 		if id := bundled_program_id(program.command[0]) {
 			launch_request(mut app, common.LaunchRequest{ program: id, args: program.command[1..] })
 			return

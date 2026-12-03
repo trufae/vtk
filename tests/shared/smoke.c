@@ -25,6 +25,7 @@ struct canvas_state {
 	int keys;
 	int commands;
 	int closes;
+	int destroys;
 };
 
 static void paint(vtk_control *canvas, vtk_screen *screen, void *userdata) {
@@ -62,6 +63,12 @@ static bool close_window(vtk_control *window, void *userdata) {
 	struct canvas_state *state = userdata;
 	assert(window == state->window);
 	return ++state->closes == 2;
+}
+
+static void destroy_window(void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(!vtk_app_free(state->app));
+	state->destroys++;
 }
 
 static void test_canvas(void) {
@@ -110,10 +117,17 @@ static void test_canvas(void) {
 	assert(strcmp(text, "VTK") == 0);
 
 	vtk_window_on_close(state.window, close_window, &state);
+	vtk_window_on_destroy(state.window, destroy_window, &state);
 	assert(!vtk_window_close(state.app, state.window));
+	assert(state.destroys == 0);
 	assert(vtk_window_close(state.app, state.window));
 	assert(state.closes == 2);
+	assert(vtk_app_step(state.app, 0) == false);
+	assert(state.destroys == 1);
+	state.window = vtk_app_window(state.app, "Still open at shutdown", 40, 12);
+	vtk_window_on_destroy(state.window, destroy_window, &state);
 	assert(vtk_app_free(state.app));
+	assert(state.destroys == 2);
 }
 
 int main(void) {

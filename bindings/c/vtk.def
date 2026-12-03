@@ -57,3 +57,4 @@ EXPORTS
     vtk_screen_text
     vtk_window_maximize
     vtk_window_on_close
+    vtk_window_on_destroy
