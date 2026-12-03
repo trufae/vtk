@@ -104,11 +104,16 @@ fn test_start_menu_order_and_desktop_app_details() {
 	mut app := new_app()
 	defer { app.fini() }
 	app.desktop_info = AppInfo{ name: 'Test Desktop', version: '1.2.3', description: 'A desktop fixture' }
+	app.register('Word', menu_test_launcher, category: 'Office')
+	app.register('Paint', menu_test_launcher, category: 'Graphics')
 	app.register('Clock', menu_test_launcher, category: 'Utilities')
+	app.register('Tool', menu_test_launcher, category: 'Other')
 	app_button_click(mut app)
 	items := popup_source(start_popup(app)).children()
-	assert items.map(it.text) == ['Utilities', '', 'Settings...', 'About Test Desktop', 'Run...', '', 'Quit']
-	assert items[0].children().map(it.text) == ['Clock', 'Terminal']
+	assert items.map(it.text) == ['Programs', '', 'Settings...', 'About', 'Run...', '', 'Quit']
+	categories := items[0].children()
+	assert categories.map(it.text) == ['Office', 'Graphics', 'Utilities', 'Other']
+	assert categories[2].children().map(it.text) == ['Clock', 'Terminal']
 	assert items[1].kind == .separator && items[5].kind == .separator
 	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
 	app.after(0, fn (mut app App) {
@@ -131,8 +136,11 @@ fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 	app.register('Slides', menu_test_launcher, category: 'Office', icon: '👩‍💻',
 		description: 'Create and present slide decks')
 	app_button_click(mut app)
-	p := start_popup(app)
-	app.dispatch(Event{ kind: .mouse, x: p.x + 2, y: p.y + 1, button: .left, pressed: true })
+	for _ in 0 .. 2 {
+		p := app.popups.last()
+		app.dispatch(Event{ kind: .mouse, x: p.x + 2, y: p.y + 1, button: .left, pressed: true })
+	}
+	assert app.popups.len == 3
 	app.step(0)
 	popup := app.popups.last()
 	bounds := popup.rect()
@@ -141,7 +149,7 @@ fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 	assert app.snapshot().contains('👩‍💻 Slides')
 	assert !app.snapshot().contains('Edit documents')
 	x, y := popup.x + 2, popup.y + 1
-	pointer_move(mut app, x, y)
+	app.dispatch(Event{ kind: .mouse, x: x, y: y, motion: true })
 	app.step(0)
 	tip := (y - 1) * app.width + x + 1
 	assert app.screen.cells[tip].glyph == '◢'
@@ -150,15 +158,15 @@ fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 	assert app.screen.cells[tip + 1].bg == app.theme.tool_bg
 	assert app.screen.cells[y * app.width + x].glyph == '█'
 	assert app.snapshot().contains('Edit documents')
-	pointer_move(mut app, x + 1, y)
+	app.dispatch(Event{ kind: .mouse, x: x + 1, y: y, motion: true })
 	app.step(0)
 	assert app.screen.cells[tip].glyph == '─' && app.screen.cells[tip + 1].glyph == '◢'
-	pointer_move(mut app, x, y + 1)
+	app.dispatch(Event{ kind: .mouse, x: x, y: y + 1, motion: true })
 	app.step(0)
 	assert popup.rect() == bounds
 	assert !app.snapshot().contains('Edit documents')
 	assert app.snapshot().contains('Create and present slide decks')
-	pointer_move(mut app, 0, 0)
+	app.dispatch(Event{ kind: .mouse, x: 0, y: 0, motion: true })
 	app.step(0)
 	assert !app.snapshot().contains('Create and present slide decks')
 	app.dispatch(Event{ kind: .mouse, x: x, y: y + 1, button: .left, pressed: true })
@@ -204,13 +212,9 @@ fn test_app_menu_reanchors_on_resize_and_clears_the_old_frame() {
 fn test_resize_keeps_context_menus_and_submenus_in_bounds() {
 	mut app := new_app()
 	app.app_menu(0, app.height - 1)
-	mut popup := start_popup(app)
-	mut menu := popup_source(popup)
-	mut more := menu.add_menu('More')
-	more.menu_item('Action', dialog_accept)
-	popup.value = menu.kids.len - 1
-	app.choose_popup()
-	assert app.popups.len == 2
+	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.right)}) }
+	assert app.popups.len == 3
+	assert popup_source(app.popups.last()).children().map(it.text) == ['Terminal']
 	app.dispatch(Event{ kind: .resize, width: 20, height: 12 })
 	for p in app.popups {
 		assert p.x >= 0 && p.x + p.w <= 20

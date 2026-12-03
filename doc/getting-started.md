@@ -103,10 +103,10 @@ in the existing desktop. File arguments are resolved from the launching
 shell's working directory. Running a launcher from your regular shell
 starts a standalone app.
 
-The default Start menu groups applications under **Office**, **Graphics**,
-**Utilities**, and **Other** when those categories have entries. Hover over an
-application to see its description in a tooltip. Open Terminal from
-**Start → Utilities**.
+Open **Start → Programs** to browse the **Office**, **Graphics**, **Utilities**,
+and **Other** categories. Categories appear when they have entries. Hover over
+an application to see its description in a tooltip. Terminal is under
+**Start → Programs → Utilities**.
 Choose **Start → Run...** to enter an executable and its arguments. Quote paths
 or arguments with spaces. The Terminal window keeps the output visible after
 the command exits.
@@ -125,7 +125,7 @@ System Monitor = /usr/bin/top
 Entries appear in file order. Each value takes an executable followed by
 optional arguments. Quote paths and arguments that contain spaces. Bundled
 launchers open desktop windows. Ordinary commands run in Terminal windows.
-An empty `[programs]` section hides the Programs submenu.
+An empty `[programs]` section leaves Terminal under **Programs → Utilities**.
 
 When `~/.vtk-desktop.ini` exists, the desktop skips PATH discovery. A file
 without a `[programs]` section uses the bundled applications. With no

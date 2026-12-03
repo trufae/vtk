@@ -207,11 +207,9 @@ pub fn (mut app App) app_menu(x int, y int) {
 	}
 	if anchored && (app.height < 4 || app.width < 7) { return }
 	mut menu := context_menu()
-	mut launchers_menu := menu
-	grouped := app.launchers.any(it.options.category != '')
-	if app.start_programs && !grouped && app.launchers.len > 0 {
-		launchers_menu = menu.add_menu('Programs')
-	}
+	mut programs := context_menu()
+	programs.text = 'Programs'
+	launchers_menu := if app.start_programs { programs } else { menu }
 	mut groups := map[string]&Ctl{}
 	for i, launcher in app.launchers {
 		category := launcher.options.category
@@ -219,7 +217,7 @@ pub fn (mut app App) app_menu(x int, y int) {
 			launchers_menu
 		} else {
 			groups[category] or {
-				submenu := menu.add_menu(category)
+				submenu := programs.add_menu(category)
 				groups[category] = submenu
 				submenu
 			}
@@ -229,15 +227,16 @@ pub fn (mut app App) app_menu(x int, y int) {
 		item.data = i
 	}
 	category := terminal_info.category_label()
-	mut utilities := groups[category] or { menu.add_menu(category) }
+	mut utilities := groups[category] or { programs.add_menu(category) }
 	mut terminal_item := utilities.menu_item(terminal_info.name, desktop_action,
 		description: terminal_info.description)
 	terminal_item.data = 3
+	menu.add(mut programs)
 	menu.menu_separator()
 	mut settings := menu.menu_item('Settings...', desktop_action)
 	settings.data = 1
 	if info := app.desktop_info {
-		menu.menu_item('About ${info.name}', fn [info] (mut _ Ctl, mut app App) {
+		menu.menu_item('About', fn [info] (mut _ Ctl, mut app App) {
 			app.about_app_for(none, info)
 		})
 	}

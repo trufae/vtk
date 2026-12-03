@@ -25,7 +25,7 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
 	app.dispatch(vtk.Event{kind: .resize, width: 120, height: 40})
 	configure_bundled_test_programs(mut app)!
 	app.app_menu(0, 39)
-	app.dispatch(vtk.Event{key: int(vtk.Key.right)})
+	for _ in 0 .. 2 { app.dispatch(vtk.Event{key: int(vtk.Key.right)}) }
 	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	sheets := app.top_window() or { panic('missing Sheets window') }
@@ -37,7 +37,7 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: sort.x, y: sort.y})
 	assert grid.table_row_at(0) != 0
 	app.app_menu(0, 39)
-	app.dispatch(vtk.Event{key: int(vtk.Key.right)})
+	for _ in 0 .. 2 { app.dispatch(vtk.Event{key: int(vtk.Key.right)}) }
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	slides := app.top_window() or { panic('missing Slides window') }
 	editor := app.focused_ctl() or { panic('missing slide editor') }
@@ -67,6 +67,7 @@ fn test_program_windows_open_and_quit_on_shared_desktop() ! {
 	for category, titles in [['VTK Slides', 'VTK Sheets', 'VTK Word'], ['Paint'], ['VTK Calc', 'VTK Clock', 'Files']] {
 		for index, title in titles {
 			app.app_menu(0, 39)
+			app.dispatch(vtk.Event{key: int(vtk.Key.right)})
 			for _ in 0 .. category { app.dispatch(vtk.Event{key: int(vtk.Key.down)}) }
 			app.dispatch(vtk.Event{key: int(vtk.Key.right)})
 			for _ in 0 .. index { app.dispatch(vtk.Event{key: int(vtk.Key.down)}) }

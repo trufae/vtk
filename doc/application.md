@@ -83,10 +83,10 @@ The legacy Alt shortcuts still work.
 `app.register(name, callback)` adds a launcher to **Start** and keeps the
 event loop running after the last window closes. The callback has signature
 `fn (mut vtk.App)` and can capture launcher state. Pass `category:` to group
-launchers under a named submenu, `icon:` for a printable character or emoji,
-and `description:` for the text shown when selected. Set
-`app.start_programs = true` to place uncategorized launchers under **Programs**
-when the menu has no categories. `app.notify(text, timeout_ms)` posts
+launchers under a named submenu in **Start → Programs**, `icon:` for a printable
+character or emoji, and `description:` for the hover tooltip. Set
+`app.start_programs = true` to also place uncategorized launchers under
+**Programs**. `app.notify(text, timeout_ms)` posts
 a dismissible notification. A zero timeout keeps it visible until closed.
 `app.after(ms, callback)` and `app.every(ms, callback)` run one-shot and
 repeating callbacks on the event-loop thread. Save the returned ID for

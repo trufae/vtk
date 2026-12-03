@@ -30,8 +30,8 @@ cd vtk
 v run app/desktop.v
 ```
 
-Open **Start** to browse the bundled apps by category, open Terminal, or
-enter a command with **Run...**. For a tour of the toolkit, run
+Open **Start → Programs** to browse the bundled apps by category or open Terminal.
+Choose **Start → Run...** to enter a command. For a tour of the toolkit, run
 `v run examples/widgets.v`.
 
 [Documentation](doc/README.md) · [Contributing](doc/contributing.md) · [License](COPYING)
