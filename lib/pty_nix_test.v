@@ -187,7 +187,7 @@ fn test_start_run_passes_quoted_arguments_to_a_terminal() {
 	mut app := new_app()
 	defer { app.fini() }
 	app.app_menu(0, app.bar_y())
-	app.dispatch(Event{key: int(Key.down)})
+	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
 	app.after(0, fn (mut app App) {
 		mut field := app.focused_ctl() or { panic('expected the command entry') }
 		assert field.kind == .entry

@@ -105,7 +105,7 @@ starts a standalone app.
 
 The default Start menu groups applications under **Office**, **Graphics**,
 **Utilities**, and **Other** when those categories have entries. Highlight an
-application to see its description. Terminal is available from Start.
+application to see its description. Open Terminal from **Start → Utilities**.
 Choose **Start → Run...** to enter an executable and its arguments. Quote paths
 or arguments with spaces. The Terminal window keeps the output visible after
 the command exits.
@@ -124,7 +124,7 @@ System Monitor = /usr/bin/top
 Entries appear in file order. Each value takes an executable followed by
 optional arguments. Quote paths and arguments that contain spaces. Bundled
 launchers open desktop windows. Ordinary commands run in Terminal windows.
-An empty `[programs]` section shows only Terminal in the Programs submenu.
+An empty `[programs]` section hides the Programs submenu.
 
 When `~/.vtk-desktop.ini` exists, the desktop skips PATH discovery. A file
 without a `[programs]` section uses the bundled applications. With no

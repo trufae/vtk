@@ -209,7 +209,7 @@ pub fn (mut app App) app_menu(x int, y int) {
 	mut menu := context_menu()
 	mut launchers_menu := menu
 	grouped := app.launchers.any(it.options.category != '')
-	if app.start_programs && !grouped {
+	if app.start_programs && !grouped && app.launchers.len > 0 {
 		launchers_menu = menu.add_menu('Programs')
 	}
 	mut groups := map[string]&Ctl{}
@@ -228,11 +228,12 @@ pub fn (mut app App) app_menu(x int, y int) {
 			description: launcher.options.description)
 		item.data = i
 	}
-	if app.launchers.len > 0 { launchers_menu.menu_separator() }
-	mut terminal_item := launchers_menu.menu_item(terminal_info.name, desktop_action)
+	category := terminal_info.category_label()
+	mut utilities := groups[category] or { menu.add_menu(category) }
+	mut terminal_item := utilities.menu_item(terminal_info.name, desktop_action,
+		description: terminal_info.description)
 	terminal_item.data = 3
-	if app.start_programs && !grouped { menu.menu_separator() }
-	menu.menu_item('Run...', run_command_dialog)
+	menu.menu_separator()
 	mut settings := menu.menu_item('Settings...', desktop_action)
 	settings.data = 1
 	if info := app.desktop_info {
@@ -240,6 +241,8 @@ pub fn (mut app App) app_menu(x int, y int) {
 			app.about_app_for(none, info)
 		})
 	}
+	menu.menu_item('Run...', run_command_dialog)
+	menu.menu_separator()
 	mut quit := menu.menu_item('Quit', desktop_action)
 	quit.data = 2
 	app.show_menu(menu, x, y)

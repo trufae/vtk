@@ -100,12 +100,17 @@ fn popup_source(popup &Ctl) &Ctl {
 
 fn menu_test_launcher(mut app App) { app.clipboard = 'launched' }
 
-fn test_start_shows_the_desktop_app_details() {
+fn test_start_menu_order_and_desktop_app_details() {
 	mut app := new_app()
 	defer { app.fini() }
 	app.desktop_info = AppInfo{ name: 'Test Desktop', version: '1.2.3', description: 'A desktop fixture' }
+	app.register('Clock', menu_test_launcher, category: 'Utilities')
 	app_button_click(mut app)
-	for _ in 0 .. 3 { app.dispatch(Event{key: int(Key.down)}) }
+	items := popup_source(start_popup(app)).children()
+	assert items.map(it.text) == ['Utilities', '', 'Settings...', 'About Test Desktop', 'Run...', '', 'Quit']
+	assert items[0].children().map(it.text) == ['Clock', 'Terminal']
+	assert items[1].kind == .separator && items[5].kind == .separator
+	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
 	app.after(0, fn (mut app App) {
 		app.redraw()
 		text := app.snapshot()
