@@ -67,6 +67,10 @@ pub fn (c &Ctl) table_cell(row int, col int) string {
 }
 
 pub fn (mut c Ctl) set_value(value int) {
+	if c.kind == .tabs {
+		if c.select_tab(value) { c.fire() }
+		return
+	}
 	v := if c.kind in [.slider, .spin, .progress] { clamp(value, c.low, c.high) } else { value }
 	if c.value != v {
 		c.value = v

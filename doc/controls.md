@@ -121,6 +121,8 @@ split. Use `separator()` to draw a standalone decorative line.
 Call `pages.add_tab(title, mut child)` to add a page. The two-row header keeps
 the selected tab visible as the strip narrows and uses ASCII outlines in
 Serial mode. Set `pages.reorderable = true` to make both header rows draggable.
+Use `pages.set_value(index)` to select a page from code. It updates visibility
+and moves focus out of the previous page before calling `changed`.
 Reordering retains the selected page and its control state. Use the optional
 `reordered` callback to update matching application data. Its indices are
 zero-based, and `value` and `children()` reflect the new order when it runs.

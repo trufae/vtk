@@ -20,22 +20,28 @@ fn (mut app App) tab_shortcut(window &Ctl, index int) bool {
 		candidate = control.parent
 	}
 	mut target := candidate or { window.first_tab_strip() or { return false } }
-	if index < target.kids.len { app.select_tab(mut target, index) }
+	if index < target.kids.len { target.set_value(index) }
 	return true
 }
 
-fn (mut app App) select_tab(mut strip Ctl, index int) {
-	window := strip.owner_window()
+// Update visibility and focus before a caller notifies selection listeners.
+fn (mut strip Ctl) select_tab(index int) bool {
+	if strip.destroyed { return false }
+	selected := if strip.kids.len > 0 { clamp(index, 0, strip.kids.len - 1) } else { index }
+	changed := strip.value != selected
+	strip.value = selected
 	strip.scroll_hold = false
-	strip.set_value(index)
-	if strip.destroyed || !same_ctl(strip.owner_window(), window) { return }
+	if strip.kids.len == 0 { return changed }
 	strip.layout(strip.rect())
-	if focus := app.focus {
-		if strip.contains_ctl(focus) && !focus.visible() {
-			app.set_focus(&strip)
-			app.enforce_modal_input()
+	if mut app := strip.root().app {
+		if focus := app.focus {
+			if strip.contains_ctl(focus) && !focus.visible() {
+				app.set_focus(&strip)
+				app.enforce_modal_input()
+			}
 		}
 	}
+	return changed
 }
 
 fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {

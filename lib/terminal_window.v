@@ -78,7 +78,7 @@ fn (mut workspace TerminalWindow) add_terminal_tab(mut w Ctl, mut pane Ctl) {
 	strip.add_tab('Shell ${workspace.next_tab}', mut pane)
 	workspace.next_tab++
 	if mut term := pane.term { term.standalone_window = w }
-	strip.value = strip.kids.len - 1
+	strip.select_tab(strip.kids.len - 1)
 }
 
 fn (c &Ctl) terminal_page(strip &Ctl) ?&Ctl {
@@ -107,7 +107,6 @@ fn (c &Ctl) preferred_terminal() ?&Ctl {
 }
 
 fn terminal_tab_changed(mut strip Ctl, mut app App) {
-	strip.layout(strip.rect())
 	if strip.value >= 0 && strip.value < strip.kids.len {
 		if pane := strip.kids[strip.value].preferred_terminal() { app.set_focus(pane) }
 	}
@@ -252,8 +251,7 @@ fn (mut app App) close_terminal_tab(mut w Ctl, mut strip Ctl, mut page Ctl) {
 	app.destroy_ctl(mut page)
 	if w.closed || !same_ctl(strip.parent, &w) || strip.kids.len == 0 { return }
 	selected_index := strip.kids.index(selected)
-	strip.value = if selected_index < 0 { clamp(at, 0, strip.kids.len - 1) } else { selected_index }
-	strip.layout(strip.rect())
+	strip.select_tab(if selected_index < 0 { at } else { selected_index })
 	if selected_index < 0 && same_ctl(app.top_window(), &w) {
 		if pane := strip.kids[strip.value].preferred_terminal() { app.set_focus(pane) }
 	}

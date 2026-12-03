@@ -102,6 +102,36 @@ fn test_tab_mouse_targets_include_both_header_rows_and_exclude_the_page_frame() 
 	assert pages.value == 1 && pages.kids[1].visible()
 }
 
+fn test_programmatic_tab_selection_repairs_focus_before_notification() {
+	for focusable in [false, true] {
+		mut app := new_app()
+		defer { app.fini() }
+		mut window := app.window('Tabs', 40, 10)
+		mut pages := tabs()
+		pages.focusable = focusable
+		mut first := entry('first', 0)
+		mut second := entry('second', 0)
+		pages.add_tab('First', mut first)
+		pages.add_tab('Second', mut second)
+		window.add(mut pages)
+		app.redraw()
+		app.set_focus(first)
+		pages.changed = fn (mut c Ctl, mut app App) {
+			assert c.kids[c.value].visible()
+			focus := app.focused_ctl() or { panic('expected eligible focus') }
+			assert focus.visible()
+			c.data++
+		}
+		pages.set_value(1)
+		assert pages.data == 1 && !first.visible() && second.visible()
+		assert app.focused_ctl() == if focusable { ?&Ctl(pages) } else { ?&Ctl(second) }
+		app.redraw()
+		assert !first.has_focus()
+		pages.set_value(1)
+		assert pages.data == 1
+	}
+}
+
 fn test_control_number_selects_tabs_from_page_content_or_elsewhere_in_the_window() {
 	mut app := new_app()
 	app.desktop = false
