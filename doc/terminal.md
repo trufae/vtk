@@ -126,6 +126,11 @@ shade their background on hover. Popup menus use the theme's selection
 colors for the current mouse or keyboard choice. Menu titles and Start also
 show when their popup is open.
 
+Set a control's hover text with `control.set_tooltip('Open a document')` or pass
+`description:` to `menu.menu_item`. The tooltip appears beside the pointer with
+a triangle pointing back toward it. It keeps its text on one line and clips it
+to the available cells. Pass an empty string to `set_tooltip` to clear it.
+
 A custom canvas can use the same shading in its paint callback, even when it
 has no enter or leave handler.
 

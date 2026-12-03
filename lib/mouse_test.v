@@ -52,6 +52,29 @@ fn pointer_move(mut app App, x int, y int) {
 	app.dispatch(Event{ kind: .mouse, x: x, y: y, motion: true })
 }
 
+fn test_control_tooltip_fits_the_top_right_edge_and_clears_on_focus_loss() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Window', 30, 8)
+	app.maximize(mut w)
+	w.set_tooltip('Window actions')
+	app.redraw()
+	pointer_move(mut app, app.width - 1, 0)
+	app.step(0)
+	tip := 2 * app.width - 2
+	assert app.screen.cells[tip].glyph == '◤'
+	assert app.screen.cells[tip - 1].bg == app.theme.tool_bg
+	assert app.snapshot().contains('Window actions')
+	w.set_tooltip('界')
+	app.step(0)
+	assert app.screen.cells[tip - 3].glyph == '界' && app.screen.cells[tip - 2].continuation
+	assert !app.snapshot().contains('Window actions')
+	app.dispatch(Event{kind: .focus_out})
+	app.step(0)
+	assert app.screen.cells[tip].glyph != '◤'
+	assert !app.snapshot().contains('界')
+}
+
 fn count_click(mut c Ctl, mut app App) {
 	c.value++
 	app.dirty = true

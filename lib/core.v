@@ -159,8 +159,7 @@ mut:
 	callback_context ?ControlContext
 	prepare_submenu ?Callback
 	menu_shortcut string
-	menu_description string
-	popup_help    bool
+	tooltip       string
 	parent        ?&Ctl
 	kids          []&Ctl
 	selected_node ?&Ctl

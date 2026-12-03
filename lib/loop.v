@@ -232,6 +232,7 @@ fn (mut app App) paint_band(band Rect) {
 	app.draw_notices()
 	if band.contains(0, app.bar_y()) { app.draw_bar() }
 	app.draw_popups()
+	app.draw_tooltip()
 	if paint := app.overlay { paint(mut app, mut app.screen) }
 	if app.placement != none && band.contains(0, app.bar_y()) {
 		app.screen.fill(Rect{0, app.bar_y(), app.width, 1}, ` `, app.theme.bar_fg, app.theme.bar_bg)

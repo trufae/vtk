@@ -111,6 +111,7 @@ fn (mut app App) invalidate_pointer() {
 		app.invalidate_area(cell)
 	}
 	if c := app.hover {
+		if c.tooltip != '' { app.invalidate_area(app.tooltip_row()) }
 		match c.kind {
 			.radio, .tree, .table, .date_picker { app.invalidate_area(cell) }
 			.window { if y == c.y { app.invalidate_area(cell) } }
@@ -126,6 +127,7 @@ fn (mut app App) invalidate_pointer() {
 }
 
 fn (mut app App) invalidate_hover(c &Ctl) {
+	if c.tooltip != '' { app.invalidate_area(app.tooltip_row()) }
 	match c.kind {
 		.menu { if c.owner_window() != none { app.invalidate_area(c.rect()) } }
 		.button, .toolbutton, .checkbox, .switch, .combo, .slider, .spin, .canvas {

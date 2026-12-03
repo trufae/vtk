@@ -121,26 +121,50 @@ fn test_start_menu_order_and_desktop_app_details() {
 	app.dispatch(Event{key: int(Key.enter)})
 }
 
-fn test_start_category_displays_selected_description_and_launches_with_the_mouse() {
+fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 	mut app := new_app()
 	app.start_programs = true
+	app.bar_clock = false
+	app.set_mouse_cursor(MouseCursor{enabled: true})
 	app.register('Word', menu_test_launcher, category: 'Office', icon: '▤',
 		description: 'Edit documents')
 	app.register('Slides', menu_test_launcher, category: 'Office', icon: '👩‍💻',
-		description: 'Present slides')
+		description: 'Create and present slide decks')
 	app_button_click(mut app)
 	p := start_popup(app)
 	app.dispatch(Event{ kind: .mouse, x: p.x + 2, y: p.y + 1, button: .left, pressed: true })
-	app.redraw()
-	assert app.snapshot().contains('▤ Word')
-	assert app.snapshot().contains('Edit documents')
-	app.dispatch(Event{ key: int(Key.down) })
-	app.redraw()
-	assert app.snapshot().contains('👩‍💻 Slides')
-	assert app.snapshot().contains('Present slides')
+	app.step(0)
 	popup := app.popups.last()
-	app.dispatch(Event{ kind: .mouse, x: popup.x + 2, y: popup.y + 2, button: .left, pressed: true })
-	assert app.clipboard == 'launched'
+	bounds := popup.rect()
+	assert bounds.w == 13 && bounds.h == 4
+	assert app.snapshot().contains('▤ Word')
+	assert app.snapshot().contains('👩‍💻 Slides')
+	assert !app.snapshot().contains('Edit documents')
+	x, y := popup.x + 2, popup.y + 1
+	pointer_move(mut app, x, y)
+	app.step(0)
+	tip := (y - 1) * app.width + x + 1
+	assert app.screen.cells[tip].glyph == '◢'
+	assert app.screen.cells[tip].fg == app.theme.tool_bg
+	assert app.screen.cells[tip].bg == app.theme.bg
+	assert app.screen.cells[tip + 1].bg == app.theme.tool_bg
+	assert app.screen.cells[y * app.width + x].glyph == '█'
+	assert app.snapshot().contains('Edit documents')
+	pointer_move(mut app, x + 1, y)
+	app.step(0)
+	assert app.screen.cells[tip].glyph == '─' && app.screen.cells[tip + 1].glyph == '◢'
+	pointer_move(mut app, x, y + 1)
+	app.step(0)
+	assert popup.rect() == bounds
+	assert !app.snapshot().contains('Edit documents')
+	assert app.snapshot().contains('Create and present slide decks')
+	pointer_move(mut app, 0, 0)
+	app.step(0)
+	assert !app.snapshot().contains('Create and present slide decks')
+	app.dispatch(Event{ kind: .mouse, x: x, y: y + 1, button: .left, pressed: true })
+	app.step(0)
+	assert app.clipboard == 'launched' && app.popups.len == 0
+	assert !app.snapshot().contains('Create and present slide decks')
 }
 
 fn test_app_menu_reanchors_on_resize_and_clears_the_old_frame() {

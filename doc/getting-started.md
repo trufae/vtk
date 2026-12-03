@@ -104,8 +104,9 @@ shell's working directory. Running a launcher from your regular shell
 starts a standalone app.
 
 The default Start menu groups applications under **Office**, **Graphics**,
-**Utilities**, and **Other** when those categories have entries. Highlight an
-application to see its description. Open Terminal from **Start → Utilities**.
+**Utilities**, and **Other** when those categories have entries. Hover over an
+application to see its description in a tooltip. Open Terminal from
+**Start → Utilities**.
 Choose **Start → Run...** to enter an executable and its arguments. Quote paths
 or arguments with spaces. The Terminal window keeps the output visible after
 the command exits.

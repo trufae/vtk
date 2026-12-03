@@ -29,14 +29,14 @@ pub:
 	description string
 }
 
-// menu_item adds a command with an optional shortcut and selection description.
+// menu_item adds a command with an optional shortcut and hover description.
 pub fn (mut c Ctl) menu_item(title string, action Callback, options MenuItemOptions) &Ctl {
 	mut item := &Ctl{
 		kind: .menuitem
 		text: title
 		changed: action
 		menu_shortcut: options.shortcut
-		menu_description: options.description
+		tooltip: options.description
 	}
 	c.add(mut item)
 	return item
@@ -130,7 +130,7 @@ fn (w &Ctl) menu_at(x int, y int) ?&Ctl {
 fn (c &Ctl) menu_choice() bool { return c.kind != .separator && c.visible() }
 
 fn (p &Ctl) popup_body() Rect {
-	return Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2 - int(p.popup_help)}
+	return Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2}
 }
 
 fn (p &Ctl) popup_row_at(x int, y int) ?(int, &Ctl) {
@@ -204,14 +204,8 @@ fn (mut app App) layout_popups() {
 			}
 			width = max(width, row_width + 4)
 		}
-		p.popup_help = height >= 4 && owner.kind == .menu && owner.kids.any(it.menu_description != '')
-		if p.popup_help {
-			for item in owner.kids {
-				width = max(width, min(48, app.screen.line_width(item.menu_description) + 4))
-			}
-		}
 		p.w = min(app.width, width)
-		p.h = min(height, owner.kids.len + 2 + int(p.popup_help))
+		p.h = min(height, owner.kids.len + 2)
 		if i == 0 && anchored {
 			if app.app_popup != none { p.x = 0 }
 			p.y = if app.bar_top { area.y } else { area.y + height - p.h }
@@ -333,10 +327,6 @@ fn (mut app App) draw_popups() {
 			if item.kind == .menu { app.screen.text(p.x + p.w - 2, y, '▸', fg, bg, 0) }
 		}
 		app.screen.restore_clip(old)
-		if p.popup_help {
-			app.screen.aligned_text(label_x, body.y + body.h, content_width,
-				owner.kids[p.value].menu_description, .left, t.dim, t.bg, 0)
-		}
 	}
 }
 
