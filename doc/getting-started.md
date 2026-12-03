@@ -115,9 +115,10 @@ launchers open native windows. Other commands run in Terminal windows.
 An empty `[programs]` section leaves Terminal available on its own.
 
 Without a `[programs]` section, the desktop lists the bundled apps and adds
-executable `vtk-*` programs found on `PATH`. Windows discovery uses
-`vtk-*.exe`. The first executable with a given name wins. For example,
-`vtk-system-monitor` appears as **System Monitor**.
+executable programs with a `vtk` prefix found on `PATH`. The hyphen after
+`vtk` is optional, so `vtk3d` and `vtk-3d` are treated as the same entry
+and the first match wins. Windows discovery looks for `.exe` files.
+For example, `vtk-system-monitor` appears as **System Monitor**.
 
 For declarative layouts, run `make vml`. The compiler at `./build/vmlc`
 turns a `.vml` file such as `dialog.vml` into a V file with a

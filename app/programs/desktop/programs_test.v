@@ -42,7 +42,7 @@ fn test_discovered_programs_use_path_order_without_duplicates() ! {
 	os.mkdir(first)!
 	os.mkdir(second)!
 	extension := if os.user_os() == 'windows' { '.exe' } else { '' }
-	for executable in ['vtk-example-tool', 'vtk-zed', 'vtk-desktop', 'vtk-word', 'other'] {
+	for executable in ['vtk3d', 'vtk-example-tool', 'vtk-zed', 'vtk-desktop', 'vtkdesktop', 'vtk-word', 'vtkword', 'vtk', 'vtk-', 'vtk--', 'other'] {
 		path := os.join_path(first, executable + extension)
 		os.write_file(path, '')!
 		$if !windows {
@@ -55,10 +55,16 @@ fn test_discovered_programs_use_path_order_without_duplicates() ! {
 		os.chmod(duplicate, 0o700)!
 		os.write_file(os.join_path(first, 'vtk-not-executable'), '')!
 	}
+	alternate := os.join_path(second, 'vtk-3d' + extension)
+	os.write_file(alternate, '')!
+	$if !windows {
+		os.chmod(alternate, 0o700)!
+	}
 	os.mkdir(os.join_path(first, 'vtk-directory' + extension))!
 	programs := discover_programs([first, second].join(os.path_delimiter))
-	assert programs.len == 2
-	assert programs[0] == DesktopProgram{'Example Tool', [os.join_path(first,
+	assert programs.len == 3
+	assert programs[0] == DesktopProgram{'3d', [os.join_path(first, 'vtk3d' + extension)]}
+	assert programs[1] == DesktopProgram{'Example Tool', [os.join_path(first,
 		'vtk-example-tool' + extension)]}
-	assert programs[1].title == 'Zed'
+	assert programs[2].title == 'Zed'
 }

@@ -80,16 +80,23 @@ fn discover_programs(path_list string) []DesktopProgram {
 				}
 			}
 			name := program_name(filename)
-			if !name.starts_with('vtk-') || name.len == 4 || name == 'vtk-desktop' || seen[name]
-				|| bundled_programs.any(it.command[0] == name) {
+			if !name.starts_with('vtk') {
+				continue
+			}
+			id := name[3..].trim_string_left('-')
+			if id == 'desktop' || seen[id] || bundled_programs.any(it.command[0] == 'vtk-${id}') {
 				continue
 			}
 			executable := os.join_path(directory, filename)
 			if !os.is_file(executable) || !os.is_executable(executable) {
 				continue
 			}
-			seen[name] = true
-			programs << DesktopProgram{name[4..].replace('-', ' ').title(), [os.abs_path(executable)]}
+			title := id.replace('-', ' ').trim_space().title()
+			if title == '' {
+				continue
+			}
+			seen[id] = true
+			programs << DesktopProgram{title, [os.abs_path(executable)]}
 		}
 	}
 	programs.sort(a.title < b.title)
