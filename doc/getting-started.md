@@ -148,6 +148,9 @@ version=1.0
 icon=📝
 desc=Edit notes
 category=office
+author=Ana Example
+copyright=© 2026 Ana Example
+licenses=MIT OR Apache-2.0
 ```
 
 The recognized categories are `office`, `graphics`, and `utilities`. Other

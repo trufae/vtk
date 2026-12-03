@@ -8,8 +8,8 @@ import vtk
 import vtk.app.programs.common
 
 pub const app_info = vtk.AppInfo{
+	...vtk.bundled_app_info
 	name:        'Paint'
-	version:     vtk.version
 	icon:        '▧'
 	description: 'Draw and edit artwork'
 	category:    'graphics'

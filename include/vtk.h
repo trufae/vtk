@@ -16,6 +16,7 @@ typedef void (*vtk_change_callback)(vtk_control *control, void *userdata);
 
 typedef struct vtk_app_info {
     const char *name, *version, *icon, *description, *category;
+    const char *author, *copyright, *licenses;
 } vtk_app_info;
 
 typedef struct vtk_rect {

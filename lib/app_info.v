@@ -2,12 +2,9 @@ module vtk
 
 import v.vmod
 
-pub const version = project_version()
+const project_manifest = vmod.decode(@VMOD_FILE) or { vmod.Manifest{ version: 'unknown' } }
 
-fn project_version() string {
-	manifest := vmod.decode(@VMOD_FILE) or { return 'unknown' }
-	return manifest.version
-}
+pub const version = project_manifest.version
 
 pub struct AppInfo {
 pub:
@@ -16,6 +13,16 @@ pub:
 	icon        string
 	description string
 	category    string
+	author      string
+	copyright   string
+	licenses    string
+}
+
+// bundled_app_info supplies the metadata shared by VTK's bundled apps.
+pub const bundled_app_info = AppInfo{
+	version:  version
+	author:   'pancake'
+	licenses: project_manifest.license
 }
 
 // run_program handles the metadata query before calling the application's entry point.
@@ -33,7 +40,11 @@ pub fn (info AppInfo) print_query(args []string) bool {
 }
 
 pub fn (info AppInfo) encode() string {
-	return 'format=1\nname=${info.name}\nversion=${info.version}\nicon=${app_icon(info.icon)}\ndesc=${info.description}\ncategory=${info.category}\n'
+	mut text := 'format=1\nname=${info.name}\nversion=${info.version}\nicon=${app_icon(info.icon)}\ndesc=${info.description}\ncategory=${info.category}\n'
+	if info.author != '' { text += 'author=${info.author}\n' }
+	if info.copyright != '' { text += 'copyright=${info.copyright}\n' }
+	if info.licenses != '' { text += 'licenses=${info.licenses}\n' }
+	return text
 }
 
 fn app_icon(value string) string {
@@ -60,6 +71,9 @@ pub fn parse_app_info(text string) !AppInfo {
 		icon:        app_icon(fields['icon'])
 		description: fields['desc']
 		category:    fields['category']
+		author:      fields['author']
+		copyright:   fields['copyright']
+		licenses:    fields['licenses']
 	}
 }
 

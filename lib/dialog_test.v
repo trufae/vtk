@@ -54,6 +54,28 @@ fn test_about_box_reports_app_and_toolkit_versions_and_author() ! {
 	app.destroy_ctl(mut window)
 }
 
+fn test_about_app_box_reports_declared_credits_and_licenses() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.after(0, fn (mut app App) {
+		app.redraw()
+		text := app.snapshot()
+		assert text.contains('Author: Ana Example')
+		assert text.contains('Copyright: © 2026 Example')
+		assert text.contains('Licenses: MIT OR Apache-2.0')
+		assert !text.contains('Author: pancake')
+		mut dialog := app.top_window() or { panic('expected a window') }
+		app.close(mut dialog)
+	})
+	app.about_app_for(none, AppInfo{
+		name:      'Notes'
+		version:   '1.2.3'
+		author:    'Ana Example'
+		copyright: '© 2026 Example'
+		licenses:  'MIT OR Apache-2.0'
+	})
+}
+
 fn test_file_picker_opens_row_that_is_already_selected() {
 	directory := os.join_path(os.temp_dir(), 'vtk-file-picker-${os.getpid()}')
 	os.mkdir_all(os.join_path(directory, 'sub')) or { panic(err) }

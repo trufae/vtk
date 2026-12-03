@@ -12,8 +12,8 @@ import vtk.app.programs.word
 import vtk.app.spread
 
 pub const app_info = vtk.AppInfo{
+	...vtk.bundled_app_info
 	name:        'VTK Desktop'
-	version:     vtk.version
 	icon:        '▣'
 	description: 'Start the VTK desktop'
 }

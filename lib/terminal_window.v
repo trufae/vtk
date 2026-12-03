@@ -3,8 +3,8 @@ module vtk
 import os
 
 pub const terminal_info = AppInfo{
+	...bundled_app_info
 	name:        'Terminal'
-	version:     version
 	description: 'Run commands in terminal windows'
 	category:    'utilities'
 }

@@ -95,7 +95,9 @@ repeating callbacks on the event-loop thread. Save the returned ID for
 Declare your app's details once in a `vtk.AppInfo` record. Pass it to
 `vtk.run_program(args, info, launch)` to support `--app-info`, and to
 `app.about_app_for(owner, info)` to show the same name, version, and
-description in Help → About.
+description in Help → About. Set the optional `author`, `copyright`, and
+`licenses` fields to include credits and licensing in both places. The
+`licenses` field accepts a single-line expression such as `MIT OR Apache-2.0`.
 
 ## Dialogs
 

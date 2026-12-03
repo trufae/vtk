@@ -119,7 +119,9 @@ gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
 Set the application details once in a `vtk_app_info` record. Call
 `vtk_app_info_query(&info, argc - 1, argv + 1)` before opening the terminal,
 and return success if it handles the query. Use `vtk_dialog_about` with
-the same record for an About dialog.
+the same record for an About dialog. The optional `author`, `copyright`,
+and `licenses` strings appear in both places. Set any omitted field to
+`NULL`. Recompile C clients that use `vtk_app_info` with the updated header.
 
 ## Desktop plugins
 

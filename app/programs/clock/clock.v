@@ -7,8 +7,8 @@ import vtk
 import vtk.app.programs.common
 
 pub const app_info = vtk.AppInfo{
+	...vtk.bundled_app_info
 	name:        'Clock'
-	version:     vtk.version
 	icon:        '◷'
 	description: 'View the time and date'
 	category:    'utilities'

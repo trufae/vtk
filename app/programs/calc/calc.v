@@ -6,8 +6,8 @@ import vtk
 import vtk.app.programs.common
 
 pub const app_info = vtk.AppInfo{
+	...vtk.bundled_app_info
 	name:        'Calc'
-	version:     vtk.version
 	icon:        '▦'
 	description: 'Do arithmetic and scientific calculations'
 	category:    'utilities'

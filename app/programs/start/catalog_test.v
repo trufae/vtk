@@ -9,7 +9,9 @@ fn test_metadata_accepts_one_character_or_emoji_as_an_icon() ! {
 		info := vtk.AppInfo{ name: 'Example', icon: icon }
 		assert vtk.parse_app_info(info.encode())! == info
 	}
-	assert vtk.parse_app_info('format=1\nname=Example\nicon=document\n')!.icon == ''
+	assert vtk.parse_app_info('format=1\nname=Example\nicon=document\n')! == vtk.AppInfo{
+		name: 'Example'
+	}
 }
 
 fn test_programs_section_preserves_order_and_literal_arguments() {
@@ -56,6 +58,9 @@ fn test_menu_cache_refreshes_metadata_and_tracks_effective_path() ! {
 		icon:        '👩‍💻'
 		category:    'office'
 		description: 'First = original'
+		author:      'Ana Example'
+		copyright:   '© 2026 Ana Example'
+		licenses:    'MIT OR Apache-2.0'
 	}
 	os.write_file(primary + '.vtk-app', original.encode())!
 	os.write_file(alternate + '.vtk-app', vtk.AppInfo{ name: 'Alternate' }.encode())!
@@ -68,6 +73,7 @@ fn test_menu_cache_refreshes_metadata_and_tracks_effective_path() ! {
 	assert programs[0].info == original
 	assert programs[0].command == [primary]
 	saved := os.read_file(cache)!
+	assert read_cache(cache)![primary] == original
 	os.write_file(primary + '.vtk-app', vtk.AppInfo{ name: 'Edited' }.encode())!
 	updated := load(config, cache, path_list).programs.filter(it.bundled == '')
 	assert updated[0].info.name == 'Edited'

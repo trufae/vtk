@@ -189,15 +189,20 @@ pub fn (mut app App) msgbox(title string, text string) {
 	app.msgbox_for(app.top_window(), title, text)
 }
 
-// about_for shows the application version, VTK version, and author.
+// about_for shows the application version, VTK version, and VTK author.
 pub fn (mut app App) about_for(owner ?&Ctl, name string, version string) {
-	app.about_app_for(owner, AppInfo{ name: name, version: version })
+	app.about_app_for(owner, AppInfo{ name: name, version: version, author: bundled_app_info.author })
 }
 
 // about_app_for shows the details declared by the application.
 pub fn (mut app App) about_app_for(owner ?&Ctl, info AppInfo) {
-	description := if info.description == '' { '' } else { '\n${info.description}' }
-	app.msgbox_for(owner, 'About ${info.name}', '${info.name} version ${info.version}${description}\nVTK version ${version}\nAuthor: pancake')
+	mut lines := ['${info.name} version ${info.version}']
+	if info.description != '' { lines << info.description }
+	lines << 'VTK version ${version}'
+	if info.author != '' { lines << 'Author: ${info.author}' }
+	if info.copyright != '' { lines << 'Copyright: ${info.copyright}' }
+	if info.licenses != '' { lines << 'Licenses: ${info.licenses}' }
+	app.msgbox_for(owner, 'About ${info.name}', lines.join('\n'))
 }
 
 pub fn (mut app App) confirm_for(owner ?&Ctl, title string, text string) bool {

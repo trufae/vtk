@@ -18,8 +18,8 @@ const sort_entries = [SortEntry{'Name', .name}, SortEntry{'Size', .size}, SortEn
 	SortEntry{'Modified', .date}]
 
 pub const app_info = vtk.AppInfo{
+	...vtk.bundled_app_info
 	name:        'Files'
-	version:     vtk.version
 	icon:        '▣'
 	description: 'Browse and manage files'
 	category:    'utilities'

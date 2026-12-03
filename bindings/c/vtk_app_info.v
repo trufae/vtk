@@ -8,6 +8,9 @@ struct CAppInfo {
 	icon        &char
 	description &char
 	category    &char
+	author      &char
+	copyright   &char
+	licenses    &char
 }
 
 fn (info &CAppInfo) app_info() vtk.AppInfo {
@@ -17,6 +20,9 @@ fn (info &CAppInfo) app_info() vtk.AppInfo {
 		icon:        copy_c_string(info.icon)
 		description: copy_c_string(info.description)
 		category:    copy_c_string(info.category)
+		author:      copy_c_string(info.author)
+		copyright:   copy_c_string(info.copyright)
+		licenses:    copy_c_string(info.licenses)
 	}
 }
 

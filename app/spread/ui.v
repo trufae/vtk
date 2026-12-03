@@ -6,8 +6,8 @@ import vtk
 import vtk.app.programs.common
 
 pub const app_info = vtk.AppInfo{
+	...vtk.bundled_app_info
 	name:        'Spread'
-	version:     vtk.version
 	icon:        '⊞'
 	description: 'Edit spreadsheets and charts'
 	category:    'office'
