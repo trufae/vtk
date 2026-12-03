@@ -608,9 +608,9 @@ pub fn (mut app App) settings_dialog() {
 		desktops_plus: button('+')
 		desktops_label: label('')
 	}
-	mut body := box(true)
+	mut form := box(true)
 	mut spacer := label('')
-	body.add(mut spacer)
+	form.add(mut spacer)
 	s.theme.text_align = .center
 	for name in theme_names {
 		s.theme.add_item(name)
@@ -627,7 +627,7 @@ pub fn (mut app App) settings_dialog() {
 	theme_row.add(mut theme_label)
 	s.theme.expand = true
 	theme_row.add(mut s.theme)
-	body.add(mut theme_row)
+	form.add(mut theme_row)
 	mut desktop_row := box(false)
 	mut desktop_label := label('Desktop background:')
 	desktop_row.add(mut desktop_label)
@@ -636,7 +636,7 @@ pub fn (mut app App) settings_dialog() {
 	desktop_row.add(mut s.desktop)
 	desktop_row.add(mut s.desktop_preview)
 	s.update_desktop_color()
-	body.add(mut desktop_row)
+	form.add(mut desktop_row)
 	s.move.expand = false
 	s.move.col = 1
 	s.resize.expand = false
@@ -646,7 +646,7 @@ pub fn (mut app App) settings_dialog() {
 	s.wheel_lines.row = 2
 	mut controls := [s.bar, s.bar_top, s.clock, s.shadow, s.dim, s.gradient, s.macos_buttons,
 		s.mouse_cursor, s.mouse_cursor_transparent, s.vim]
-	for mut ctl in controls { body.add(mut ctl) }
+	for mut ctl in controls { form.add(mut ctl) }
 	mut desktop_count_row := box(false)
 	mut desktop_count_label := label('Virtual desktops:')
 	s.desktops_minus.set_context(s)
@@ -664,7 +664,7 @@ pub fn (mut app App) settings_dialog() {
 	desktop_count_row.add(mut s.desktops)
 	desktop_count_row.add(mut s.desktops_plus)
 	desktop_count_row.add(mut s.desktops_label)
-	body.add(mut desktop_count_row)
+	form.add(mut desktop_count_row)
 	mut fields := grid()
 	mut move_label := label('Move shortcut')
 	fields.add(mut move_label)
@@ -677,7 +677,14 @@ pub fn (mut app App) settings_dialog() {
 	wheel_label.row = 2
 	fields.add(mut wheel_label)
 	fields.add(mut s.wheel_lines)
-	body.add(mut fields)
+	form.add(mut fields)
+	form.measure()
+	mut viewport := scroll()
+	viewport.min_w = form.pw + int(viewport.scrollbar)
+	viewport.min_h = form.ph
+	viewport.add(mut form)
+	mut body := box(true)
+	body.add(mut viewport)
 	mut row := button_bar()
 	for i, text in ['Apply', 'Save', 'Reset'] {
 		mut b := button(text)

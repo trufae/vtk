@@ -634,7 +634,23 @@ fn (mut app App) focus_next(back bool) {
 			break
 		}
 	}
-	app.set_focus(found[(at + (if back { found.len - 1 } else { 1 })) % found.len])
+	next := found[(at + (if back { found.len - 1 } else { 1 })) % found.len]
+	app.set_focus(next)
+	mut ancestor := next.parent
+	for {
+		mut parent := ancestor or { break }
+		ancestor = parent.parent
+		if parent.kind != .scroll || parent.h <= 0 { continue }
+		bounds := next.rect()
+		start := bounds.y - parent.y
+		end := start + min(bounds.h, parent.h) - parent.h
+		delta := if start < 0 { start } else { max(0, end) }
+		if delta == 0 { continue }
+		previous_top := parent.top
+		total, viewport := parent.scroll_dimensions()
+		parent.scroll_rows(delta, total, viewport)
+		if parent.top != previous_top { parent.layout(parent.rect()) }
+	}
 }
 
 pub fn (mut app App) begin_placement(mut w Ctl, resize bool) {
