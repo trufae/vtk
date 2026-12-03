@@ -4,6 +4,7 @@ EXAMPLES = htk vim widgets terminal
 APPS = calc clock desktop files paint slides word
 BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet)
 SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) v.mod
+C_BINDINGS = $(wildcard bindings/c/*.v)
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
 SHARED_DIR = $(BUILD_DIR)/shared
 SHARED_PROGRAMS = $(APPS) spreadsheet
@@ -34,15 +35,16 @@ VTK_LIB_NAME = libvtk.dylib
 VTK_LIB_FLAGS = -ldflags "-Wl,-install_name,@rpath/libvtk.dylib"
 vtk_link_flags = -L"$(abspath $1)" -lvtk -Wl,-rpath,"$(abspath $1)"
 VTK_SHARED_RPATH = -Wl,-rpath,@loader_path
+vtk_test_env = DYLD_LIBRARY_PATH="$(abspath $1)$${DYLD_LIBRARY_PATH:+:$$DYLD_LIBRARY_PATH}"
 else
 VTK_LIB_NAME = libvtk.so
 VTK_LIB_FLAGS = -ldflags "-Wl,-soname,libvtk.so"
 vtk_link_flags = -L"$(abspath $1)" -lvtk -Wl,-rpath,"$(abspath $1)"
 VTK_SHARED_RPATH = -Wl,-rpath,'$$ORIGIN'
+vtk_test_env = LD_LIBRARY_PATH="$(abspath $1)$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}"
 endif
 
 VTK_LIBRARY = $(BUILD_DIR)/$(VTK_LIB_NAME)
-VTK_LINK_FLAGS = $(call vtk_link_flags,$(BUILD_DIR))
 VTK_SHARED_LIBRARY = $(SHARED_DIR)/$(VTK_LIB_NAME)
 VTK_SHARED_BINARIES = $(addsuffix $(VTK_TEST_EXE),$(addprefix $(SHARED_DIR)/vtk-,$(SHARED_PROGRAMS)))
 
@@ -50,7 +52,7 @@ all: $(BINARIES) vml
 
 lib: $(VTK_LIBRARY)
 
-$(VTK_LIBRARY): bindings/c/vtk_c.v $(VTK_LIB_INPUTS) $(SOURCES) Makefile
+$(VTK_LIBRARY): $(C_BINDINGS) $(VTK_LIB_INPUTS) $(SOURCES) Makefile
 	mkdir -p "$(BUILD_DIR)"
 	$(V) -cc "$(CC)" $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
@@ -68,18 +70,29 @@ $(VTK_SHARED_LIBRARY): vtk-import-library-missing
 endif
 endif
 
-$(VTK_SHARED_LIBRARY): $(wildcard bindings/c/*.v) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
+$(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
 	mkdir -p "$(@D)"
 	$(V) -cc "$(CC)" -d vtk_shared_apps $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
 $(VTK_SHARED_BINARIES): $(SHARED_DIR)/vtk-%$(VTK_TEST_EXE): app/shared/main.c $(VTK_SHARED_LIBRARY) Makefile
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VTK_SHARED_ENTRY_FLAGS) -std=c99 -DVTK_PROGRAM='"$*"' "$<" $(LDFLAGS) -L"$(@D)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
 
-test-lib: lib
-	$(CC) -std=c99 -Wall -Wextra -Werror -Iinclude tests/shared/smoke.c $(VTK_LINK_FLAGS) -o "$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
-	"$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
-	$(V) -cc "$(CC)" -cflags '-I"$(CURDIR)/include"' -ldflags '$(VTK_LINK_FLAGS)' -o "$(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)" tests/shared/smoke.v
-	"$(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
+test-lib: $(VTK_LIBRARY) $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
+	$(call vtk_test_env,$(BUILD_DIR)) "$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
+	$(call vtk_test_env,$(BUILD_DIR)) "$(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
+
+test-shared: shared $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
+	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
+	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
+
+$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE): tests/shared/smoke.c include/vtk.h Makefile
+	$(CC) -std=c99 -Wall -Wextra -Werror -Iinclude "$<" $(call vtk_link_flags,$(@D)) -o "$@"
+
+$(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE): tests/shared/smoke.v include/vtk.h Makefile
+	$(V) -cc "$(CC)" -cflags '-I"$(CURDIR)/include"' -ldflags '$(call vtk_link_flags,$(@D))' -o "$@" "$<"
+
+$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE): $(VTK_LIBRARY)
+$(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE): $(VTK_SHARED_LIBRARY)
 
 $(BUILD_DIR)/%: examples/%.v $(SOURCES)
 	mkdir -p $(BUILD_DIR)
@@ -120,4 +133,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib shared test-lib vml test check-windows fmt clean
+.PHONY: all lib shared test-lib test-shared vml test check-windows fmt clean

@@ -11,7 +11,96 @@ extern "C" {
 
 typedef struct vtk_c__CApp vtk_app;
 typedef struct vtk__Ctl vtk_control;
+typedef struct vtk__Screen vtk_screen;
 typedef void (*vtk_change_callback)(vtk_control *control, void *userdata);
+
+typedef struct vtk_rect {
+    int32_t x, y, width, height;
+} vtk_rect;
+
+enum vtk_theme_preset {
+    VTK_THEME_BORLAND,
+    VTK_THEME_LIGHT_BORLAND,
+    VTK_THEME_DARK,
+    VTK_THEME_LIGHT,
+    VTK_THEME_TEAL,
+    VTK_THEME_MODERN,
+    VTK_THEME_SERIAL,
+    VTK_THEME_WINEIGHT
+};
+
+enum vtk_event_kind {
+    VTK_EVENT_KEY,
+    VTK_EVENT_MOUSE,
+    VTK_EVENT_PASTE,
+    VTK_EVENT_RESIZE,
+    VTK_EVENT_FOCUS_IN,
+    VTK_EVENT_FOCUS_OUT,
+    VTK_EVENT_POINTER_SHAPE
+};
+
+enum vtk_key {
+    VTK_KEY_TAB = 9,
+    VTK_KEY_ENTER = 10,
+    VTK_KEY_ESCAPE = 27,
+    VTK_KEY_SPACE = 32,
+    VTK_KEY_BACKSPACE = 127,
+    VTK_KEY_UP = 0x110000,
+    VTK_KEY_DOWN,
+    VTK_KEY_LEFT,
+    VTK_KEY_RIGHT,
+    VTK_KEY_HOME,
+    VTK_KEY_END,
+    VTK_KEY_PAGE_UP,
+    VTK_KEY_PAGE_DOWN,
+    VTK_KEY_INSERT,
+    VTK_KEY_DELETE,
+    VTK_KEY_F1,
+    VTK_KEY_F2,
+    VTK_KEY_F3,
+    VTK_KEY_F4,
+    VTK_KEY_F5,
+    VTK_KEY_F6,
+    VTK_KEY_F7,
+    VTK_KEY_F8,
+    VTK_KEY_F9,
+    VTK_KEY_F10,
+    VTK_KEY_F11,
+    VTK_KEY_F12
+};
+
+enum vtk_mouse_button {
+    VTK_MOUSE_NONE,
+    VTK_MOUSE_LEFT,
+    VTK_MOUSE_MIDDLE,
+    VTK_MOUSE_RIGHT,
+    VTK_MOUSE_WHEEL_UP,
+    VTK_MOUSE_WHEEL_DOWN,
+    VTK_MOUSE_WHEEL_LEFT,
+    VTK_MOUSE_WHEEL_RIGHT
+};
+
+enum vtk_text_attribute {
+    VTK_BOLD = 1,
+    VTK_UNDERLINE = 2,
+    VTK_ITALIC = 4,
+    VTK_REVERSE = 8,
+    VTK_STRIKETHROUGH = 16
+};
+
+typedef struct vtk_event {
+    int32_t kind, key;
+    const char *text;
+    bool ctrl, alt, shift;
+    int32_t x, y, button;
+    bool pressed, motion;
+    int32_t width, height;
+} vtk_event;
+
+/* The screen and event (including its text) are borrowed for the callback. */
+typedef void (*vtk_paint_callback)(vtk_control *control, vtk_screen *screen, void *userdata);
+typedef bool (*vtk_input_callback)(vtk_control *control, const vtk_event *event, void *userdata);
+typedef bool (*vtk_close_callback)(vtk_control *window, void *userdata);
 
 /* Use VTK from the program's main thread. */
 vtk_app *vtk_app_new(void);
@@ -41,6 +130,70 @@ bool vtk_control_checked(const vtk_control *control);
 void vtk_control_set_checked(vtk_control *control, bool checked);
 /* NULL clears the callback. Keep userdata valid while the callback is set. */
 void vtk_control_on_change(vtk_control *control, vtk_change_callback callback, void *userdata);
+
+/* Call init explicitly to select headless rendering or to use step. */
+bool vtk_app_init(vtk_app *app, bool headless);
+/* Returns false when stopped, before init, or during a callback. */
+bool vtk_app_step(vtk_app *app, int32_t timeout_ms);
+void vtk_app_dispatch(vtk_app *app, const vtk_event *event);
+int32_t vtk_app_wheel_delta(const vtk_app *app, const vtk_event *event);
+/* Copies the current screen using the same buffer convention as copy_text. */
+size_t vtk_app_copy_snapshot(const vtk_app *app, char *buffer, size_t capacity);
+bool vtk_app_set_theme(vtk_app *app, int32_t preset);
+void vtk_app_set_mouse_motion(vtk_app *app, bool enabled);
+void vtk_app_set_focus(vtk_app *app, const vtk_control *control);
+void vtk_window_maximize(vtk_app *app, vtk_control *window);
+/* Return true to close the window. NULL clears the callback. */
+void vtk_window_on_close(vtk_control *window, vtk_close_callback callback, void *userdata);
+
+vtk_control *vtk_canvas(vtk_control *parent, int32_t width, int32_t height,
+    vtk_paint_callback callback, void *userdata);
+vtk_control *vtk_add_menu(vtk_control *parent, const char *title);
+/* shortcut is a display hint. Bind keys with vtk_control_on_key. */
+vtk_control *vtk_menu_item(vtk_control *menu, const char *title, const char *shortcut,
+    vtk_change_callback callback, void *userdata);
+void vtk_menu_separator(vtk_control *menu);
+vtk_rect vtk_control_content_rect(const vtk_control *control);
+void vtk_control_invalidate_paint(const vtk_control *control);
+void vtk_control_set_expand(vtk_control *control, bool expand);
+void vtk_control_set_focusable(vtk_control *control, bool focusable);
+void vtk_control_set_mouse_capture(vtk_control *control, bool enabled);
+bool vtk_control_has_mouse_capture(const vtk_control *control);
+/* Return true to consume an event. NULL clears the callback. */
+void vtk_control_on_key(vtk_control *control, vtk_input_callback callback, void *userdata);
+void vtk_control_on_mouse(vtk_control *control, vtk_input_callback callback, void *userdata);
+
+int32_t vtk_color_rgb(int32_t red, int32_t green, int32_t blue);
+bool vtk_screen_ascii(const vtk_screen *screen);
+vtk_rect vtk_screen_set_clip(vtk_screen *screen, vtk_rect rect);
+void vtk_screen_restore_clip(vtk_screen *screen, vtk_rect previous);
+void vtk_screen_put(vtk_screen *screen, int32_t x, int32_t y, uint32_t glyph,
+    int32_t fg, int32_t bg, int32_t attr);
+void vtk_screen_text(vtk_screen *screen, int32_t x, int32_t y, const char *text,
+    int32_t fg, int32_t bg, int32_t attr);
+void vtk_screen_fill(vtk_screen *screen, vtk_rect rect, uint32_t glyph, int32_t fg, int32_t bg);
+
+/* Dialogs use the supplied window as owner. Pass NULL for an app modal dialog.
+ * Choice and color dialogs return -1 on cancellation.
+ * Text and file dialogs return -1 on cancellation, otherwise the full UTF-8 byte
+ * length. If the result is at least capacity, the buffer could not hold it. */
+void vtk_dialog_message(vtk_app *app, vtk_control *owner, const char *title, const char *message);
+bool vtk_dialog_confirm(vtk_app *app, vtk_control *owner, const char *title, const char *message);
+int64_t vtk_dialog_prompt(vtk_app *app, vtk_control *owner, const char *title, const char *message,
+    const char *initial, char *buffer, size_t capacity);
+int32_t vtk_dialog_choice(vtk_app *app, vtk_control *owner, const char *title,
+    const char *const *items, int32_t count, int32_t columns);
+int32_t vtk_dialog_list_choice(vtk_app *app, vtk_control *owner, const char *title,
+    const char *const *items, int32_t count, int32_t selected);
+int32_t vtk_dialog_color(vtk_app *app, vtk_control *owner, const char *title, int32_t rgb);
+int64_t vtk_dialog_open_file(vtk_app *app, vtk_control *owner, const char *directory,
+    char *buffer, size_t capacity);
+int64_t vtk_dialog_save_file(vtk_app *app, vtk_control *owner, const char *title, const char *initial,
+    char *buffer, size_t capacity);
+
+void vtk_app_set_clipboard_text(vtk_app *app, const char *text);
+size_t vtk_app_copy_clipboard_text(const vtk_app *app, char *buffer, size_t capacity);
+void vtk_app_set_copy_shortcut(vtk_app *app, bool enabled);
 
 #ifdef __cplusplus
 }

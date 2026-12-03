@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           make -C v VFLAGS='-cc cc'
-          make test-lib V=./v/v VFLAGS=-prod
+          make test-lib V=./v/v VFLAGS=-prod test-shared
 
       - uses: msys2/setup-msys2@v2
         if: runner.os == 'Windows'
@@ -62,7 +62,7 @@ jobs:
           MSYS2_ARG_CONV_EXCL='*' cmd.exe /d /c 'call v\makev.bat -gcc'
           # Native Make supplies drive-letter paths in the compiler and linker flags.
           mingw32-make SHELL=sh CC=gcc V=./v/v.exe \
-            VFLAGS='-prod -cflags -static-libgcc' test-lib
+            VFLAGS='-prod -cflags -static-libgcc' test-lib test-shared
 
       - name: Stage SDK files
         shell: bash

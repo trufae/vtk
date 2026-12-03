@@ -8,6 +8,7 @@ struct CApp {
 mut:
 	app     &vtk.App @[required]
 	in_loop bool
+	initialized bool
 }
 
 // A caller can store the handle in malloc'd memory that V's GC doesn't scan.
@@ -43,7 +44,7 @@ fn app_free(mut handle CApp) bool {
 
 @[export: 'vtk_app_run']
 fn app_run(mut handle CApp) bool {
-	if handle.in_loop || !handle.app.is_running() {
+	if handle.in_loop || c_callback_depth > 0 || !handle.app.is_running() {
 		return false
 	}
 	handle.in_loop = true
@@ -114,7 +115,10 @@ fn control_set_text(mut control vtk.Ctl, text &char) {
 
 @[export: 'vtk_control_copy_text']
 fn control_copy_text(control &vtk.Ctl, buffer &char, capacity uint) uint {
-	text := control.text
+	return copy_to_c(control.text, buffer, capacity)
+}
+
+fn copy_to_c(text string, buffer &char, capacity uint) uint {
 	if !isnil(buffer) && capacity > 0 {
 		count := if uint(text.len) < capacity { text.len } else { int(capacity - 1) }
 		unsafe {
@@ -139,8 +143,10 @@ fn control_set_checked(mut control vtk.Ctl, checked bool) {
 	}
 }
 
+type CChange = fn (control &vtk.Ctl, userdata voidptr)
+
 @[export: 'vtk_control_on_change']
-fn control_on_change(mut control vtk.Ctl, callback fn (&vtk.Ctl, voidptr), userdata voidptr) {
+fn control_on_change(mut control vtk.Ctl, callback CChange, userdata voidptr) {
 	if isnil(callback) {
 		control.changed = none
 		return

@@ -1,9 +1,9 @@
 # VTK C API
 
-The C API covers a subset of the V toolkit. It includes the terminal loop,
-windows, boxes, labels, buttons, entries, checkboxes, notifications, and
-change callbacks. The V toolkit also has controls such as tables, charts,
-menus, and embedded terminals.
+The C API covers windows, basic controls, menus, modal dialogs, custom canvases,
+input events, and the terminal loop. See the [public header](../include/vtk.h) for
+the complete list of C functions. V also exposes interfaces for tables, charts,
+embedded terminals, and other controls.
 
 ## Download the C SDK
 
@@ -39,6 +39,11 @@ When adding an entry point, update the V bindings, C header, and Windows
 export list together, then run `make test-lib` to build and run C and V clients.
 See the [V bindings](../bindings/c/vtk_c.v), [C header](../include/vtk.h), and
 [Windows export list](../bindings/c/vtk.def).
+
+Run `make shared` to build the bundled launchers and a library in
+`build/shared`. It supports the same C API as `make lib`. Point
+`VTK_LIB_DIR` at `build/shared` to use that build. Run `make test-shared`
+to run the C and V link tests against it.
 
 ## Link your own C program
 
@@ -94,6 +99,25 @@ gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
   each control. Control handles expire when their window closes, the loop
   returns, or the app is freed. `vtk_app_free` returns `false` during the
   loop or a callback.
+
+## Draw a canvas and handle input
+
+Add a canvas to a window with `vtk_canvas`. During the paint callback, use
+`vtk_control_content_rect` to find its drawing area and the `vtk_screen_*`
+functions to paint in terminal cells. Borrow the screen only for the callback.
+Call `vtk_control_invalidate_paint` after changing the content to schedule a
+repaint.
+
+Attach commands with `vtk_add_menu` and `vtk_menu_item`. A key or mouse callback
+returns true when it consumes an event. Make a canvas focusable to receive
+keyboard input. Enable mouse capture to keep receiving a drag after it leaves
+the canvas. Keep callback data alive until the callback is cleared or the
+control is closed.
+
+For a headless client, call `vtk_app_init(app, true)`, send events with
+`vtk_app_dispatch`, and use `vtk_app_step(app, 0)` to advance the loop
+without waiting. Use `vtk_app_copy_snapshot` to read the rendered frame.
+The [C smoke test](../tests/shared/smoke.c) exercises this flow.
 
 ## Link from V
 

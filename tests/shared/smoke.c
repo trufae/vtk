@@ -17,6 +17,105 @@ static void changed(vtk_control *control, void *userdata) {
 	state->calls++;
 }
 
+struct canvas_state {
+	vtk_app *app;
+	vtk_control *window;
+	vtk_control *canvas;
+	int paints;
+	int keys;
+	int commands;
+	int closes;
+};
+
+static void paint(vtk_control *canvas, vtk_screen *screen, void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(canvas == state->canvas);
+	assert(!vtk_app_free(state->app));
+	vtk_rect area = vtk_control_content_rect(canvas);
+	assert(area.width >= 8 && area.height >= 1);
+	vtk_rect line = {area.x, area.y, 8, 1};
+	vtk_rect previous = vtk_screen_set_clip(screen, line);
+	vtk_screen_fill(screen, line, '.', 15, 0);
+	vtk_screen_text(screen, area.x, area.y, "C canvas", vtk_color_rgb(50, 80, 120), 0, VTK_BOLD);
+	vtk_screen_put(screen, area.x + 8, area.y, '!', 15, 0, 0);
+	vtk_screen_restore_clip(screen, previous);
+	state->paints++;
+}
+
+static bool key(vtk_control *canvas, const vtk_event *event, void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(canvas == state->canvas);
+	assert(event->kind == VTK_EVENT_KEY);
+	assert(event->key == VTK_KEY_F6);
+	assert(event->alt);
+	state->keys++;
+	return true;
+}
+
+static void command(vtk_control *item, void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(item != NULL);
+	state->commands++;
+}
+
+static bool close_window(vtk_control *window, void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(window == state->window);
+	return ++state->closes == 2;
+}
+
+static void test_canvas(void) {
+	struct canvas_state state = {0};
+	state.app = vtk_app_new();
+	assert(vtk_app_set_theme(state.app, VTK_THEME_DARK));
+	assert(vtk_app_init(state.app, true));
+	state.window = vtk_app_window(state.app, "External UI", 40, 12);
+	vtk_control *menu = vtk_add_menu(state.window, "File");
+	assert(vtk_menu_item(menu, "Command", "Ctrl+J", command, &state));
+	vtk_menu_separator(menu);
+	state.canvas = vtk_canvas(state.window, 8, 1, paint, &state);
+	vtk_control_set_expand(state.canvas, true);
+	vtk_control_set_focusable(state.canvas, true);
+	vtk_app_set_focus(state.app, state.canvas);
+
+	assert(vtk_app_step(state.app, 0));
+	assert(state.paints > 0);
+	char snapshot[8192];
+	assert(vtk_app_copy_snapshot(state.app, snapshot, sizeof(snapshot)) < sizeof(snapshot));
+	assert(strstr(snapshot, "C canvas") != NULL);
+	assert(strstr(snapshot, "C canvas!") == NULL);
+
+	int painted = state.paints;
+	vtk_control_invalidate_paint(state.canvas);
+	assert(vtk_app_step(state.app, 0));
+	assert(state.paints > painted);
+
+	vtk_event event = {.kind = VTK_EVENT_KEY, .key = VTK_KEY_F6, .alt = true};
+	vtk_control_on_key(state.canvas, key, &state);
+	vtk_app_dispatch(state.app, &event);
+	assert(state.keys == 1);
+	vtk_control_on_key(state.canvas, NULL, NULL);
+	vtk_app_dispatch(state.app, &event);
+	assert(state.keys == 1);
+
+	event = (vtk_event){.kind = VTK_EVENT_KEY, .key = VTK_KEY_F10};
+	vtk_app_dispatch(state.app, &event);
+	event.key = VTK_KEY_ENTER;
+	vtk_app_dispatch(state.app, &event);
+	assert(state.commands == 1);
+
+	vtk_app_set_clipboard_text(state.app, "VTK");
+	char text[4];
+	assert(vtk_app_copy_clipboard_text(state.app, text, sizeof(text)) == 3);
+	assert(strcmp(text, "VTK") == 0);
+
+	vtk_window_on_close(state.window, close_window, &state);
+	assert(!vtk_window_close(state.app, state.window));
+	assert(vtk_window_close(state.app, state.window));
+	assert(state.closes == 2);
+	assert(vtk_app_free(state.app));
+}
+
 int main(void) {
 	vtk_app *app = vtk_app_new();
 	vtk_app *other = vtk_app_new();
@@ -52,5 +151,6 @@ int main(void) {
 	assert(state.calls == 1);
 	assert(vtk_window_close(app, window));
 	assert(vtk_app_free(app));
+	test_canvas();
 	return 0;
 }
