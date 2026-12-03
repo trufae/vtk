@@ -119,6 +119,7 @@ typedef bool (*vtk_keyboard_callback)(vtk_control *control, const vtk_keyboard_e
     void *userdata);
 typedef bool (*vtk_close_callback)(vtk_control *window, void *userdata);
 typedef void (*vtk_destroy_callback)(void *userdata);
+typedef void (*vtk_timer_callback)(void *userdata);
 
 /* Export vtk_plugin_open_v1 with this signature for VTK Desktop.
  * The desktop owns app and drives the event loop. The app handle remains
@@ -160,6 +161,8 @@ void vtk_control_on_change(vtk_control *control, vtk_change_callback callback, v
 
 /* Call init explicitly to select headless rendering or to use step. */
 bool vtk_app_init(vtk_app *app, bool headless);
+/* Select standalone or desktop layout before initializing an owned app. */
+void vtk_app_set_desktop(vtk_app *app, bool enabled);
 /* Returns false when stopped, before init, or during a callback. */
 bool vtk_app_step(vtk_app *app, int32_t timeout_ms);
 void vtk_app_dispatch(vtk_app *app, const vtk_event *event);
@@ -169,7 +172,12 @@ size_t vtk_app_copy_snapshot(const vtk_app *app, char *buffer, size_t capacity);
 bool vtk_app_set_theme(vtk_app *app, int32_t preset);
 void vtk_app_set_mouse_motion(vtk_app *app, bool enabled);
 void vtk_app_set_focus(vtk_app *app, const vtk_control *control);
+/* Schedules a callback on the app thread. Returns 0 for invalid input.
+ * Cancel the timer before releasing its userdata. */
+int32_t vtk_app_every(vtk_app *app, int32_t interval_ms, vtk_timer_callback callback, void *userdata);
+void vtk_app_cancel_timer(vtk_app *app, int32_t id);
 void vtk_window_maximize(vtk_app *app, vtk_control *window);
+bool vtk_window_set_fullscreen(vtk_app *app, vtk_control *window, bool enabled);
 /* Return true to close the window. NULL clears the callback. */
 void vtk_window_on_close(vtk_control *window, vtk_close_callback callback, void *userdata);
 /* Called once after the window's children are disposed, including on app

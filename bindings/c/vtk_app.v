@@ -67,3 +67,32 @@ fn app_set_focus(mut handle CApp, control &vtk.Ctl) {
 fn window_maximize(mut handle CApp, mut window vtk.Ctl) {
 	handle.app.maximize(mut window)
 }
+
+@[export: 'vtk_app_set_desktop']
+fn app_set_desktop(mut handle CApp, enabled bool) {
+	if !handle.borrowed && !handle.initialized && !handle.in_loop {
+		handle.app.desktop = enabled
+	}
+}
+
+@[export: 'vtk_window_set_fullscreen']
+fn window_set_fullscreen(mut handle CApp, mut window vtk.Ctl, enabled bool) bool {
+	return handle.app.set_fullscreen(mut window, enabled)
+}
+
+type CTimer = fn (voidptr)
+
+@[export: 'vtk_app_every']
+fn app_every(mut handle CApp, interval_ms i32, callback CTimer, userdata voidptr) i32 {
+	if isnil(callback) || interval_ms <= 0 { return 0 }
+	return i32(handle.app.every(int(interval_ms), fn [callback, userdata] (mut _ vtk.App) {
+		c_callback_depth++
+		defer { c_callback_depth-- }
+		callback(userdata)
+	}))
+}
+
+@[export: 'vtk_app_cancel_timer']
+fn app_cancel_timer(mut handle CApp, id i32) {
+	handle.app.cancel_hook(int(id))
+}

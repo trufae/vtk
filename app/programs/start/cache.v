@@ -7,6 +7,14 @@ import vtk
 const cache_header = '[menu]\nformat=1'
 const app_section = '\n\n[app]\n'
 
+$if windows {
+	pub const plugin_suffix = '.vtk-plugin.dll'
+} $else $if macos {
+	pub const plugin_suffix = '.vtk-plugin.dylib'
+} $else {
+	pub const plugin_suffix = '.vtk-plugin.so'
+}
+
 fn read_cache(path string) !map[string]vtk.AppInfo {
 	text := os.read_file(path)!
 	sections := text.split(app_section)
@@ -32,6 +40,8 @@ fn candidates(path_list string) []string {
 		for filename in os.ls(directory) or { continue } {
 			$if windows {
 				if !filename.to_lower().ends_with('.exe') { continue }
+			} $else {
+				if filename.ends_with(plugin_suffix) { continue }
 			}
 			id := program_id(filename)
 			if id == '' || id in seen || id in apps || id in ['desktop', 'menu', 'start']

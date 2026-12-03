@@ -170,6 +170,13 @@ Use the library suffix for your platform, such as `.so` on Linux or `.dll`
 on Windows. Plugins run in the desktop process. See the [C API](c-api.md#desktop-plugins)
 for the entry point and handle lifetime.
 
+For PATH discovery and **Run...**, place the plugin next to the executable
+and append `.vtk-plugin.so` on Linux, `.vtk-plugin.dylib` on macOS, or
+`.vtk-plugin.dll` on Windows to the full executable filename. For example,
+`vtk-3d` pairs with `vtk-3d.vtk-plugin.dylib` on macOS, and `vtk-3d.exe`
+pairs with `vtk-3d.exe.vtk-plugin.dll` on Windows. The desktop uses the
+plugin when launching the command and passes it the command's arguments.
+
 Without a `[programs]` section, the desktop lists the bundled apps and adds
 executable programs with a `vtk` prefix found on `PATH`. The hyphen after
 `vtk` is optional, so `vtk3d` and `vtk-3d` are treated as the same entry

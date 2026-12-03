@@ -21,11 +21,14 @@ EXPORTS
     vtk_add_menu
     vtk_app_copy_clipboard_text
     vtk_app_copy_snapshot
+    vtk_app_cancel_timer
     vtk_app_dispatch
+    vtk_app_every
     vtk_app_init
     vtk_app_key_releases_available
     vtk_app_set_clipboard_text
     vtk_app_set_copy_shortcut
+    vtk_app_set_desktop
     vtk_app_set_focus
     vtk_app_set_mouse_motion
     vtk_app_set_theme
@@ -62,3 +65,4 @@ EXPORTS
     vtk_window_maximize
     vtk_window_on_close
     vtk_window_on_destroy
+    vtk_window_set_fullscreen

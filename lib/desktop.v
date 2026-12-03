@@ -186,6 +186,9 @@ fn run_command_dialog(mut _ Ctl, mut app App) {
 		return
 	}
 	if command.len == 0 || command[0] == '' { return }
+	if run := app.run_command {
+		if run(command, mut app) { return }
+	}
 	app.terminal_window(command: command, keep_open: true) or {
 		app.notify(err.msg(), 3000)
 		return

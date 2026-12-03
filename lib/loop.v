@@ -60,6 +60,7 @@ pub fn (mut app App) fini() {
 	app.clipboard = ''
 	app.clipboard_context = none
 	app.clock_clicked = none
+	app.run_command = none
 	app.ctrl_c_handler = none
 	app.driver.stop()
 	app.started = false

@@ -119,7 +119,10 @@ its event loop. Use `vtk_window_close` to close your window and
 shutdown. Report startup errors with `vtk_app_notify`.
 
 Add the library with [an `@plugin` entry](getting-started.md#run-the-included-apps-and-examples)
-in `~/.vtk-desktop.ini`.
+in `~/.vtk-desktop.ini` or install it next to its executable with the desktop
+plugin suffix for the platform. For animation, use `vtk_app_every` to schedule
+callbacks on the app thread and cancel the timer with `vtk_app_cancel_timer`
+when its owner is destroyed.
 
 ## Draw a canvas and handle input
 
