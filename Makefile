@@ -30,6 +30,8 @@ VTK_LIB_FLAGS = -ldflags '"$(abspath $(VTK_EXPORTS))" -Wl,--out-implib,"$(abspat
 vtk_link_flags = -L"$(abspath $1)" -lvtk
 VTK_SHARED_ENTRY_FLAGS = -municode
 VTK_TEST_EXE = .exe
+# Avoid starting the recipe with a quote when MinGW Make invokes MSYS2 sh.
+vtk_test_env = env
 else ifeq ($(shell uname -s),Darwin)
 VTK_LIB_NAME = libvtk.dylib
 VTK_LIB_FLAGS = -ldflags "-Wl,-install_name,@rpath/libvtk.dylib"
