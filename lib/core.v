@@ -159,6 +159,8 @@ mut:
 	callback_context ?ControlContext
 	prepare_submenu ?Callback
 	menu_shortcut string
+	menu_description string
+	popup_help    bool
 	parent        ?&Ctl
 	kids          []&Ctl
 	selected_node ?&Ctl
@@ -439,6 +441,7 @@ pub struct Launcher {
 pub:
 	name  string
 	start fn (mut App) = fn (mut _ App) {}
+	options LauncherOptions
 }
 
 struct Hook {

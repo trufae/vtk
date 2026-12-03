@@ -5,8 +5,16 @@ import os
 import strconv
 import time
 
-pub fn (mut app App) register(name string, start fn (mut App)) {
-	app.launchers << Launcher{name, start}
+@[params]
+pub struct LauncherOptions {
+pub:
+	category    string
+	icon        string
+	description string
+}
+
+pub fn (mut app App) register(name string, start fn (mut App), options LauncherOptions) {
+	app.launchers << Launcher{ name: name, start: start, options: options }
 }
 
 pub fn (mut app App) notify(text string, timeout_ms int) &Notice {
@@ -171,6 +179,25 @@ fn desktop_action(mut c Ctl, mut app App) {
 	}
 }
 
+fn run_command_dialog(mut _ Ctl, mut app App) {
+	input := app.prompt_for(none, 'Run', 'Command', '') or { return }
+	command := os.split_args(input) or {
+		app.notify(err.msg(), 3000)
+		return
+	}
+	if command.len == 0 || command[0] == '' { return }
+	app.terminal_window(command: command, keep_open: true) or {
+		app.notify(err.msg(), 3000)
+		return
+	}
+}
+
+fn (launcher Launcher) label(ascii bool) string {
+	icon := app_icon(launcher.options.icon)
+	if icon == '' || (ascii && !is_ascii(icon)) { return launcher.name }
+	return '${icon} ${launcher.name}'
+}
+
 pub fn (mut app App) app_menu(x int, y int) {
 	if !app.desktop || app.start_menu_blocked() { return }
 	anchored := x == 0 && y == app.bar_y() && app.bar_height() > 0
@@ -181,17 +208,31 @@ pub fn (mut app App) app_menu(x int, y int) {
 	if anchored && (app.height < 4 || app.width < 7) { return }
 	mut menu := context_menu()
 	mut launchers_menu := menu
-	if app.start_programs {
+	grouped := app.launchers.any(it.options.category != '')
+	if app.start_programs && !grouped {
 		launchers_menu = menu.add_menu('Programs')
 	}
+	mut groups := map[string]&Ctl{}
 	for i, launcher in app.launchers {
-		mut item := launchers_menu.menu_item(launcher.name, launcher_action)
+		category := launcher.options.category
+		mut target := if category == '' {
+			launchers_menu
+		} else {
+			groups[category] or {
+				submenu := menu.add_menu(category)
+				groups[category] = submenu
+				submenu
+			}
+		}
+		mut item := target.menu_item(launcher.label(app.screen.ascii), launcher_action,
+			description: launcher.options.description)
 		item.data = i
 	}
 	if app.launchers.len > 0 { launchers_menu.menu_separator() }
 	mut terminal_item := launchers_menu.menu_item('Terminal', desktop_action)
 	terminal_item.data = 3
-	if app.start_programs { menu.menu_separator() }
+	if app.start_programs && !grouped { menu.menu_separator() }
+	menu.menu_item('Run...', run_command_dialog)
 	mut settings := menu.menu_item('Settings...', desktop_action)
 	settings.data = 1
 	mut quit := menu.menu_item('Quit', desktop_action)

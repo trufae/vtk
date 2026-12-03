@@ -73,7 +73,7 @@ package install is optional for these commands.
 
 | Command | Try it for |
 | --- | --- |
-| `v run app/desktop.v` | The shared desktop with Word, Slides, Spread, Paint, Calc, Clock, and Files in **Start → Programs**. |
+| `v run app/desktop.v` | The desktop with Word, Slides, Spread, Paint, Calc, Clock, and Files grouped by category in **Start**. |
 | `v run examples/widgets.v` | Widget setup, layout, and callbacks in one gallery. |
 | `v run examples/htk.v` | A port of the original HTK demo. |
 | `v run app/word.v README.md` | Markdown editing, preview, alignment, and Unicode font styles. |
@@ -93,12 +93,24 @@ or run a launcher such as `./build/shared/vtk-word` for one app. Keep the
 library in the same directory as the launchers. On Windows the launchers
 have an `.exe` extension.
 
+Run `make install PREFIX="$HOME/.local"` to install the shared launchers and
+library in `$HOME/.local/bin`. The installed desktop command is `vtk`
+(`vtk.exe` on Windows). `PREFIX` defaults to `/usr/local` and `DESTDIR` can
+stage the installation.
+
 Run a bundled launcher from a Terminal window inside VTK to open its app
 in the existing desktop. File arguments are resolved from the launching
 shell's working directory. Running a launcher from your regular shell
 starts a standalone app.
 
-To customize **Start → Programs**, add a `[programs]` section to
+The default Start menu groups applications under **Office**, **Graphics**,
+**Utilities**, and **Other** when those categories have entries. Highlight an
+application to see its description. Terminal is available from Start.
+Choose **Start → Run...** to enter an executable and its arguments. Quote paths
+or arguments with spaces. The Terminal window keeps the output visible after
+the command exits.
+
+To supply your own **Start → Programs** list, add a `[programs]` section to
 `~/.vtk-desktop.ini` and restart the desktop.
 
 ```ini
@@ -112,7 +124,36 @@ System Monitor = /usr/bin/top
 Entries appear in file order. Each value takes an executable followed by
 optional arguments. Quote paths and arguments that contain spaces. Bundled
 launchers open desktop windows. Ordinary commands run in Terminal windows.
-An empty `[programs]` section leaves Terminal available on its own.
+An empty `[programs]` section shows only Terminal in the Programs submenu.
+
+When `~/.vtk-desktop.ini` exists, the desktop skips PATH discovery. A file
+without a `[programs]` section uses the bundled applications. With no
+configuration file, the desktop scans PATH for executable names beginning with
+`vtk-` and caches their metadata in `~/.vtk-menu.ini`. It reuses metadata for
+the same executable paths and updates the cache as entries appear, disappear,
+or resolve to a different PATH directory. Delete the cache to refresh metadata
+for an executable that stayed in place. `./build/start` prints the catalog
+using the same configuration and cache.
+
+Bundled applications accept `--app-info` to print their metadata without
+starting the interface. External applications can provide the same UTF-8
+format in a file beside their launcher, such as `vtk-notes.vtk-app` or
+`vtk-notes.exe.vtk-app`. PATH discovery reads these files without running
+the launchers.
+
+```ini
+format=1
+name=Notes
+version=1.0
+icon=📝
+desc=Edit notes
+category=office
+```
+
+The recognized categories are `office`, `graphics`, and `utilities`. Other
+category values and executables without metadata appear under **Other**.
+Use one printable character or emoji for `icon`, or leave it empty.
+Each field occupies one line. The `format` and `name` fields are required.
 
 With the shared desktop, use `@plugin` followed by a trusted plugin library
 path and optional arguments to open a third-party window on the desktop.

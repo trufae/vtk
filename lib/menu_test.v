@@ -100,6 +100,28 @@ fn popup_source(popup &Ctl) &Ctl {
 
 fn menu_test_launcher(mut app App) { app.clipboard = 'launched' }
 
+fn test_start_category_displays_selected_description_and_launches_with_the_mouse() {
+	mut app := new_app()
+	app.start_programs = true
+	app.register('Word', menu_test_launcher, category: 'Office', icon: '▤',
+		description: 'Edit documents')
+	app.register('Slides', menu_test_launcher, category: 'Office', icon: '👩‍💻',
+		description: 'Present slides')
+	app_button_click(mut app)
+	p := start_popup(app)
+	app.dispatch(Event{ kind: .mouse, x: p.x + 2, y: p.y + 1, button: .left, pressed: true })
+	app.redraw()
+	assert app.snapshot().contains('▤ Word')
+	assert app.snapshot().contains('Edit documents')
+	app.dispatch(Event{ key: int(Key.down) })
+	app.redraw()
+	assert app.snapshot().contains('👩‍💻 Slides')
+	assert app.snapshot().contains('Present slides')
+	popup := app.popups.last()
+	app.dispatch(Event{ kind: .mouse, x: popup.x + 2, y: popup.y + 2, button: .left, pressed: true })
+	assert app.clipboard == 'launched'
+}
+
 fn test_app_menu_reanchors_on_resize_and_clears_the_old_frame() {
 	mut app := new_app()
 	app.bar_clock = false

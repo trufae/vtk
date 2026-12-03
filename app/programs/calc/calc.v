@@ -294,7 +294,7 @@ pub fn launch(mut app vtk.App) {
 	_ := new_calculator(mut app)
 }
 
-pub fn run() {
+pub fn run_args(_ []string) {
 	if common.forward_launch('calc', []) { return }
 	mut app := vtk.new_app()
 	common.run(mut app, launch)

@@ -762,10 +762,6 @@ pub fn open_file(mut app vtk.App, path string) { new_document(mut app, path, fal
 
 fn standalone_launch(mut app vtk.App) { new_document(mut app, '', true) }
 
-pub fn run() {
-	run_args(os.args[1..])
-}
-
 pub fn run_args(args []string) {
 	if common.forward_launch('word', args) { return }
 	mut app := vtk.new_app()

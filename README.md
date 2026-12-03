@@ -30,7 +30,8 @@ cd vtk
 v run app/desktop.v
 ```
 
-Open **Start → Programs** to try Word, Slides, Spread, Paint, Calc, Clock,
-Files, or Terminal. For a tour of the toolkit, run `v run examples/widgets.v`.
+Open **Start** to browse the bundled apps by category, open Terminal, or
+enter a command with **Run...**. For a tour of the toolkit, run
+`v run examples/widgets.v`.
 
 [Documentation](doc/README.md) · [Contributing](doc/contributing.md) · [License](COPYING)

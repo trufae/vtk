@@ -103,7 +103,7 @@ gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
 ## Desktop plugins
 
 A desktop plugin is a dynamic library linked against the same shared VTK
-library as `vtk-desktop`. Export `vtk_plugin_open_v1` with the signature of
+library as the desktop launcher. Export `vtk_plugin_open_v1` with the signature of
 `vtk_plugin_open_v1_fn` in `vtk.h`. The desktop calls it on the main thread
 with its app handle, the configured arguments, and the working directory.
 The arguments and directory are UTF-8 strings borrowed for the call.

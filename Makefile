@@ -1,8 +1,9 @@
 V ?= v
 BUILD_DIR ?= build
+PREFIX ?= /usr/local
 EXAMPLES = htk vim widgets terminal
 APPS = calc clock desktop files paint slides word
-BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet)
+BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet start)
 SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) v.mod
 C_BINDINGS = $(wildcard bindings/c/*.v)
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
@@ -49,6 +50,8 @@ endif
 VTK_LIBRARY = $(BUILD_DIR)/$(VTK_LIB_NAME)
 VTK_SHARED_LIBRARY = $(SHARED_DIR)/$(VTK_LIB_NAME)
 VTK_SHARED_BINARIES = $(addsuffix $(VTK_TEST_EXE),$(addprefix $(SHARED_DIR)/vtk-,$(SHARED_PROGRAMS)))
+VTK_DESKTOP_LAUNCHER = $(SHARED_DIR)/vtk-desktop$(VTK_TEST_EXE)
+VTK_INSTALL_BIN = $(DESTDIR)$(PREFIX)/bin
 
 all: $(BINARIES) vml
 
@@ -59,6 +62,14 @@ $(VTK_LIBRARY): $(C_BINDINGS) $(VTK_LIB_INPUTS) $(SOURCES) Makefile
 	$(V) -cc "$(CC)" $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
 shared: $(VTK_SHARED_BINARIES)
+
+install: shared
+	install -d "$(VTK_INSTALL_BIN)"
+	install -m 755 "$(VTK_DESKTOP_LAUNCHER)" "$(VTK_INSTALL_BIN)/vtk$(VTK_TEST_EXE)"
+	install -m 755 "$(VTK_SHARED_LIBRARY)" "$(VTK_INSTALL_BIN)"
+	@set -e; for launcher in $(filter-out $(VTK_DESKTOP_LAUNCHER),$(VTK_SHARED_BINARIES)); do \
+		install -m 755 "$$launcher" "$(VTK_INSTALL_BIN)"; \
+	done
 
 ifeq ($(OS),Windows_NT)
 $(VTK_SHARED_EXPORTS): bindings/c/vtk.def Makefile
@@ -125,7 +136,7 @@ test: $(VML_UIS)
 
 check-windows: $(VML_UIS)
 	@set -e; for example in $(EXAMPLES); do $(V) -os windows -check examples/$$example.v; done
-	@set -e; for app in $(APPS) spread; do $(V) -os windows -check app/$$app.v; done
+	@set -e; for app in $(APPS) spread start; do $(V) -os windows -check app/$$app.v; done
 	$(V) -os windows -check vml
 	@set -e; for example in $(VML_EXAMPLES); do $(V) -os windows -check vml/examples/$$example; done
 
@@ -135,4 +146,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib shared test-lib test-shared vml test check-windows fmt clean
+.PHONY: all lib shared install test-lib test-shared vml test check-windows fmt clean

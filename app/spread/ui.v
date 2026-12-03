@@ -399,10 +399,6 @@ fn show_book(mut app vtk.App, book Book, chart bool) {
 	}
 }
 
-pub fn run() {
-	run_args(os.args[1..])
-}
-
 pub fn run_args(args []string) {
 	if common.forward_launch('spreadsheet', args) { return }
 	book := book_for_request(common.LaunchRequest{ args: args }) or { eprintln(err); return }

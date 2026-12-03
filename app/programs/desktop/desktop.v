@@ -1,6 +1,5 @@
 module desktop
 
-import os
 import vtk
 import vtk.app.programs.calc
 import vtk.app.programs.clock
@@ -8,19 +7,13 @@ import vtk.app.programs.common
 import vtk.app.programs.files
 import vtk.app.programs.paint
 import vtk.app.programs.slides
+import vtk.app.programs.start
 import vtk.app.programs.word
 import vtk.app.spread
 
 fn clock_clicked(event vtk.Event, mut app vtk.App) {
 	if event.button == .left {
 		clock.open_or_raise(mut app)
-	}
-}
-
-pub fn register(mut app vtk.App) {
-	app.clock_clicked = clock_clicked
-	for program in bundled_programs {
-		register_program(mut app, program)
 	}
 }
 
@@ -44,7 +37,7 @@ pub fn run(mut app vtk.App, options RunOptions) {
 	app.ctrl_c = .copy
 	app.native_clipboard = true
 	common.run(mut app, fn [session, options] (mut app vtk.App) {
-		configure_programs(mut app, os.join_path(os.home_dir(), '.vtk-desktop.ini'), options.plugin)
+		configure_programs(mut app, start.load_home(), options.plugin)
 		app.notify('Click Start or press Ctrl+0 to begin', 5000)
 		app.every(100, fn [session] (mut app vtk.App) {
 			for request in session.requests() {

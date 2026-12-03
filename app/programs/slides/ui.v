@@ -798,10 +798,6 @@ pub fn launch(mut app vtk.App) {
 
 pub fn open_file(mut app vtk.App, path string) { new_deck(mut app, path) }
 
-pub fn run() {
-	run_args(os.args[1..])
-}
-
 pub fn run_args(args []string) {
 	if common.forward_launch('slides', args) { return }
 	mut app := vtk.new_app()

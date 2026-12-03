@@ -926,10 +926,6 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 	if '--columns' in request.args { set_view(mut pane, .columns) }
 }
 
-pub fn run() {
-	run_args(os.args[1..])
-}
-
 pub fn run_args(args []string) {
 	if common.forward_launch('files', args) { return }
 	mut app := vtk.new_app()

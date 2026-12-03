@@ -26,11 +26,18 @@ pub fn (mut c Ctl) add_menu(title string) &Ctl {
 pub struct MenuItemOptions {
 pub:
 	shortcut string
+	description string
 }
 
-// menu_item adds a command with an optional right-aligned shortcut hint.
+// menu_item adds a command with an optional shortcut and selection description.
 pub fn (mut c Ctl) menu_item(title string, action Callback, options MenuItemOptions) &Ctl {
-	mut item := &Ctl{ kind: .menuitem, text: title, changed: action, menu_shortcut: options.shortcut }
+	mut item := &Ctl{
+		kind: .menuitem
+		text: title
+		changed: action
+		menu_shortcut: options.shortcut
+		menu_description: options.description
+	}
 	c.add(mut item)
 	return item
 }
@@ -122,7 +129,9 @@ fn (w &Ctl) menu_at(x int, y int) ?&Ctl {
 
 fn (c &Ctl) menu_choice() bool { return c.kind != .separator && c.visible() }
 
-fn (p &Ctl) popup_body() Rect { return Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2} }
+fn (p &Ctl) popup_body() Rect {
+	return Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2 - int(p.popup_help)}
+}
 
 fn (p &Ctl) popup_row_at(x int, y int) ?(int, &Ctl) {
 	if !p.popup_body().contains(x, y) { return none }
@@ -195,8 +204,14 @@ fn (mut app App) layout_popups() {
 			}
 			width = max(width, row_width + 4)
 		}
+		p.popup_help = height >= 4 && owner.kind == .menu && owner.kids.any(it.menu_description != '')
+		if p.popup_help {
+			for item in owner.kids {
+				width = max(width, min(48, app.screen.line_width(item.menu_description) + 4))
+			}
+		}
 		p.w = min(app.width, width)
-		p.h = min(height, owner.kids.len + 2)
+		p.h = min(height, owner.kids.len + 2 + int(p.popup_help))
 		if i == 0 && anchored {
 			if app.app_popup != none { p.x = 0 }
 			p.y = if app.bar_top { area.y } else { area.y + height - p.h }
@@ -211,7 +226,7 @@ fn (mut app App) layout_popups() {
 		}
 		p.x = clamp(p.x, 0, app.width - p.w)
 		p.y = clamp(p.y, area.y, area.y + height - p.h)
-		view := max(1, p.h - 2)
+		view := p.popup_body().h
 		p.value = clamp(p.value, 0, owner.kids.len - 1)
 		p.top = clamp(p.top, 0, owner.kids.len - view)
 		p.scroll_into_view(p.value, view)
@@ -261,7 +276,7 @@ fn (mut app App) popup_key(e Event) {
 			}
 			at += step
 		}
-		p.scroll_into_view(p.value, p.h - 2)
+		p.scroll_into_view(p.value, p.popup_body().h)
 	} else if e.key in [int(Key.enter), int(Key.space)] {
 		app.choose_popup()
 	} else if e.key in [int(Key.right), int(`l`)] && p.value < owner.kids.len && owner.kids[p.value].kind == .menu {
@@ -287,10 +302,11 @@ fn (mut app App) draw_popups() {
 		owner := p.popup_owner or { continue }
 		app.screen.fill(p.rect(), ` `, t.fg, t.bg)
 		app.screen.frame(p.rect(), false, t.frame, t.bg)
-		old := app.screen.set_clip(p.popup_body())
+		body := p.popup_body()
+		old := app.screen.set_clip(body)
 		label_x := p.x + 2
 		content_width := p.w - 4
-		for i := p.top; i < owner.kids.len && i < p.top + p.h - 2; i++ {
+		for i := p.top; i < owner.kids.len && i < p.top + body.h; i++ {
 			item := owner.kids[i]
 			if item.hidden || item.closed { continue }
 			y := p.y + 1 + i - p.top
@@ -317,6 +333,10 @@ fn (mut app App) draw_popups() {
 			if item.kind == .menu { app.screen.text(p.x + p.w - 2, y, '▸', fg, bg, 0) }
 		}
 		app.screen.restore_clip(old)
+		if p.popup_help {
+			app.screen.aligned_text(label_x, body.y + body.h, content_width,
+				owner.kids[p.value].menu_description, .left, t.dim, t.bg, 0)
+		}
 	}
 }
 

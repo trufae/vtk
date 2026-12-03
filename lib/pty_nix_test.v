@@ -183,6 +183,28 @@ fn test_terminal_options_start_shells_in_independent_directories() ! {
 	assert os.getwd() == cwd
 }
 
+fn test_start_run_passes_quoted_arguments_to_a_terminal() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.app_menu(0, app.bar_y())
+	app.dispatch(Event{key: int(Key.down)})
+	app.after(0, fn (mut app App) {
+		mut field := app.focused_ctl() or { panic('expected the command entry') }
+		assert field.kind == .entry
+		field.set_text("printf '%s' 'quoted argument'")
+		app.dispatch(Event{key: int(Key.enter)})
+	})
+	app.dispatch(Event{key: int(Key.enter)})
+	window := app.top_window() or { panic('expected the command terminal') }
+	assert window.text == 'Terminal'
+	workspace := window.terminal_workspace or { panic('expected a terminal workspace') }
+	assert workspace.options.keep_open
+	mut term := (window.preferred_terminal() or { panic('expected a pane') }).term or {
+		panic('expected a terminal')
+	}
+	assert terminal_test_output(mut term.pty) == 'quoted argument'
+}
+
 fn test_terminal_startup_errors_leave_no_window_or_changed_directory() ! {
 	directory := util.temp_dir(pattern: 'vtk-terminal-errors-')!
 	defer { os.rmdir_all(directory) or {} }

@@ -990,10 +990,6 @@ pub fn open_file(mut app vtk.App, path string) {
 	if !open_drawing(mut drawing, path, true, mut app) { app.close(mut drawing.window) }
 }
 
-pub fn run() {
-	run_args(os.args[1..])
-}
-
 pub fn run_args(args []string) {
 	if common.forward_launch('paint', args) { return }
 	mut app := vtk.new_app()
