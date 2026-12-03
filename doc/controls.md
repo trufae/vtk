@@ -143,6 +143,10 @@ Assign the handler with `pages.reordered = tab_moved`.
 | `closing` | `fn (mut vtk.Ctl, mut vtk.App) bool` | Return false to veto window closure. |
 | `destroy` | `fn (mut vtk.Ctl, mut vtk.App)` | Release application-owned resources during disposal. |
 
+Key, paste, and mouse defaults run only while the original event target
+remains eligible after its input callback. A callback can transfer a control or
+change keyboard focus without carrying the current event to the new target.
+
 Store shared callback state with `ctl.set_context(&state)` and recover it with
 `ctl.context[State]()`, which returns an optional reference. Use the optional
 `link` field to associate another control and unwrap it in the callback. The

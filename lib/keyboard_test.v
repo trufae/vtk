@@ -41,6 +41,49 @@ fn test_focused_control_can_override_repeats_and_observe_release() {
 	assert log.events[2].key_action == .repeat && log.events[3].key_action == .release
 }
 
+fn test_key_and_paste_stop_after_a_hook_transfers_the_editor() {
+	mut app := new_app()
+	mut other := new_app()
+	defer { app.fini(); other.fini() }
+	mut origin := app.window('Origin', 24, 8)
+	mut target := other.window('Target', 24, 8)
+	for event in [Event{key: `x`}, Event{kind: .paste, text: 'paste'}] {
+		mut field := entry('', 0)
+		field.link = target
+		field.keyfn = fn (mut c Ctl, _ Event, mut _ App) bool {
+			mut destination := c.link or { return false }
+			destination.add(mut c)
+			return false
+		}
+		origin.add(mut field)
+		app.set_focus(field)
+		app.dispatch(event)
+		assert field.owner_window() == ?&Ctl(target) && field.text == ''
+	}
+}
+
+fn test_keyboard_hook_cannot_redirect_the_current_key_to_new_focus() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut window := app.window('Keyboard', 24, 8)
+	mut first := entry('', 0)
+	mut second := entry('', 0)
+	first.link = second
+	first.keyboardfn = fn (mut c Ctl, e Event, mut app App) bool {
+		if e.kind == .key {
+			if target := c.link { app.set_focus(target) }
+		}
+		return false
+	}
+	window.add(mut first)
+	window.add(mut second)
+	app.set_focus(first)
+	app.dispatch(Event{key: `x`})
+	assert second.has_focus() && first.text == '' && second.text == ''
+	app.dispatch(Event{key: `y`})
+	assert second.text == 'y'
+}
+
 fn test_embedded_terminal_forwards_both_keys_and_releases_on_blur() {
 	mut app := new_app()
 	defer { app.fini() }

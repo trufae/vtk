@@ -1,5 +1,29 @@
 module vtk
 
+fn test_mouse_hook_cannot_capture_or_activate_a_transferred_button() {
+	mut app := new_app()
+	mut other := new_app()
+	defer { app.fini(); other.fini() }
+	mut origin := app.window('Origin', 30, 8)
+	mut target := other.window('Target', 30, 8)
+	for consumed in [false, true] {
+		mut button := button('Move')
+		button.link = target
+		button.mouse_capture = true
+		button.changed = fn (mut c Ctl, mut _ App) { c.data++ }
+		button.mousefn = fn [consumed] (mut c Ctl, _ Event, mut _ App) bool {
+			mut destination := c.link or { return false }
+			destination.add(mut c)
+			return consumed
+		}
+		origin.add(mut button)
+		app.redraw()
+		rect := button.rect()
+		app.dispatch(Event{kind: .mouse, x: rect.x, y: rect.y, button: .left, pressed: true})
+		assert button.owner_window() == ?&Ctl(target) && button.data == 0 && app.drag == none
+	}
+}
+
 @[heap]
 struct HoverLog {
 mut:

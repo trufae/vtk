@@ -208,10 +208,10 @@ fn (app &App) keyboard_recipient() ?&Ctl {
 	return if window.keyboardfn != none { window } else { none }
 }
 
-fn (mut app App) sync_keyboard_focus() {
+fn (mut app App) sync_keyboard_focus() ?&Ctl {
 	before := app.keyboard_target
 	after := app.keyboard_recipient()
-	if same_ctl(before, after) { return }
+	if same_ctl(before, after) { return after }
 	app.keyboard_target = after
 	if mut c := before {
 		app.report_keyboard_focus(mut c, false)
@@ -221,6 +221,7 @@ fn (mut app App) sync_keyboard_focus() {
 			app.report_keyboard_focus(mut c, true)
 		}
 	}
+	return after
 }
 
 fn (mut app App) report_keyboard_focus(mut c Ctl, focused bool) {

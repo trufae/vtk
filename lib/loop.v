@@ -297,12 +297,7 @@ pub fn (mut app App) dispatch(e Event) {
 	}
 	if e.kind == .paste {
 		if mut c := app.focus {
-			if f := c.keyfn {
-				if f(mut c, e, mut app) {
-					app.dirty = true
-					return
-				}
-			}
+			if app.stop_after_keyfn(mut c, e) { return }
 			if c.kind == .terminal {
 				c.terminal_paste(e.text)
 			} else if c.kind == .table && c.table.pasteable {
@@ -313,15 +308,18 @@ pub fn (mut app App) dispatch(e Event) {
 		}
 		return
 	}
-	app.sync_keyboard_focus()
-	if mut c := app.keyboard_target {
+	if mut c := app.sync_keyboard_focus() {
+		if !same_ctl(app.keyboard_target, c) || !same_ctl(app.keyboard_recipient(), c) { return }
 		if f := c.keyboardfn {
+			owner, focus := c.owner_window(), app.focus
 			if f(mut c, e, mut app) {
 				app.dirty = true
 				return
 			}
+			if !same_ctl(app.keyboard_recipient(), c) || !same_ctl(c.owner_window(), owner)
+				|| !same_ctl(app.focus, focus) { return }
 		}
-		if e.key_action == .release && same_ctl(app.keyboard_recipient(), c) {
+		if e.key_action == .release {
 			if mut term := c.term { term.key(e) }
 		}
 	}
@@ -371,9 +369,7 @@ pub fn (mut app App) dispatch(e Event) {
 				return
 			}
 			if c.kind == .canvas && c.visible() {
-				if f := c.keyfn {
-					if f(mut c, e, mut app) { return }
-				}
+				if app.stop_after_keyfn(mut c, e) { return }
 			}
 		}
 		match app.ctrl_c {
@@ -417,9 +413,7 @@ pub fn (mut app App) dispatch(e Event) {
 	}
 	if e.key == int(Key.tab) && (!terminal_has_focus || e.shift) {
 		if mut focus := app.focus {
-			if f := focus.keyfn {
-				if f(mut focus, e, mut app) { return }
-			}
+			if app.stop_after_keyfn(mut focus, e) { return }
 		}
 		if app.focus != none && app.focus.kind == .table && app.focus.table_key(e, mut app) { return }
 		app.focus_next(e.shift)
@@ -436,9 +430,7 @@ pub fn (mut app App) dispatch(e Event) {
 	}
 	if mut c := app.focus {
 		if c.visible() {
-			if f := c.keyfn {
-				if f(mut c, e, mut app) { return }
-			}
+			if app.stop_after_keyfn(mut c, e) { return }
 			if app.widget_key(mut c, e) {
 				if c.kind == .terminal { return }
 				if c.kind in [.entry, .multiline, .markdown, .table] {
@@ -451,9 +443,7 @@ pub fn (mut app App) dispatch(e Event) {
 		}
 	}
 	if mut w := window {
-		if f := w.keyfn {
-			if f(mut w, e, mut app) { return }
-		}
+		if app.stop_after_keyfn(mut w, e) { return }
 		if e.key == int(Key.escape) && w.dismissable {
 			app.close(mut w)
 		} else if e.key == int(Key.enter) && w.default_button != none {
@@ -463,6 +453,26 @@ pub fn (mut app App) dispatch(e Event) {
 	if app.desktop && (ctrl_start || (ctrl_only && key == `o`)) {
 		app.app_menu(0, app.bar_y())
 	}
+}
+
+// A callback may transfer its target, change focus, or start a new input mode.
+fn (mut app App) stop_after_keyfn(mut c Ctl, e Event) bool {
+	callback := c.keyfn or { return false }
+	window, focus := c.owner_window(), app.focus
+	popup := app.popups.len
+	placement := app.placement
+	if callback(mut c, e, mut app) {
+		if e.kind == .paste { app.dirty = true }
+		return true
+	}
+	if !app.accepts_input_from(c, window) || !same_ctl(app.focus, focus)
+		|| app.popups.len != popup || !same_ctl(app.placement, placement) { return true }
+	return c.kind == .window && !same_ctl(app.input_window(), c)
+}
+
+fn (app &App) accepts_input_from(c &Ctl, window ?&Ctl) bool {
+	return same_app(c.root().app, app) && same_ctl(c.owner_window(), window)
+		&& c.visible() && app.blocker(window) == none
 }
 
 fn (mut app App) widget_key(mut c Ctl, event Event) bool {
@@ -871,12 +881,14 @@ fn (mut app App) mouse(e Event) {
 		}
 	}
 	if f := c.mousefn {
-		if f(mut c, e, mut app) {
+		handled := f(mut c, e, mut app)
+		eligible := app.accepts_input_from(c, w) && app.popups.len == 0 && app.placement == none
+		if handled {
 			// Handled callbacks can mutate public fields and other controls.
-			if c.mouse_capture && e.pressed && !e.motion && e.button == .left { app.drag = c }
+			if eligible && c.mouse_capture && e.pressed && !e.motion && e.button == .left { app.drag = c }
 			app.dirty = true
-			return
 		}
+		if handled || !eligible { return }
 	}
 	if passive { return }
 	if !e.button.is_wheel() && !c.content_rect().contains(e.x, e.y)
