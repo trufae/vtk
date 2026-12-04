@@ -13,6 +13,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '▱'
 	description: 'Create and present slide decks'
 	category:    'office'
+	author:      'pancake'
 }
 
 const application_id = 'vtk.slides'

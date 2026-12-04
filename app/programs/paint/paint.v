@@ -13,6 +13,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '▧'
 	description: 'Draw and edit artwork'
 	category:    'graphics'
+	author:      'pancake'
 }
 const recent_scope = 'paint'
 const tip_names = ['Round', 'Square', 'Diamond', 'Horizontal', 'Vertical']

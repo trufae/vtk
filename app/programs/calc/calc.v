@@ -11,6 +11,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '▦'
 	description: 'Do arithmetic and scientific calculations'
 	category:    'utilities'
+	author:      'pancake'
 }
 // Narrower windows would hide the rightmost keypad column.
 const key_width = 7

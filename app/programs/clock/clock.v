@@ -12,6 +12,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '◷'
 	description: 'View the time and date'
 	category:    'utilities'
+	author:      'pancake'
 }
 const window_width = 44
 const window_height = 22

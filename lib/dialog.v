@@ -189,9 +189,9 @@ pub fn (mut app App) msgbox(title string, text string) {
 	app.msgbox_for(app.top_window(), title, text)
 }
 
-// about_for shows the application version, VTK version, and VTK author.
+// about_for shows the application and VTK versions.
 pub fn (mut app App) about_for(owner ?&Ctl, name string, version string) {
-	app.about_app_for(owner, AppInfo{ name: name, version: version, author: bundled_app_info.author })
+	app.about_app_for(owner, AppInfo{ name: name, version: version })
 }
 
 // about_app_for shows the details declared by the application.

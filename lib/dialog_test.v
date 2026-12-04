@@ -34,7 +34,7 @@ fn test_list_choice_filters_words_and_returns_the_original_index() {
 		'Cloud blue'], 0) == 3
 }
 
-fn test_about_box_reports_app_and_toolkit_versions_and_author() ! {
+fn test_about_box_reports_versions_without_an_author() ! {
 	manifest := vmod.decode(@VMOD_FILE)!
 	mut app := new_app()
 	app.desktop = false
@@ -45,7 +45,7 @@ fn test_about_box_reports_app_and_toolkit_versions_and_author() ! {
 		assert text.contains('About VtkDemo')
 		assert text.contains('VtkDemo version 1.2.3')
 		assert text.contains('VTK version ${manifest.version}')
-		assert text.contains('Author: pancake')
+		assert !text.contains('Author:')
 		mut dialog := app.top_window() or { panic('expected a window') }
 		app.close(mut dialog)
 	})
@@ -63,7 +63,6 @@ fn test_about_app_box_reports_declared_credits_and_licenses() {
 		assert text.contains('Author: Ana Example')
 		assert text.contains('Copyright: © 2026 Example')
 		assert text.contains('Licenses: MIT OR Apache-2.0')
-		assert !text.contains('Author: pancake')
 		mut dialog := app.top_window() or { panic('expected a window') }
 		app.close(mut dialog)
 	})

@@ -9,6 +9,7 @@ const app_info = vtk.AppInfo{
 	name:        'VTK Menu'
 	icon:        '≡'
 	description: 'List the applications in the VTK Start menu'
+	author:      'pancake'
 }
 
 fn main() {

@@ -23,6 +23,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '▣'
 	description: 'Browse and manage files'
 	category:    'utilities'
+	author:      'pancake'
 }
 const title_prefix = app_info.name + ' - '
 

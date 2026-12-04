@@ -16,6 +16,7 @@ pub const app_info = vtk.AppInfo{
 	name:        'VTK Desktop'
 	icon:        '▣'
 	description: 'Start the VTK desktop'
+	author:      'pancake'
 }
 
 fn clock_clicked(event vtk.Event, mut app vtk.App) {

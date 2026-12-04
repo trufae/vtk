@@ -11,6 +11,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '▤'
 	description: 'Edit Markdown and plain-text documents'
 	category:    'office'
+	author:      'pancake'
 }
 
 const recent_scope = 'word'

@@ -21,7 +21,6 @@ pub:
 // bundled_app_info supplies the metadata shared by VTK's bundled apps.
 pub const bundled_app_info = AppInfo{
 	version:  version
-	author:   'pancake'
 	licenses: project_manifest.license
 }
 

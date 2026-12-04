@@ -11,6 +11,7 @@ pub const app_info = vtk.AppInfo{
 	icon:        '⊞'
 	description: 'Edit spreadsheets and charts'
 	category:    'office'
+	author:      'pancake'
 }
 
 const recent_scope = 'sheets'
