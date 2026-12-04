@@ -225,6 +225,7 @@ pub fn (c &Ctl) rect() Rect {
 		c.h + c.padding_used.top + c.padding_used.bottom}
 }
 
+// vml: {"tag":"Item","fixed":{"kind":".item"}}
 pub fn new_ctl(kind Kind) &Ctl {
 	return &Ctl{ kind: kind }
 }

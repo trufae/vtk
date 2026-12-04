@@ -44,6 +44,7 @@ pub mut:
 	axis_color int = -1
 }
 
+// vml: {"tag":"Chart","defaults":{"options":"vtk.Chart{}"}}
 pub fn chart(options Chart) &Ctl {
 	mut c := &Ctl{kind: .chart, expand: true}
 	c.set_chart(options)

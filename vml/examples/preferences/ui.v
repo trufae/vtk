@@ -4,7 +4,7 @@ module main
 import vtk
 
 pub fn build_ui(mut app vtk.App) &vtk.Ctl {
-	mut vml_0 := app.window('VML preferences', 54, 18)
+	mut vml_0 := app.window('VML preferences', 54, 18, vtk.WindowOptions{})
 	mut vml_1 := vtk.box(true)
 	mut vml_2 := vtk.group('Desktop')
 	mut vml_3 := vtk.grid()

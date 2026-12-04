@@ -150,6 +150,9 @@ $(VML_BINARIES): $(BUILD_DIR)/vml-%: vml/examples/%/ui.v vml/examples/%/main.v $
 
 vml: $(BUILD_DIR)/vmlc $(VML_BINARIES)
 
+sync:
+	$(V) run vml/sync
+
 test: $(VML_UIS)
 	$(V) test .
 
@@ -165,4 +168,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib shared install test-lib test-shared vml test check-windows fmt clean
+.PHONY: all lib shared install test-lib test-shared vml sync test check-windows fmt clean

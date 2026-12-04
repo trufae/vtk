@@ -2,26 +2,38 @@ module vtk
 
 import math { max, min }
 
+// vml: {"tag":"Box","add":"add","defaults":{"vertical":"true"}}
+// vml: {"tag":"VBox","add":"add","fixed":{"vertical":"true"}}
+// vml: {"tag":"HBox","add":"add","fixed":{"vertical":"false"}}
 pub fn box(vertical bool) &Ctl { return &Ctl{ kind: .box, vertical: vertical } }
 
+// vml: {"tag":"Grid","add":"add"}
 pub fn grid() &Ctl { return new_ctl(.grid) }
 
+// vml: {"tag":"Split","add":"add","defaults":{"vertical":"false","share":"500"}}
 pub fn split(vertical bool, share int) &Ctl {
 	return &Ctl{ kind: .split, vertical: vertical, value: share, expand: true }
 }
 
+// vml: {"tag":"Scroll","add":"add"}
 pub fn scroll() &Ctl { return &Ctl{ kind: .scroll, expand: true, scrollbar: true } }
 
+// vml: {"tag":"Flow","add":"add"}
 pub fn flow() &Ctl { return new_ctl(.flow) }
 
+// vml: {"tag":"Group","add":"add","defaults":{"title":"''"}}
 pub fn group(title string) &Ctl { return &Ctl{ kind: .group, text: title } }
 
+// vml: {"tag":"Toolbar","add":"add"}
 pub fn toolbar() &Ctl { return new_ctl(.toolbar) }
 
+// vml: {"tag":"ButtonBar","add":"add"}
 pub fn button_bar() &Ctl { return &Ctl{ kind: .box, right: true, bottom: true } }
 
+// vml: {"tag":"StatusBar","add":"add","defaults":{"text":"''"}}
 pub fn statusbar(text string) &Ctl { return &Ctl{ kind: .status, text: text, bottom: true } }
 
+// vml: {"tag":"Tabs","add":"add_tab"}
 pub fn tabs() &Ctl { return &Ctl{ kind: .tabs, focusable: true, expand: true } }
 
 pub fn (mut c Ctl) add_tab(title string, mut child Ctl) &Ctl {

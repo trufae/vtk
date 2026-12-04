@@ -36,6 +36,7 @@ mut:
 	last_click i64
 }
 
+// vml: {"tag":"Markdown","defaults":{"text":"''"}}
 pub fn markdown(text string) &Ctl {
 	return &Ctl{ kind: .markdown, text: text, edit: new_edit(text), expand: true, focusable: true }
 }

@@ -5,6 +5,7 @@ import time
 
 // date_picker selects a Gregorian date. Time of day and timezone are ignored;
 // components are clamped to valid dates in years 1..9999.
+// vml: {"tag":"DatePicker"}
 pub fn date_picker(initial time.Time) &Ctl {
 	date := picker_date(initial)
 	return &Ctl{ kind: .date_picker, date_value: date, text: picker_date_text(date), focusable: true }

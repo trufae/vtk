@@ -75,10 +75,12 @@ pub fn (mut c Ctl) set_edit(edit &Edit) {
 	c.load_text(edit.text)
 }
 
+// vml: {"tag":"Entry","defaults":{"text":"''","byte_limit":"0"}}
 pub fn entry(text string, byte_limit int) &Ctl {
 	return &Ctl{ kind: .entry, text: text, edit: new_edit(text), byte_limit: max(0, byte_limit), cursor: text.len, expand: true, focusable: true }
 }
 
+// vml: {"tag":"Multiline","defaults":{"text":"''"}}
 pub fn multiline(text string) &Ctl {
 	return &Ctl{ kind: .multiline, text: text, edit: new_edit(text), expand: true, focusable: true }
 }

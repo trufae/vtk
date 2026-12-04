@@ -3,46 +3,61 @@ module vtk
 import math { max, min }
 import time
 
+// vml: {"tag":"Label","defaults":{"text":"''"}}
 pub fn label(text string) &Ctl { return &Ctl{ kind: .label, text: text } }
 
+// vml: {"tag":"Separator"}
 pub fn separator() &Ctl { return new_ctl(.separator) }
 
+// vml: {"tag":"Button","defaults":{"text":"''"}}
 pub fn button(text string) &Ctl { return &Ctl{ kind: .button, text: text, focusable: true } }
 
+// vml: {"tag":"ToolButton","defaults":{"text":"''"}}
 pub fn toolbutton(text string) &Ctl {
 	return &Ctl{ kind: .toolbutton, text: text, focusable: true }
 }
 
+// vml: {"tag":"CheckBox","defaults":{"text":"''","checked":"false"}}
 pub fn checkbox(text string, checked bool) &Ctl {
 	return &Ctl{ kind: .checkbox, text: text, value: int(checked), focusable: true }
 }
 
+// vml: {"tag":"Switch","defaults":{"text":"''","on":"false"}}
 pub fn switch_ctl(text string, on bool) &Ctl {
 	return &Ctl{ kind: .switch, text: text, value: int(on), focusable: true }
 }
 
+// vml: {"tag":"Spinner","defaults":{"text":"''"}}
 pub fn spinner(text string) &Ctl { return &Ctl{ kind: .spinner, text: text } }
 
+// vml: {"tag":"Slider","defaults":{"low":"0","high":"100"}}
 pub fn slider(low int, high int) &Ctl {
 	return &Ctl{ kind: .slider, low: low, high: max(low, high), value: low, expand: true, focusable: true }
 }
 
+// vml: {"tag":"Progress"}
 pub fn progress() &Ctl { return &Ctl{ kind: .progress, high: 100, expand: true } }
 
+// vml: {"tag":"Spin","defaults":{"low":"0","high":"100"}}
 pub fn spin(low int, high int) &Ctl {
 	return &Ctl{ kind: .spin, low: low, high: max(low, high), value: low, focusable: true }
 }
 
+// vml: {"tag":"Radio","add":"add"}
 pub fn radio() &Ctl { return &Ctl{ kind: .radio, value: -1, focusable: true } }
 
+// vml: {"tag":"Combo","add":"add"}
 pub fn combo() &Ctl { return &Ctl{ kind: .combo, value: -1, focusable: true } }
 
+// vml: {"tag":"Tree"}
 pub fn tree() &Ctl { return &Ctl{ kind: .tree, expand: true, focusable: true, scrollbar: true } }
 
+// vml: {"tag":"Table","defaults":{"row_count":"0"}}
 pub fn table(fetch CellCallback, row_count int) &Ctl {
 	return &Ctl{ kind: .table, cellfn: fetch, row_count: max(0, row_count), value: -1, expand: true, focusable: true, scrollbar: true }
 }
 
+// vml: {"tag":"Canvas"}
 pub fn canvas(width int, height int, paint PaintCallback) &Ctl {
 	return &Ctl{ kind: .canvas, pw: width, ph: height, intrinsic_w: width, intrinsic_h: height, paint: paint }
 }

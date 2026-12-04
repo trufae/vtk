@@ -20,6 +20,7 @@ pub:
 	application_id string
 }
 
+// vml: {"tag":"Window","add":"add","defaults":{"title":"'VML'","width":"40","height":"12"}}
 pub fn (mut app App) window(title string, width int, height int, options WindowOptions) &Ctl {
 	offset := (app.windows.count(it.desktop_id == app.active_desktop && !it.closed) * 2) % 10
 	app.next_window_order++

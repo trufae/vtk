@@ -4,7 +4,7 @@ module main
 import vtk
 
 pub fn build_ui(mut app vtk.App) &vtk.Ctl {
-	mut window := app.window('VML hello', 48, 16)
+	mut window := app.window('VML hello', 48, 16, vtk.WindowOptions{})
 	mut vml_1 := vtk.box(true)
 	mut vml_2 := vtk.tabs()
 	mut vml_3 := vtk.box(true)

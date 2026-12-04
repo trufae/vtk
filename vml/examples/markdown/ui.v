@@ -4,7 +4,7 @@ module main
 import vtk
 
 pub fn build_ui(mut app vtk.App) &vtk.Ctl {
-	mut vml_0 := app.window('VML Markdown preview', 76, 22)
+	mut vml_0 := app.window('VML Markdown preview', 76, 22, vtk.WindowOptions{})
 	mut vml_1 := vtk.box(true)
 	mut vml_2 := vtk.toolbar()
 	mut vml_3 := vtk.toolbutton('Undo')

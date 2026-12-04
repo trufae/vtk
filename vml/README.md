@@ -184,5 +184,23 @@ require `fetch`, `paint`/dimensions, and `initial` expressions respectively.
 Combos and radios accept `Item text=...;` children. Menus, tree-node composition,
 and terminal lifecycle setup remain ordinary V code in this first version.
 
+Run `make sync` from the repository root or this directory to regenerate
+`vtk.vmlt` from V's public API JSON. To expose a constructor in VML, add
+a `// vml:` annotation directly above its declaration in `lib/`:
+
+```v
+// vml: {"tag":"Group","add":"add","defaults":{"title":"''"}}
+pub fn group(title string) &Ctl { return &Ctl{ kind: .group, text: title } }
+```
+
+Use `add` for the public `Ctl` method that attaches a child. Use `defaults`
+for overridable argument defaults and `fixed` for literal constructor arguments
+such as the orientation of `VBox`. A trailing V `@[params]` argument defaults
+to an empty options struct. For example, set
+`options={vtk.WindowOptions{application_id: 'demo'}}` on a `Window` to group
+windows under that application ID. Add new tags to an example so the VML tests
+cover them. Run `make vml` from the repository root to regenerate and compile
+the examples after syncing.
+
 Run `v test vml` for parser, descriptor, CLI, and headless generated-UI tests.
 The checked-in example outputs are verified against their `.vml` inputs by the tests.
