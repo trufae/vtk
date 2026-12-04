@@ -23,7 +23,7 @@ fn test_vtk_rules_use_constructor_and_attachment_signatures() {
 					Declaration{
 						name:        'set_value'
 						parent_name: 'Ctl'
-						content:     'fn (mut c Ctl) set_value(value int)'
+						content:     'fn (mut c Ctl) set_value(value int, options Options)'
 					},
 					Declaration{
 						name:        'attach'

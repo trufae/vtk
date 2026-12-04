@@ -110,7 +110,6 @@ pub mut:
 	mouse_enter   ?Callback
 	mouse_leave   ?Callback
 	data          i64
-	value         int
 	expanded      bool
 	dialog_result int
 	blocky        bool
@@ -155,6 +154,7 @@ pub mut:
 	table         Table
 	chart         Chart
 mut:
+	value         int
 	edit          &Edit = &Edit{}
 	callback_context ?ControlContext
 	prepare_submenu ?Callback
@@ -407,14 +407,20 @@ pub fn (c &Ctl) invalidate() {
 
 pub fn (mut c Ctl) fire() {
 	if c.kind in [.button, .toolbutton] && !c.visible() { return }
-	mut app := c.root().app or { return }
 	if f := c.changed {
+		mut app := c.root().app or { return }
 		app.dirty = true
 		f(mut c, mut app)
-	} else if c.kind in [.entry, .multiline, .markdown, .table, .slider, .spin, .progress, .checkbox, .switch, .radio, .date_picker, .tree] {
+	} else {
+		c.invalidate_change()
+	}
+}
+
+fn (c &Ctl) invalidate_change() {
+	if c.kind in [.entry, .multiline, .markdown, .table, .slider, .spin, .progress, .checkbox, .switch, .radio, .date_picker, .tree] {
 		c.invalidate_paint()
 	} else {
-		app.dirty = true
+		c.invalidate()
 	}
 }
 

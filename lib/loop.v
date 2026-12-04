@@ -499,8 +499,7 @@ fn (mut app App) widget_key(mut c Ctl, event Event) bool {
 		}
 		.checkbox, .switch {
 			if e.key in [int(Key.enter), int(Key.space)] {
-				c.value = int(c.value == 0)
-				c.fire()
+				c.set_value(int(c.value == 0))
 				return true
 			}
 		}
@@ -930,8 +929,7 @@ fn (mut app App) mouse(e Event) {
 		.date_picker { c.date_picker_mouse(e) }
 		.button, .toolbutton { c.fire() }
 		.checkbox, .switch {
-			c.value = int(c.value == 0)
-			c.fire()
+			c.set_value(int(c.value == 0))
 		}
 		.entry, .multiline, .markdown {
 			c.editor_mouse(e, mut app)

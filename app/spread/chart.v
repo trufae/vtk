@@ -81,7 +81,7 @@ fn (mut view ChartView) apply() ! {
 		if high := maximum { if low >= high { return error('Minimum must be less than maximum') } }
 	}
 	mut options := view.plot.chart
-	kind := match view.kind.value { 1 { vtk.ChartKind.bars } 2 { vtk.ChartKind.lines } else { vtk.ChartKind.columns } }
+	kind := match view.kind.get_value() { 1 { vtk.ChartKind.bars } 2 { vtk.ChartKind.lines } else { vtk.ChartKind.columns } }
 	if (options.kind == .bars) != (kind == .bars) { options.x_axis, options.y_axis = options.y_axis, options.x_axis }
 	options.kind = kind
 	options.title = view.title.text
@@ -102,18 +102,18 @@ fn chart_apply(mut c vtk.Ctl, mut _ vtk.App) {
 
 fn chart_kind_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut view := c.context[ChartView]() or { return }
-	if view.horizontal_values != (view.kind.value == 1) {
+	if view.horizontal_values != (view.kind.get_value() == 1) {
 		text := view.x_title.text
 		view.x_title.set_text(view.y_title.text)
 		view.y_title.set_text(text)
 	}
-	view.horizontal_values = view.kind.value == 1
+	view.horizontal_values = view.kind.get_value() == 1
 	chart_apply(mut c, mut app)
 }
 
 fn chart_pick_color(mut c vtk.Ctl, mut app vtk.App) {
 	mut view := c.context[ChartView]() or { return }
-	index := view.series.value
+	index := view.series.get_value()
 	if index < 0 || index >= view.plot.chart.series.len { return }
 	color := view.plot.chart.series[index].color
 	rgb := app.color_pick(c.owner_window(), 'Series color', if color >= 0 && color & 0x1000000 != 0 { color & 0xffffff } else { 0x28a0d0 }) or { return }
@@ -136,7 +136,7 @@ fn (mut current SheetView) show_chart(mut app vtk.App) {
 	mut heading := vtk.flow()
 	mut kind := vtk.combo()
 	for name in ['Columns', 'Bars', 'Lines'] { kind.add_item(name) }
-	kind.value = 0
+	kind.set_value(0)
 	heading.add(mut kind)
 	title := chart_field(mut heading, 'Title:', options.title, 24)
 	mut axes := vtk.flow()
@@ -150,7 +150,7 @@ fn (mut current SheetView) show_chart(mut app vtk.App) {
 	mut colors := vtk.flow()
 	mut series := vtk.combo()
 	for item in options.series { series.add_item(item.name) }
-	series.value = 0
+	series.set_value(0)
 	mut color := vtk.button('Series color...')
 	colors.add(mut series)
 	colors.add(mut color)

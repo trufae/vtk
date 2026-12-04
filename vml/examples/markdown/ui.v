@@ -36,14 +36,14 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 				}
 	vml_2.add(mut vml_5)
 	vml_6.changed = fn [mut source] (mut check vtk.Ctl, mut _ vtk.App) {
-					source.line_numbers = check.value != 0
+					source.line_numbers = check.get_value() != 0
 					source.invalidate()
 				}
 	vml_2.add(mut vml_6)
 	vml_2.add(mut vml_7)
 	vml_8.set_value(500)
 	vml_8.changed = fn [mut panes] (mut slider vtk.Ctl, mut _ vtk.App) {
-					panes.set_value(slider.value)
+					panes.set_value(slider.get_value())
 				}
 	vml_2.add(mut vml_8)
 	vml_1.add(mut vml_2)

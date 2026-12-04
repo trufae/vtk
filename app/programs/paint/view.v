@@ -65,10 +65,10 @@ fn grid_slider(mut body vtk.Ctl, text string, value int) &vtk.Ctl {
 	mut label := vtk.label('${text} ${value}')
 	body.add(mut label)
 	mut slider := vtk.slider(2, 32)
-	slider.value = value
+	slider.set_value(value)
 	slider.link = label
 	slider.changed = fn [text] (mut c vtk.Ctl, mut _ vtk.App) {
-		if mut caption := c.link { caption.text = '${text} ${c.value}' }
+		if mut caption := c.link { caption.text = '${text} ${c.get_value()}' }
 	}
 	body.add(mut slider)
 	return slider
@@ -85,8 +85,8 @@ mut:
 
 fn apply_grid_settings(mut c vtk.Ctl, mut app vtk.App) {
 	mut form := c.context[GridForm]() or { return }
-	style := GridStyle.from(form.style.value) or { return }
-	form.drawing.grid_options = GridOptions{form.columns.value, form.rows.value, style}
+	style := GridStyle.from(form.style.get_value()) or { return }
+	form.drawing.grid_options = GridOptions{form.columns.get_value(), form.rows.get_value(), style}
 	form.drawing.grid = true
 	app.invalidate()
 }
@@ -99,7 +99,7 @@ fn grid_settings(mut drawing Drawing, mut app vtk.App) {
 	mut style := vtk.combo()
 	style.add_item('Lines')
 	style.add_item('Braille')
-	style.value = int(options.style)
+	style.set_value(int(options.style))
 	add_label(mut body, 'Grid style')
 	body.add(mut style)
 	mut buttons := vtk.button_bar()

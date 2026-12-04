@@ -78,10 +78,10 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 				}
 	vml_22.add(mut vml_23)
 	vml_24.changed = fn [theme, desktops, cursor, gradient, mut status] (mut _ vtk.Ctl, mut app vtk.App) {
-					app.theme = vtk.theme_preset(theme_presets[theme.value])
-					app.set_desktop_count(desktops.value)
-					app.set_mouse_cursor(vtk.MouseCursor{ enabled: cursor.value == 1 })
-					app.title_gradient = gradient.value != 0
+					app.theme = vtk.theme_preset(theme_presets[theme.get_value()])
+					app.set_desktop_count(desktops.get_value())
+					app.set_mouse_cursor(vtk.MouseCursor{ enabled: cursor.get_value() == 1 })
+					app.title_gradient = gradient.get_value() != 0
 					status.set_text('Preferences applied to this session.')
 					app.notify('Preferences applied', 2000)
 				}

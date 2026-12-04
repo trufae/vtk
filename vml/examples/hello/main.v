@@ -21,8 +21,8 @@ fn advance_progress(mut button vtk.Ctl, mut app vtk.App) {
 		window := button.owner_window() or { return }
 		if window.is_closed() { return }
 		mut progress := button.link or { return }
-		progress.set_value(progress.value + 5)
-		if progress.value < progress.high {
+		progress.set_value(progress.get_value() + 5)
+		if progress.get_value() < progress.high {
 			advance_progress(mut button, mut app)
 		} else {
 			button.disabled = false

@@ -180,8 +180,9 @@ Substitution happens once, preserving literal `{{...}}` inside user strings.
 ## VTK widget rules
 
 VML uses VTK's public constructors and attachment methods, and maps
-`text` and `value` property updates to `set_text` and `set_value`. Other properties
-become ordinary public field assignments. `Table`, `Canvas`, and `DatePicker`
+`text` and `value` property updates to `set_text` and `set_value`. Use `get_value()`
+to read a control's value in a V expression. Other properties become ordinary
+public field assignments. `Table`, `Canvas`, and `DatePicker`
 require `fetch`, `paint`/dimensions, and `initial` expressions respectively.
 Combos and radios accept `Item text=...;` children. VML creates these with
 `vtk.choice_item('')` and sets their labels during property assignment. Menus,

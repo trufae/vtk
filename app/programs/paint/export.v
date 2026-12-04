@@ -146,7 +146,7 @@ mut:
 
 fn export_format_changed(mut c vtk.Ctl, mut _ vtk.App) {
 	mut form := c.context[ExportForm]() or { return }
-	format := ExportFormat.from(c.value) or { return }
+	format := ExportFormat.from(c.get_value()) or { return }
 	form.ansi.disabled = format != .text
 	form.header.disabled = format != .text
 	form.utf8.disabled = format == .dos
@@ -158,7 +158,7 @@ fn export_options(drawing &Drawing, title string, mut app vtk.App) ?ExportOption
 	add_label(mut body, 'Format')
 	mut formats := vtk.combo()
 	for label in ['Text', 'HTML', 'DOS video cells'] { formats.add_item(label) }
-	formats.value = int(ExportFormat.text)
+	formats.set_value(int(ExportFormat.text))
 	mut ansi := vtk.checkbox('ANSI colors', false)
 	mut utf8_chars := vtk.checkbox('UTF-8 characters', true)
 	mut header := vtk.checkbox('Include page header', false)
@@ -178,8 +178,8 @@ fn export_options(drawing &Drawing, title string, mut app vtk.App) ?ExportOption
 	accepted := app.modal_for(mut window, drawing.window) == 1
 	app.destroy_ctl(mut window)
 	if !accepted { return none }
-	format := ExportFormat.from(formats.value) or { return none }
-	return ExportOptions{format: format, ansi: ansi.value != 0, utf8: utf8_chars.value != 0, header: header.value != 0}
+	format := ExportFormat.from(formats.get_value()) or { return none }
+	return ExportOptions{format: format, ansi: ansi.get_value() != 0, utf8: utf8_chars.get_value() != 0, header: header.get_value() != 0}
 }
 
 fn export_document(drawing &Drawing, active_layer_only bool) DrawingFile {

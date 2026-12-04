@@ -111,10 +111,10 @@ window.add(mut panes)
 ```
 
 With `resizable = true`, dragging the divider lays out both panes live,
-retains focus, updates `value`, and fires `changed` after layout. The ratio
-is reused when the window resizes. Dragging respects each pane's minimum
-when the available space fits both. A stationary click preserves the current
-split. Use `separator()` to draw a standalone decorative line.
+retains focus, updates the ratio returned by `get_value()`, and fires `changed`
+after layout. Window resizes reuse the ratio. Dragging respects each pane's
+minimum when the available space fits both. A stationary click preserves the
+current split. Use `separator()` to draw a standalone decorative line.
 
 ### Tabs
 
@@ -125,7 +125,7 @@ Use `pages.set_value(index)` to select a page from code. It updates visibility
 and moves focus out of the previous page before calling `changed`.
 Reordering retains the selected page and its control state. Use the optional
 `reordered` callback to update matching application data. Its indices are
-zero-based, and `value` and `children()` reflect the new order when it runs.
+zero-based, and `get_value()` and `children()` reflect the new order when it runs.
 The callback is separate from the `changed` event fired for tab selection.
 
 ```v
@@ -161,18 +161,23 @@ mouse wheel step. It returns a negative distance for up or left, a positive
 distance for down or right, and zero for other events. VTK groups rapid
 identical reports before invoking the callback.
 
-Use widget methods for changes. `set_value`, `replace_selection`, `undo`,
-`redo`, and `toggle_task` notify `changed` when an attached control's state
-changes. Use `fire()` to invoke `changed` directly. Buttons and toolbuttons
-must be visible and enabled to fire. Detached controls can be
-initialized without an app. Attachment starts callback delivery for future
-changes.
+Read a control's value with `get_value()` and update it with `set_value(value)`.
+Use `set_value(value, notify: false)` to synchronize an attached control
+without calling its `changed` handler. Both forms apply the same value rules
+and schedule a redraw on change. Tab selection still updates visibility and
+repairs focus.
+
+`replace_selection`, `undo`, `redo`, and `toggle_task` also notify
+`changed` when an attached control's state changes. Use `fire()` to invoke
+`changed` directly. Buttons and toolbuttons must be visible and enabled to
+fire. Detached controls can be initialized without an app. Attachment starts
+callback delivery for future changes.
 
 ```v
 mut progress := vtk.progress()
 progress.set_value(10) // Prepare the initial value while detached.
 window.add(mut progress)
-progress.set_value(42)
+progress.set_value(42, notify: false)
 ```
 
 `set_text`, `markdown_mode`, `vim_mode`, item and page additions, scrolling,

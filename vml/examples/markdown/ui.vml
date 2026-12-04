@@ -12,12 +12,12 @@ Window title="VML Markdown preview" width=76 height=22 dismissable {
 				source.replace_range(0, source.text.len, sample_markdown)
 			}};
 			CheckBox text="Line numbers" checked changed={fn [mut source] (mut check vtk.Ctl, mut _ vtk.App) {
-				source.line_numbers = check.value != 0
+				source.line_numbers = check.get_value() != 0
 				source.invalidate()
 			}};
 			Label text=Split;
 			Slider low=200 high=800 value=500 changed={fn [mut panes] (mut slider vtk.Ctl, mut _ vtk.App) {
-				panes.set_value(slider.value)
+				panes.set_value(slider.get_value())
 			}};
 		}
 		Split $panes share=500 {

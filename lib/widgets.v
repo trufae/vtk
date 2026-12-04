@@ -85,16 +85,30 @@ pub fn (c &Ctl) table_cell(row int, col int) string {
 	return ''
 }
 
-pub fn (mut c Ctl) set_value(value int) {
+@[params]
+pub struct ValueOptions {
+pub:
+	notify bool = true
+}
+
+pub fn (c &Ctl) get_value() int { return c.value }
+
+// set_value updates the value and redraws an attached control. Set notify to
+// false to skip the changed callback during programmatic synchronization.
+pub fn (mut c Ctl) set_value(value int, options ValueOptions) {
+	if c.destroyed { return }
 	if c.kind == .tabs {
-		if c.select_tab(value) { c.fire() }
-		return
-	}
-	v := if c.kind in [.slider, .spin, .progress] { clamp(value, c.low, c.high) } else { value }
-	if c.value != v {
+		if !c.select_tab(value) { return }
+	} else {
+		v := if c.kind in [.slider, .spin, .progress] { clamp(value, c.low, c.high) } else { value }
+		if c.value == v { return }
 		c.value = v
 		if c.kind == .table { c.table.anchor_row = -1; c.table.anchor_column = -1 }
+	}
+	if options.notify {
 		c.fire()
+	} else {
+		c.invalidate_change()
 	}
 }
 

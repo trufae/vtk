@@ -69,7 +69,28 @@ fn test_subtrees_follow_reparenting_detachment_and_destruction() {
 	second.destroy_ctl(mut w2)
 	second.dirty = false
 	bar.set_value(40)
-	assert !second.dirty && bar.data == 2
+	assert !second.dirty && bar.get_value() == 30 && bar.data == 2
+}
+
+fn test_silent_value_update_clamps_and_redraws_without_notifying() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.desktop = false
+	app.bar_clock = false
+	mut window := app.window('Value', 30, 8)
+	mut control := spin(0, 10)
+	control.changed = ownership_changed
+	window.add(mut control)
+	app.redraw()
+	assert !app.snapshot().contains('10')
+	control.set_value(99, notify: false)
+	assert control.get_value() == 10 && control.data == 0
+	app.step(0)
+	assert app.snapshot().contains('10') && app.clipboard_text() == ''
+	control.set_value(99, notify: false)
+	assert !app.dirty && app.damage.count == 0
+	control.set_value(9)
+	assert control.data == 1 && app.clipboard_text() == '9:'
 }
 
 fn test_programmatic_text_update_is_drawn_by_the_next_step() {

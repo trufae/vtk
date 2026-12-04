@@ -658,14 +658,14 @@ fn test_layers_sidebar_selects_and_operates_on_the_active_layer() {
 	add.fire()
 	app.redraw()
 	assert drawing.layer_panel.list.table_cell(0, 1) == 'Layer 2'
-	assert drawing.layer_panel.list.value == 0
+	assert drawing.layer_panel.list.get_value() == 0
 	row := drawing.layer_panel.list.table_cell_rect(1, 1)
 	app.dispatch(vtk.Event{kind: .mouse, x: row.x, y: row.y, button: .left, pressed: true})
 	assert drawing.active_layer == 0
 	assert !drawing.layer_panel.up.disabled
 	drawing.layer_panel.up.fire()
 	assert drawing.layer_panel.list.table_cell(0, 1) == 'Layer 1'
-	assert drawing.layer_panel.list.value == 0
+	assert drawing.layer_panel.list.get_value() == 0
 	drawing.layer_panel.down.fire()
 	assert drawing.layer_panel.list.table_cell(1, 1) == 'Layer 1'
 

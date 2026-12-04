@@ -22,7 +22,7 @@ fn test_spreadsheet_uses_table_api_for_ranges_paste_sort_edit_and_undo() ! {
 	view.action(.redo, mut app)
 	assert current.sheet.display(1, 3) == '20'
 	grid.table_sort(1, .descending)
-	assert grid.value == 1 && grid.table_cell(grid.value, 0) == 'Notebook'
+	assert grid.get_value() == 1 && grid.table_cell(grid.get_value(), 0) == 'Notebook'
 	app.after(0, fn (mut app vtk.App) {
 		mut input := app.focused_ctl() or { panic('missing editor') }
 		assert input.kind == .entry
@@ -46,11 +46,11 @@ fn test_sheet_tabs_reorder_models_and_selection_modes_are_configurable() {
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, motion: true, x: target, y: y})
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, x: target, y: y})
 	assert view.book.sheets[1].data.name == 'Budget'
-	assert view.tabs.value == 1
+	assert view.tabs.get_value() == 1
 	mut current := view.current() or { panic('missing sheet') }
 	assert current.sheet.data.name == 'Budget'
 	for mode in 0 .. 4 {
-		view.mode.value = mode
+		view.mode.set_value(mode, notify: false)
 		configure_selection(mut view.mode, mut app)
 		assert int(current.grid.table.selection) == [1, 2, 3, 0][mode]
 	}

@@ -167,9 +167,12 @@ fn vtk_template(api Api) !Template {
 	for name in ['text', 'value'] {
 		setter := 'set_${name}'
 		method := methods[setter] or { return error('missing Ctl property setter `${setter}`') }
-		params := method.parameters()!
+		mut params := method.parameters()!
+		if params.len == 2 && params[1].prefix == '' && params[1].typ in option_types {
+			params.pop()
+		}
 		if params.len != 1 || params[0].prefix != '' {
-			return error('`${setter}` must take one immutable argument')
+			return error('`${setter}` must take one immutable argument with optional trailing options')
 		}
 		properties[name] = '{{id}}.' + setter + '({{value}})'
 	}

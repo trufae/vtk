@@ -27,7 +27,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	vml_3.add(mut name)
 	vml_7.disabled = false
 	vml_7.changed = fn [mut progress] (mut check vtk.Ctl, mut _ vtk.App) {
-							progress.blocky = check.value != 0
+							progress.blocky = check.get_value() != 0
 							progress.invalidate()
 						}
 	vml_3.add(mut vml_7)

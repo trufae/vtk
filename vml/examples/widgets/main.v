@@ -17,7 +17,7 @@ fn paint_gradient(mut canvas vtk.Ctl, mut screen vtk.Screen) {
 	y_span := if bounds.h > 1 { bounds.h - 1 } else { 1 }
 	for y in 0 .. bounds.h {
 		for x in 0 .. bounds.w {
-			color := vtk.color_rgb(x * 255 / x_span, y * 255 / y_span, level.value * 255 / 100)
+			color := vtk.color_rgb(x * 255 / x_span, y * 255 / y_span, level.get_value() * 255 / 100)
 			screen.put(bounds.x + x, bounds.y + y, ` `, color, color, 0)
 		}
 	}

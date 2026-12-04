@@ -134,7 +134,7 @@ fn copy_to_c(text string, buffer &char, capacity uint) uint {
 
 @[export: 'vtk_control_checked']
 fn control_checked(control &vtk.Ctl) bool {
-	return control.kind == .checkbox && control.value != 0
+	return control.kind == .checkbox && control.get_value() != 0
 }
 
 @[export: 'vtk_control_set_checked']

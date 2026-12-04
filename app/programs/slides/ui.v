@@ -419,7 +419,7 @@ fn template_cancel(mut c vtk.Ctl, mut app vtk.App) {
 
 fn settings_ok(mut c vtk.Ctl, mut app vtk.App) {
 	mut dialog := c.context[SettingsDialog]() or { return }
-	dialog.deck.transition = SlideTransition.from(dialog.radio.value) or { return }
+	dialog.deck.transition = SlideTransition.from(dialog.radio.get_value()) or { return }
 	save_prefs(dialog.deck)
 	dialog.deck.refresh()
 	app.close(mut dialog.window)
@@ -438,7 +438,7 @@ fn settings_dialog(mut deck Deck, mut app vtk.App) {
 	for name in transition_names() {
 		radio.add_item(name)
 	}
-	radio.value = int(deck.transition)
+	radio.set_value(int(deck.transition))
 	body.add(mut radio)
 	mut hint := vtk.label('Current: ${transition_label(deck.transition)}. Used when moving between slides in presentation mode.')
 	body.add(mut hint)

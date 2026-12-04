@@ -93,7 +93,7 @@ fn layer_cell(c &vtk.Ctl, row int, column int) string {
 fn layer_view_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut drawing := c.context[Drawing]() or { return }
 	drawing.stop_drawing()
-	drawing.active_layer_only = c.value != 0
+	drawing.active_layer_only = c.get_value() != 0
 	update_status(mut drawing)
 	app.invalidate()
 }
@@ -107,7 +107,7 @@ fn layer_list_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 
 fn layer_list_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	if e.key == int(vtk.Key.space) && !e.ctrl && !e.alt {
-		return toggle_visibility_row(mut c, c.value, mut app)
+		return toggle_visibility_row(mut c, c.get_value(), mut app)
 	}
 	return key(mut c, e, mut app)
 }
@@ -126,7 +126,7 @@ fn toggle_visibility_row(mut c vtk.Ctl, row int, mut app vtk.App) bool {
 
 fn select_layer_row(mut c vtk.Ctl, mut app vtk.App) {
 	mut drawing := c.context[Drawing]() or { return }
-	index := drawing.layers.len - 1 - c.value
+	index := drawing.layers.len - 1 - c.get_value()
 	if index < 0 || index >= drawing.layers.len { return }
 	id := drawing.layers[index].id
 	if drawing.active_layer == id { return }
@@ -144,7 +144,7 @@ fn (mut drawing Drawing) sync_layer_panel() {
 		panel.list.scroll_hold = false
 	}
 	row := drawing.layers.len - 1 - index
-	if panel.list.value != row { panel.list.table_select(0, row, 0, row) }
+	if panel.list.get_value() != row { panel.list.table_select(0, row, 0, row) }
 	panel.up.disabled = index == drawing.layers.len - 1
 	panel.down.disabled = index == 0
 	panel.delete.disabled = drawing.layers.len < 2

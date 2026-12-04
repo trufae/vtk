@@ -129,6 +129,10 @@ fn test_programmatic_tab_selection_repairs_focus_before_notification() {
 		assert !first.has_focus()
 		pages.set_value(1)
 		assert pages.data == 1
+		app.set_focus(second)
+		pages.set_value(0, notify: false)
+		assert pages.data == 1 && first.visible() && !second.visible()
+		assert app.focused_ctl() == if focusable { ?&Ctl(pages) } else { ?&Ctl(first) }
 	}
 }
 

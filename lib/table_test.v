@@ -106,6 +106,11 @@ fn test_table_row_column_and_rectangular_selections_use_view_coordinates() {
 	assert grid.table_selection() == TableRange{x: 0, y: 0, x2: 2, y2: 1}
 	grid.table.selection = .columns
 	assert grid.table_selection() == TableRange{x: 0, y: 0, x2: 1, y2: 3}
+	grid.table.selection = .cells
+	grid.changed = fn (mut c Ctl, mut _ App) { c.data++ }
+	grid.set_value(2, notify: false)
+	assert grid.table_selection() == TableRange{x: 1, y: 2, x2: 1, y2: 2}
+	assert grid.get_value() == 2 && grid.data == 0
 	grid.table.selection = .none
 	assert !grid.table_select(0, 0, 0, 0) && grid.table_selection().x == -1
 	assert !app.copy_focus()

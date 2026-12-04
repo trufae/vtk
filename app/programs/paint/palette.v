@@ -46,12 +46,12 @@ fn swatch_color(mut c vtk.Ctl, mut app vtk.App) {
 
 fn choose_palette(mut c vtk.Ctl, mut app vtk.App) {
 	mut form := c.context[PaletteForm]() or { return }
-	colors := match c.value {
+	colors := match c.get_value() {
 		0 { form.original }
 		1 { default_palette }
 		2 { dos_palette }
 		3 { grayscale_palette }
-		else { form.custom[c.value - builtin_palette_names.len].colors }
+		else { form.custom[c.get_value() - builtin_palette_names.len].colors }
 	}
 	form.colors = colors.clone()
 	for i, mut tile in form.tiles {
@@ -73,13 +73,13 @@ fn save_palette(mut c vtk.Ctl, mut app vtk.App) {
 		if existing.name != palette.name { continue }
 		if app.confirm_for(window, 'Replace palette', 'Replace ${palette.name}?') {
 			form.custom[i] = palette
-			form.picker.value = builtin_palette_names.len + i
+			form.picker.set_value(builtin_palette_names.len + i, notify: false)
 		}
 		return
 	}
 	form.custom << palette
 	form.picker.add_item(palette.name)
-	form.picker.value = builtin_palette_names.len + form.custom.len - 1
+	form.picker.set_value(builtin_palette_names.len + form.custom.len - 1, notify: false)
 }
 
 fn palette_settings(drawing &Drawing, mut app vtk.App) ?&PaletteForm {
@@ -92,7 +92,7 @@ fn palette_settings(drawing &Drawing, mut app vtk.App) ?&PaletteForm {
 	}
 	for name in builtin_palette_names { presets.add_item(name) }
 	for palette in form.custom { presets.add_item(palette.name) }
-	presets.value = 0
+	presets.set_value(0)
 	presets.set_context(form)
 	presets.changed = choose_palette
 

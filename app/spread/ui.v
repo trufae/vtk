@@ -81,8 +81,8 @@ fn sheet_compare(c &vtk.Ctl, left int, right int, column int) int {
 
 fn (view &BookView) current() ?&SheetView {
 	pages := view.tabs.children()
-	if view.tabs.value < 0 || view.tabs.value >= pages.len { return none }
-	return pages[view.tabs.value].context[SheetView]()
+	if view.tabs.get_value() < 0 || view.tabs.get_value() >= pages.len { return none }
+	return pages[view.tabs.get_value()].context[SheetView]()
 }
 
 fn (mut view BookView) update() {
@@ -91,8 +91,8 @@ fn (mut view BookView) update() {
 	view.window.set_text('VTK Sheets · ${if view.book.path == '' { 'Untitled' } else { os.file_name(view.book.path) }}${if view.modified { ' *' } else { '' }}')
 	range := grid.table_selection()
 	if range.x >= 0 {
-		view.address.set_text(address(grid.value, grid.table_selected_column()))
-		view.formula.set_text(current.sheet.raw(grid.value, grid.table_selected_column()))
+		view.address.set_text(address(grid.get_value(), grid.table_selected_column()))
+		view.formula.set_text(current.sheet.raw(grid.get_value(), grid.table_selected_column()))
 	} else { view.address.set_text('—'); view.formula.set_text('') }
 	view.status.set_text(if range.x < 0 { 'No selection' } else {
 		'${range.x2 - range.x + 1} columns × ${range.y2 - range.y + 1} rows · F2 edit · Ctrl-click header: sort · Alt-drag row number: move'
@@ -125,11 +125,11 @@ fn sheet_tab_moved(mut c vtk.Ctl, from int, to int, mut _ vtk.App) {
 fn configure_selection(mut c vtk.Ctl, mut app vtk.App) {
 	mut view := c.context[BookView]() or { return }
 	mut current := view.current() or { return }
-	current.grid.table.selection = match view.mode.value { 0 { .rows } 1 { .columns } 2 { .cells } else { .none } }
-	current.grid.table.multi_select = view.multiple.value != 0
+	current.grid.table.selection = match view.mode.get_value() { 0 { .rows } 1 { .columns } 2 { .cells } else { .none } }
+	current.grid.table.multi_select = view.multiple.get_value() != 0
 	if current.grid.row_count > 0 {
 		x := math.max(0, current.grid.table_view_column(current.grid.table_selected_column()))
-		y := math.max(0, current.grid.table_view_row(current.grid.value))
+		y := math.max(0, current.grid.table_view_row(current.grid.get_value()))
 		current.grid.table_select(x, y, x, y)
 	}
 	current.grid.invalidate()
@@ -205,7 +205,7 @@ fn (mut view BookView) replace_book(book Book, mut app vtk.App) {
 	for mut page in view.tabs.children() { app.destroy_ctl(mut page) }
 	view.book = book
 	view.modified = view.book.dirty()
-	view.tabs.value = 0
+	view.tabs.set_value(0, notify: false)
 	for sheet in view.book.sheets { view.add_sheet(sheet) }
 	view.update()
 }
@@ -280,7 +280,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		.edit { grid.table_begin_edit() }
 		.apply {
 			if grid.table_selection().x < 0 { app.notify('Select a cell first', 1500); return }
-			grid.table_apply([vtk.TableCellEdit{row: grid.value, column: grid.table_selected_column(), value: view.formula.text}]) or { app.notify(err.msg(), 3000) }
+			grid.table_apply([vtk.TableCellEdit{row: grid.get_value(), column: grid.table_selected_column(), value: view.formula.text}]) or { app.notify(err.msg(), 3000) }
 		}
 		.copy { app.set_focus(grid); app.copy_focus() }
 		.paste { grid.table_paste(app.clipboard_text()) or { app.notify(err.msg(), 3000) } }
@@ -328,7 +328,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	mut status := vtk.statusbar('')
 	mut mode := vtk.combo()
 	for name in ['Rows', 'Columns', 'Cells', 'No selection'] { mode.add_item(name) }
-	mode.value = 2
+	mode.set_value(2)
 	mut multiple := vtk.checkbox('Multiple', true)
 	mut view := &BookView{book: book, window: window, tabs: tabs, formula: formula, address: address_label, status: status, mode: mode, multiple: multiple, modified: book.dirty()}
 	window.set_context(view)

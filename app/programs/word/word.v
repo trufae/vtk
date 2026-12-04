@@ -370,7 +370,7 @@ mut:
 
 fn table_prompt_accept(mut c vtk.Ctl, mut app vtk.App) {
 	mut prompt := c.context[TablePrompt]() or { return }
-	prompt.result = table_markdown(prompt.columns.value, prompt.rows.value)
+	prompt.result = table_markdown(prompt.columns.get_value(), prompt.rows.get_value())
 	app.close(mut prompt.window)
 }
 
@@ -401,9 +401,9 @@ fn insert_table(mut doc Document, mut app vtk.App) {
 		return
 	}
 	mut columns := vtk.spin(1, table_max_columns)
-	columns.value = 3
+	columns.set_value(3)
 	mut rows := vtk.spin(1, table_max_rows)
-	rows.value = 2
+	rows.set_value(2)
 	mut column_label := vtk.label('Columns')
 	column_label.col, column_label.row = 0, 0
 	columns.col, columns.row = 1, 0

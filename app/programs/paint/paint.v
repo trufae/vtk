@@ -295,24 +295,24 @@ fn paint_palette(mut c vtk.Ctl, mut screen vtk.Screen) {
 fn update(mut drawing Drawing) {
 	name := if drawing.path == '' { '[Untitled]' } else { os.file_name(drawing.path) }
 	drawing.window.text = name + (if drawing.dirty() { ' *' } else { '' }) + ' - ${app_info.name}'
-	drawing.mode_picker.value = int(drawing.mode)
-	drawing.tool_picker.value = int(drawing.tool)
+	drawing.mode_picker.set_value(int(drawing.mode), notify: false)
+	drawing.tool_picker.set_value(int(drawing.tool), notify: false)
 	drawing.fill_toggle.hidden = !drawing.tool.closed_shape()
-	drawing.fill_toggle.value = int(drawing.fill_shapes)
-	drawing.tip_picker.value = int(drawing.tip)
-	drawing.width.value = drawing.tip_width
-	drawing.height.value = drawing.tip_height
+	drawing.fill_toggle.set_value(int(drawing.fill_shapes), notify: false)
+	drawing.tip_picker.set_value(int(drawing.tip), notify: false)
+	drawing.width.set_value(drawing.tip_width, notify: false)
+	drawing.height.set_value(drawing.tip_height, notify: false)
 	custom := drawing.tool in [.polygon, .star]
 	drawing.corner_label.hidden = !custom
 	drawing.corners.hidden = !custom
 	drawing.corner_label.text = if drawing.tool == .star { 'Points' } else { 'Sides' }
-	drawing.corners.value = if drawing.tool == .star { drawing.tips } else { drawing.sides }
+	drawing.corners.set_value(if drawing.tool == .star { drawing.tips } else { drawing.sides }, notify: false)
 	glyph := if drawing.ink.glyph == ` ` { 'Space' } else { drawing.ink.glyph_text() }
 	drawing.glyph_button.text = 'Char ${glyph}'
 	drawing.fg_button.text = 'FG #${drawing.ink.fg:06x}'
 	drawing.bg_button.text = 'BG #${drawing.ink.bg:06x}'
-	drawing.fg_button.value = int(!drawing.edit_bg)
-	drawing.bg_button.value = int(drawing.edit_bg)
+	drawing.fg_button.set_value(int(!drawing.edit_bg), notify: false)
+	drawing.bg_button.set_value(int(drawing.edit_bg), notify: false)
 	for i, mut item in drawing.pencil_mode_items {
 		command := pencil_mode_commands[i]
 		checked := match command.id {
@@ -485,23 +485,23 @@ fn settings_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut drawing := c.context[Drawing]() or { return }
 	drawing.stop_drawing()
 	if c == drawing.mode_picker {
-		mode := InkMode.from(c.value) or { return }
+		mode := InkMode.from(c.get_value()) or { return }
 		drawing.set_mode(mode)
 	} else if c == drawing.tool_picker {
-		drawing.tool = ShapeTool.from(c.value) or { return }
+		drawing.tool = ShapeTool.from(c.get_value()) or { return }
 		drawing.interaction = .brush
 	} else if c == drawing.tip_picker {
-		drawing.tip = PencilShape.from(c.value) or { return }
+		drawing.tip = PencilShape.from(c.get_value()) or { return }
 	} else if c == drawing.width {
-		drawing.tip_width = c.value
+		drawing.tip_width = c.get_value()
 	} else if c == drawing.height {
-		drawing.tip_height = c.value
+		drawing.tip_height = c.get_value()
 	} else if c == drawing.fill_toggle {
-		drawing.fill_shapes = c.value != 0
+		drawing.fill_shapes = c.get_value() != 0
 	} else if drawing.tool == .star {
-		drawing.tips = c.value
+		drawing.tips = c.get_value()
 	} else {
-		drawing.sides = c.value
+		drawing.sides = c.get_value()
 	}
 	update(mut drawing)
 	app.invalidate()

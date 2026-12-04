@@ -9,7 +9,7 @@ Window $window title="VML hello" width=48 height=16 dismissable {
 				Entry $name text=World byte-limit=40 min-w=24;
 				CheckBox text="Blocky progress" checked !disabled
 					changed={fn [mut progress] (mut check vtk.Ctl, mut _ vtk.App) {
-						progress.blocky = check.value != 0
+						progress.blocky = check.get_value() != 0
 						progress.invalidate()
 					}};
 			}

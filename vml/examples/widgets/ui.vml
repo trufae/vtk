@@ -6,7 +6,7 @@ Window title="VML widgets" width=76 height=23 dismissable {
 				Flow {
 					Switch text="Enable controls" on
 						changed={fn [mut level, mut amount, mut progress, mut activity, mut canvas, mut status] (mut toggle vtk.Ctl, mut _ vtk.App) {
-							disabled := toggle.value == 0
+							disabled := toggle.get_value() == 0
 							level.disabled = disabled
 							amount.disabled = disabled
 							progress.disabled = disabled
@@ -20,14 +20,14 @@ Window title="VML widgets" width=76 height=23 dismissable {
 					Label text=Level;
 					Slider $level col=1 low=0 high=100 value=40
 						changed={fn [mut amount, mut progress, mut status] (mut slider vtk.Ctl, mut _ vtk.App) {
-							amount.set_value(slider.value)
-							progress.set_value(slider.value)
-							status.set_text('Level: ${slider.value}% | Also changes the canvas blue channel')
+							amount.set_value(slider.get_value())
+							progress.set_value(slider.get_value())
+							status.set_text('Level: ${slider.get_value()}% | Also changes the canvas blue channel')
 						}};
 					Label text="Exact value" row=1;
 					Spin $amount col=1 row=1 low=0 high=100 value=40
 						changed={fn [mut level] (mut spin vtk.Ctl, mut _ vtk.App) {
-							level.set_value(spin.value)
+							level.set_value(spin.get_value())
 						}};
 				}
 				Separator;
@@ -49,7 +49,7 @@ Window title="VML widgets" width=76 height=23 dismissable {
 				}
 				Table $numbers fetch={table_cell} row-count=100 scrollbar
 					changed={fn [mut status] (mut table vtk.Ctl, mut _ vtk.App) {
-						number := table.value + 1
+						number := table.get_value() + 1
 						status.set_text('Table: ${number} squared is ${number * number}')
 					}} {
 					-{

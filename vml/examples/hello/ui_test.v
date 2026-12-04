@@ -22,7 +22,7 @@ fn test_generated_ui_builds_a_live_control_tree_without_a_terminal() {
 	assert entry.owner_window() == ?&vtk.Ctl(window)
 	progress_row := body.children()[1].children()
 	assert progress_row[0].link == ?&vtk.Ctl(progress_row[1])
-	assert progress_row[1].value == 0 && progress_row[1].blocky
+	assert progress_row[1].get_value() == 0 && progress_row[1].blocky
 	check := page.children()[3]
 	app.set_focus(check)
 	app.dispatch(vtk.Event{ key: int(vtk.Key.space) })
@@ -43,19 +43,19 @@ fn test_progress_animates_to_completion_and_can_restart() {
 	progress := row[1]
 	button.fire()
 	assert button.disabled && button.text == 'Working...'
-	assert progress.value == 0
+	assert progress.get_value() == 0
 	deadline := time.ticks() + 5000
 	for button.disabled && time.ticks() < deadline {
 		time.sleep(10 * time.millisecond)
 		app.step(0)
 	}
-	assert progress.value == 100
+	assert progress.get_value() == 100
 	assert !button.disabled && button.text == 'Run again'
 	button.fire()
-	assert progress.value == 0 && button.disabled
+	assert progress.get_value() == 0 && button.disabled
 	assert app.close(mut window)
 	time.sleep(100 * time.millisecond)
 	app.step(0)
-	assert progress.value == 0
+	assert progress.get_value() == 0
 	app.fini()
 }

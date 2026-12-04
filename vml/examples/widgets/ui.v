@@ -43,7 +43,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	vml_0.dismissable = true
 	vml_1.expand = true
 	vml_5.changed = fn [mut level, mut amount, mut progress, mut activity, mut canvas, mut status] (mut toggle vtk.Ctl, mut _ vtk.App) {
-								disabled := toggle.value == 0
+								disabled := toggle.get_value() == 0
 								level.disabled = disabled
 								amount.disabled = disabled
 								progress.disabled = disabled
@@ -58,9 +58,9 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	level.col = 1
 	level.set_value(40)
 	level.changed = fn [mut amount, mut progress, mut status] (mut slider vtk.Ctl, mut _ vtk.App) {
-								amount.set_value(slider.value)
-								progress.set_value(slider.value)
-								status.set_text('Level: ${slider.value}% | Also changes the canvas blue channel')
+								amount.set_value(slider.get_value())
+								progress.set_value(slider.get_value())
+								status.set_text('Level: ${slider.get_value()}% | Also changes the canvas blue channel')
 							}
 	vml_7.add(mut level)
 	vml_10.row = 1
@@ -69,7 +69,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	amount.row = 1
 	amount.set_value(40)
 	amount.changed = fn [mut level] (mut spin vtk.Ctl, mut _ vtk.App) {
-								level.set_value(spin.value)
+								level.set_value(spin.get_value())
 							}
 	vml_7.add(mut amount)
 	vml_3.add(mut vml_7)
@@ -93,7 +93,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	topics.tree_add(root, 'Editors')
 	numbers.scrollbar = true
 	numbers.changed = fn [mut status] (mut table vtk.Ctl, mut _ vtk.App) {
-							number := table.value + 1
+							number := table.get_value() + 1
 							status.set_text('Table: ${number} squared is ${number * number}')
 						}
 	vml_16.add(mut numbers)

@@ -410,11 +410,11 @@ pub fn (mut app App) color_pick(owner ?&Ctl, title string, rgb int) ?int {
 	if !app.can_own_dialog(owner) { return none }
 	mut body := box(true)
 	mut r := slider(0, 255)
-	r.value = (rgb >> 16) & 255
+	r.set_value((rgb >> 16) & 255)
 	mut g := slider(0, 255)
-	g.value = (rgb >> 8) & 255
+	g.set_value((rgb >> 8) & 255)
 	mut b := slider(0, 255)
-	b.value = rgb & 255
+	b.set_value(rgb & 255)
 	mut sliders := [r, g, b]
 	mut preview := canvas(4, 2, draw_color_preview)
 	preview.value = 0x1000000 | rgb

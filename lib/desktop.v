@@ -493,7 +493,7 @@ fn settings_theme_changed(mut c Ctl, mut app App) {
 	mut s := c.context[Settings]() or { return }
 	preset := Preset.from(clamp(c.value, 0, theme_names.len - 1)) or { return }
 	s.palette = theme_preset(preset)
-	if c.value == int(Preset.wineight) { s.gradient.value = 1 }
+	if c.value == int(Preset.wineight) { s.gradient.set_value(1, notify: false) }
 	s.update_desktop_color()
 	app.dirty = true
 }
@@ -525,19 +525,19 @@ fn settings_apply(mut c Ctl, mut app App) {
 		app.settings_reset() or { app.notify(err.msg(), 2500) }
 		s.palette = app.theme
 		s.update_desktop_color()
-		s.theme.value = 0
-		s.bar.value = int(app.bar_always)
-		s.bar_top.value = int(app.bar_top)
-		s.clock.value = int(app.bar_clock)
+		s.theme.set_value(0, notify: false)
+		s.bar.set_value(int(app.bar_always), notify: false)
+		s.bar_top.set_value(int(app.bar_top), notify: false)
+		s.clock.set_value(int(app.bar_clock), notify: false)
 		s.update_desktops(app.desktop_count)
-		s.shadow.value = int(app.window_shadow)
-		s.dim.value = int(app.dim_inactive)
-		s.gradient.value = int(app.title_gradient)
-		s.macos_buttons.value = int(app.macos_buttons)
-		s.mouse_cursor.value = int(app.mouse_cursor.enabled)
-		s.mouse_cursor_transparent.value = int(app.mouse_cursor.transparent)
+		s.shadow.set_value(int(app.window_shadow), notify: false)
+		s.dim.set_value(int(app.dim_inactive), notify: false)
+		s.gradient.set_value(int(app.title_gradient), notify: false)
+		s.macos_buttons.set_value(int(app.macos_buttons), notify: false)
+		s.mouse_cursor.set_value(int(app.mouse_cursor.enabled), notify: false)
+		s.mouse_cursor_transparent.set_value(int(app.mouse_cursor.transparent), notify: false)
 		s.wheel_lines.set_text(app.wheel_lines.str())
-		s.vim.value = int(app.vim_mode)
+		s.vim.set_value(int(app.vim_mode), notify: false)
 		s.move.set_text(app.move_key.str())
 		s.resize.set_text(app.resize_key.str())
 		return
@@ -615,10 +615,10 @@ pub fn (mut app App) settings_dialog() {
 	for name in theme_names {
 		s.theme.add_item(name)
 	}
-	s.theme.value = 0
+	s.theme.set_value(0)
 	for i in 0 .. theme_names.len {
 		preset := theme_preset(Preset.from(i) or { continue })
-		if Theme{ ...app.theme, desk_bg: preset.desk_bg } == preset { s.theme.value = i }
+		if Theme{ ...app.theme, desk_bg: preset.desk_bg } == preset { s.theme.set_value(i) }
 	}
 	s.theme.set_context(s)
 	s.theme.changed = settings_theme_changed

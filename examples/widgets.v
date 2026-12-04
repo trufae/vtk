@@ -7,7 +7,7 @@ fn table_cell(_ &vtk.Ctl, row int, col int) string {
 	return if col == 0 { 'Row ${row + 1}' } else { '${row * row}' }
 }
 
-fn changed(mut c vtk.Ctl, mut app vtk.App) { app.notify('${c.kind}: ${c.value}', 1200) }
+fn changed(mut c vtk.Ctl, mut app vtk.App) { app.notify('${c.kind}: ${c.get_value()}', 1200) }
 
 fn selected_date(mut c vtk.Ctl, mut app vtk.App) { app.notify('Selected ${c.text}', 1500) }
 
@@ -47,7 +47,7 @@ fn main() {
 	combo.add_item('Borland')
 	combo.add_item('Modern')
 	combo.add_item('Serial')
-	combo.value = 0
+	combo.set_value(0)
 	combo.changed = changed
 	controls.add(mut check)
 	controls.add(mut switch)
@@ -55,7 +55,7 @@ fn main() {
 	body.add(mut controls)
 	mut values := vtk.box(false)
 	mut slider := vtk.slider(0, 100)
-	slider.value = 40
+	slider.set_value(40)
 	slider.changed = changed
 	mut spin := vtk.spin(-10, 10)
 	spin.changed = changed
@@ -63,7 +63,7 @@ fn main() {
 	values.add(mut spin)
 	mut blocks := vtk.progress()
 	blocks.blocky = true
-	blocks.value = 60
+	blocks.set_value(60)
 	values.add(mut blocks)
 	body.add(mut values)
 	mut activity := vtk.spinner('Working')
@@ -93,7 +93,7 @@ fn main() {
 	radio.add_item('One')
 	radio.add_item('Two')
 	radio.add_item('Three')
-	radio.value = 0
+	radio.set_value(0)
 	tabs.add_tab('Radio', mut radio)
 	mut calendar := vtk.date_picker(time.now())
 	calendar.changed = selected_date
