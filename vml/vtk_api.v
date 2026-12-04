@@ -3,6 +3,8 @@ module main
 import json2
 import os
 
+const vtk_library = os.join_path(@VMODROOT, 'lib')
+
 struct Api {
 	module_name string
 	contents    []Declaration
@@ -27,23 +29,6 @@ struct WidgetSpec {
 	add      string
 	defaults map[string]string
 	fixed    map[string]string
-}
-
-struct WidgetRule {
-	create   string
-	add      string            @[omitempty]
-	defaults map[string]string @[omitempty]
-}
-
-struct Descriptor {
-	generated_by string = 'make sync'
-	module_name  string = 'main'
-	imports      []string
-	params       string
-	result       string
-	property     string = '{{id}}.{{name}} = {{value}}'
-	properties   map[string]string
-	widgets      map[string]WidgetRule
 }
 
 struct Parameter {
@@ -98,7 +83,7 @@ fn (param Parameter) placeholder() !string {
 	return param.prefix + '{{' + param.name + '}}'
 }
 
-fn attachment(method Declaration) !string {
+fn attachment_pattern(method Declaration) !string {
 	mut args := []string{}
 	mut children := 0
 	for param in method.parameters()! {
@@ -115,7 +100,7 @@ fn attachment(method Declaration) !string {
 	return '{{parent}}.' + method.name + '(' + args.join(', ') + ')'
 }
 
-fn widget_rule(decl Declaration, spec WidgetSpec, option_types map[string]bool, methods map[string]Declaration) !WidgetRule {
+fn widget_rule(decl Declaration, spec WidgetSpec, option_types map[string]bool, methods map[string]Declaration) !Rule {
 	if decl.return_type != '&Ctl' || decl.parent_name !in ['', 'App'] {
 		return error('expected a public VTK constructor returning &Ctl, got `${decl.content}`')
 	}
@@ -150,16 +135,16 @@ fn widget_rule(decl Declaration, spec WidgetSpec, option_types map[string]bool, 
 	mut add := ''
 	if spec.add != '' {
 		method := methods[spec.add] or { return error('unknown Ctl attachment method `${spec.add}`') }
-		add = attachment(method)!
+		add = attachment_pattern(method)!
 	}
-	return WidgetRule{
+	return Rule{
 		create:   '${prefix}.${decl.name}(${args.join(', ')})'
 		add:      add
 		defaults: defaults
 	}
 }
 
-fn descriptor(api Api) !Descriptor {
+fn vtk_template(api Api) !Template {
 	if api.module_name != 'vtk' {
 		return error('expected the vtk API, got `${api.module_name}`')
 	}
@@ -188,7 +173,7 @@ fn descriptor(api Api) !Descriptor {
 		}
 		properties[name] = '{{id}}.' + setter + '({{value}})'
 	}
-	mut widgets := map[string]WidgetRule{}
+	mut widgets := map[string]Rule{}
 	for decl in declarations {
 		for comment in decl.comments {
 			line := comment.text.trim_left('\x01 \t')
@@ -209,36 +194,21 @@ fn descriptor(api Api) !Descriptor {
 	if widgets.len == 0 {
 		return error('the vtk API contains no VML widget annotations')
 	}
-	return Descriptor{
+	return Template{
 		imports:    ['vtk']
 		params:     'mut app vtk.App'
 		result:     '&vtk.Ctl'
+		property:   '{{id}}.{{name}} = {{value}}'
 		properties: properties
 		widgets:    widgets
 	}
 }
 
-fn sync_template() ! {
-	library := os.join_path(@VMODROOT, 'lib')
+fn read_vtk_api(library string) !Template {
 	api := os.exec([@VEXE, 'doc', '-f', 'json', '-o', 'stdout', library])
 	if api.exit_code != 0 {
-		return error('v doc failed (${api.exit_code}): ${api.output.trim_space()}')
+		return error('v doc failed for ${library} (${api.exit_code}): ${api.output.trim_space()}')
 	}
 	data := json2.decode[Api](api.output) or { return error('invalid v doc JSON: ${err}') }
-	generated := json2.encode(descriptor(data)!, prettify: true) + '\n'
-	path := os.join_path(@VMODROOT, 'vml', 'vtk.vmlt')
-	if os.exists(path) && os.read_file(path)! == generated {
-		return
-	}
-	temp_path := '${path}.${os.getpid()}.tmp'
-	defer { os.rm(temp_path) or {} }
-	os.write_file(temp_path, generated)!
-	os.mv(temp_path, path)!
-}
-
-fn main() {
-	sync_template() or {
-		eprintln('vmlsync: ${err}')
-		exit(1)
-	}
+	return vtk_template(data)
 }

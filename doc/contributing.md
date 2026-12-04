@@ -40,7 +40,7 @@ Run the commands relevant to the change from the repository root.
 | `git diff --check` | Finds whitespace errors in the patch. |
 
 Use `v fmt -w path/to/changed.v` on changed V source. If you edit `.vml`
-fixtures, the generator, or `vtk.vmlt`, run `make vml` and include any
+fixtures, the generator, or VTK's VML annotations, run `make vml` and include any
 changed generated `ui.v` files. The VML tests compare the checked-in outputs
 with the markup. See [VML](../vml/README.md).
 

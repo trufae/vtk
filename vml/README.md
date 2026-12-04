@@ -25,7 +25,7 @@ make vml
 | [markdown](examples/markdown/ui.vml) | An adjustable split pane, undo/redo, an undoable sample reset, line-number toggling, live counts, and a read-only Markdown preview. |
 | [widgets](examples/widgets/ui.vml) | Linked slider/spin/progress controls, an enable switch and activity spinner, tree/table selections, a calendar, a scrollable canvas with mouse input, and a statistical chart. |
 
-Together these examples cover every widget tag in `vtk.vmlt`. Named controls
+Together these examples cover every widget tag exposed by VTK. Named controls
 connect callbacks to other widgets, including controls declared later in the
 markup. The gallery's level controls also set the canvas's blue channel; clicking
 the canvas updates those same controls. The preferences example loads the current
@@ -39,13 +39,14 @@ You can also use the compiler without building it first:
 
 ```sh
 v run vml path/to/dialog.vml
-v run vml -t vml/vtk.vmlt -o path/to/dialog.v path/to/dialog.vml
+v run vml -o path/to/dialog.v path/to/dialog.vml
 ```
 
-The bundled `vtk.vmlt` is embedded in the compiler, so the executable works from
-other directories. Multiple inputs generate sibling `.v` files; `-o` accepts
-one input. Existing outputs are replaced. All inputs are parsed and generated
-before any output is written.
+By default, the compiler uses `v doc` to read VTK's public API from the source
+checkout used to build it. You can run the executable from other directories
+while that checkout and V installation are available. Multiple inputs generate
+sibling `.v` files. The `-o` option accepts one input. All inputs are parsed and
+generated before any output is replaced.
 
 ## Writing a UI
 
@@ -127,11 +128,10 @@ V checks expression types, callback signatures, and public property names when
 you compile the resulting program. This is a source generator, not a V parser
 or a reactive binding system.
 
-## Templates
+## Custom templates
 
-`.vmlt` descriptors are JSON. `vtk.vmlt` contains the toolkit-specific rules;
-the parser and generator contain no widget names or constructor APIs. To target
-another V library, supply a descriptor with that library's imports and calls:
+`.vmlt` descriptors are JSON. To target another V library or override the VTK
+rules, pass `-t path/to/custom.vmlt` with that library's imports and calls:
 
 | Field | Meaning |
 | --- | --- |
@@ -177,16 +177,17 @@ Property patterns receive `{{id}}`, `{{name}}`, and `{{value}}`. Defaults supply
 placeholder values only; they do not generate extra property assignments.
 Substitution happens once, preserving literal `{{...}}` inside user strings.
 
-The VTK descriptor uses public constructors and attachment methods, and maps
+## VTK widget rules
+
+VML uses VTK's public constructors and attachment methods, and maps
 `text` and `value` property updates to `set_text` and `set_value`. Other properties
 become ordinary public field assignments. `Table`, `Canvas`, and `DatePicker`
 require `fetch`, `paint`/dimensions, and `initial` expressions respectively.
 Combos and radios accept `Item text=...;` children. Menus, tree-node composition,
 and terminal lifecycle setup remain ordinary V code in this first version.
 
-Run `make sync` from the repository root or this directory to regenerate
-`vtk.vmlt` from V's public API JSON. To expose a constructor in VML, add
-a `// vml:` annotation directly above its declaration in `lib/`:
+To expose a constructor in VML, add a `// vml:` annotation directly above
+its declaration in `lib/`:
 
 ```v
 // vml: {"tag":"Group","add":"add","defaults":{"title":"''"}}
@@ -200,7 +201,7 @@ to an empty options struct. For example, set
 `options={vtk.WindowOptions{application_id: 'demo'}}` on a `Window` to group
 windows under that application ID. Add new tags to an example so the VML tests
 cover them. Run `make vml` from the repository root to regenerate and compile
-the examples after syncing.
+the examples after making API or annotation changes.
 
 Run `v test vml` for parser, descriptor, CLI, and headless generated-UI tests.
 The checked-in example outputs are verified against their `.vml` inputs by the tests.

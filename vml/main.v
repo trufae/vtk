@@ -2,17 +2,15 @@ module main
 
 import os
 
-const vtk_template = $embed_file('vtk.vmlt')
-
-const usage = 'Usage: vmlc [-t template.vmlt] [-o output.v] input.vml [input.vml ...]
+const usage = "Usage: vmlc [-t template.vmlt] [-o output.v] input.vml [input.vml ...]
 
 Compile Gtkon-style markup to ordinary V builder functions.
-The default template is the bundled vtk.vmlt.
+By default, widget rules come from VTK's public V API.
 Each input generates a sibling .v file with a build_<filename> function.
--o chooses the output path for a single input.'
+-o chooses the output path for a single input."
 
 fn compile_files(args []string) ! {
-	mut template_text := vtk_template.to_string()
+	mut custom_template := ?string(none)
 	mut output := ''
 	mut inputs := []string{}
 	mut i := 0
@@ -24,7 +22,7 @@ fn compile_files(args []string) ! {
 				return error('missing value for ${arg}')
 			}
 			if arg in ['-t', '--template'] {
-				template_text = os.read_file(args[i])!
+				custom_template = os.read_file(args[i])!
 			} else {
 				output = args[i]
 			}
@@ -38,7 +36,11 @@ fn compile_files(args []string) ! {
 	if inputs.len == 0 || (output != '' && inputs.len != 1) {
 		return error(usage)
 	}
-	template := read_template(template_text)!
+	template := if source := custom_template {
+		read_template(source)!
+	} else {
+		read_vtk_api(vtk_library)!
+	}
 	// Generate every input before writing, so markup errors do not leave partial output.
 	mut paths := []string{}
 	mut sources := []string{}

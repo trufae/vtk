@@ -9,7 +9,7 @@ C_BINDINGS = $(wildcard bindings/c/*.v)
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
 SHARED_DIR = $(BUILD_DIR)/shared
 SHARED_PROGRAMS = $(APPS) spreadsheet
-VML_SOURCES = vml/main.v vml/parser.v vml/generator.v vml/vtk.vmlt
+VML_SOURCES = vml/main.v vml/parser.v vml/generator.v vml/vtk_api.v
 VML_EXAMPLES = hello preferences markdown widgets
 VML_UIS = $(addsuffix /ui.v,$(addprefix vml/examples/,$(VML_EXAMPLES)))
 VML_BINARIES = $(addprefix $(BUILD_DIR)/vml-,$(VML_EXAMPLES))
@@ -142,16 +142,13 @@ $(BUILD_DIR)/vmlc: $(VML_SOURCES)
 	mkdir -p $(BUILD_DIR)
 	$(V) -o $@ vml
 
-$(VML_UIS): vml/examples/%/ui.v: vml/examples/%/ui.vml $(BUILD_DIR)/vmlc
+$(VML_UIS): vml/examples/%/ui.v: vml/examples/%/ui.vml $(BUILD_DIR)/vmlc $(SOURCES)
 	$(BUILD_DIR)/vmlc $<
 
 $(VML_BINARIES): $(BUILD_DIR)/vml-%: vml/examples/%/ui.v vml/examples/%/main.v $(SOURCES)
 	$(V) -o $@ vml/examples/$*
 
 vml: $(BUILD_DIR)/vmlc $(VML_BINARIES)
-
-sync:
-	$(V) run vml/sync
 
 test: $(VML_UIS)
 	$(V) test .
@@ -168,4 +165,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib shared install test-lib test-shared vml sync test check-windows fmt clean
+.PHONY: all lib shared install test-lib test-shared vml test check-windows fmt clean

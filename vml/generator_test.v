@@ -3,7 +3,7 @@ module main
 import os
 
 fn test_vtk_generation_matches_examples() {
-	template := read_template(vtk_template.to_string()) or { panic(err) }
+	template := read_vtk_api(vtk_library) or { panic(err) }
 	mut covered := map[string]bool{}
 	for example in ['hello', 'preferences', 'markdown', 'widgets'] {
 		file := os.join_path(@VMODROOT, 'vml', 'examples', example, 'ui.vml')
@@ -47,7 +47,7 @@ fn test_template_controls_construction_properties_and_attachment() {
 }
 
 fn test_generation_rejects_invalid_rules_and_identifiers() {
-	template := read_template(vtk_template.to_string()) or { panic(err) }
+	template := read_vtk_api(vtk_library) or { panic(err) }
 	for source in ['Missing;', 'Window { Button $same; Entry $same; }', 'Button { Label; }',
 		'VBox { Label $app; }', 'Label $vml_0;', 'Label $return;', 'Tabs { VBox {} }', 'Canvas;'] {
 		generate(source, 'bad.vml', 'build_bad', template) or {
@@ -65,7 +65,7 @@ fn test_generation_rejects_invalid_rules_and_identifiers() {
 }
 
 fn test_properties_do_not_consume_other_explicit_attributes() {
-	template := read_template(vtk_template.to_string()) or { panic(err) }
+	template := read_vtk_api(vtk_library) or { panic(err) }
 	output := generate('Progress blocky value=42;', 'progress.vml', 'build_progress', template) or {
 		panic(err)
 	}
