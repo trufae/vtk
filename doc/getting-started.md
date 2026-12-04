@@ -101,8 +101,9 @@ PATH="$PWD/build/apps:$PATH" ./build/shared/vtk-desktop
 
 On Windows, executables have an `.exe` extension.
 
-Run `make install PREFIX="$HOME/.local"` to install the shared desktop and
-library. The installed desktop command is `vtk` (`vtk.exe` on Windows).
+Run `make install PREFIX="$HOME/.local"` to install the shared desktop,
+library, and this repository's apps with their Start menu metadata.
+The installed desktop command is `vtk` (`vtk.exe` on Windows).
 The install also provides `vtk.h` and a `vtk.pc` file for
 [linking against VTK](c-api.md#link-with-pkg-config). `PREFIX` defaults to
 `/usr/local` and `DESTDIR` can stage the installation.
@@ -113,8 +114,8 @@ launching shell's working directory. Apps run from your regular shell start
 as standalone apps.
 
 Open **Start → Programs** to browse the **Office**, **Graphics**, **Utilities**,
-and **Other** categories. Categories appear when they have entries. Hover over
-an application to see its description in a tooltip. Terminal is under
+**Games**, and **Other** categories. Categories appear when they have entries.
+Hover over an application to see its description in a tooltip. Terminal is under
 **Start → Programs → Utilities**.
 Choose **Start → Run...** to enter an executable and its arguments. Quote paths
 or arguments with spaces. The Terminal window keeps the output visible after
@@ -162,8 +163,8 @@ copyright=© 2026 Ana Example
 licenses=MIT OR Apache-2.0
 ```
 
-The recognized categories are `office`, `graphics`, and `utilities`. Other
-category values and executables without metadata appear under **Other**.
+The recognized categories are `office`, `graphics`, `utilities`, and `games`.
+Unrecognized category values and executables without metadata appear under **Other**.
 Use one printable character or emoji for `icon`, or leave it empty.
 Each field occupies one line. The `format` and `name` fields are required.
 

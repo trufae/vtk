@@ -81,6 +81,7 @@ pub fn (info AppInfo) category_label() string {
 		'office' { 'Office' }
 		'graphics' { 'Graphics' }
 		'utilities' { 'Utilities' }
+		'games' { 'Games' }
 		else { 'Other' }
 	}
 }

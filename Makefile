@@ -74,7 +74,7 @@ shared: $(VTK_DESKTOP_LAUNCHER)
 
 apps: $(VTK_APP_METADATA)
 
-install: shared $(VTK_PC)
+install: shared apps $(VTK_PC)
 	install -d "$(VTK_INSTALL_BIN)" "$(VTK_INSTALL_LIB)/pkgconfig" "$(VTK_INSTALL_PREFIX)/include"
 	install -m 755 "$(VTK_DESKTOP_LAUNCHER)" "$(VTK_INSTALL_BIN)/vtk$(VTK_TEST_EXE)"
 ifeq ($(OS),Windows_NT)
@@ -86,6 +86,8 @@ else
 endif
 	install -m 644 include/vtk.h "$(VTK_INSTALL_PREFIX)/include"
 	install -m 644 "$(VTK_PC)" "$(VTK_INSTALL_LIB)/pkgconfig"
+	install -m 755 $(VTK_PATH_APPS) "$(VTK_INSTALL_BIN)"
+	install -m 644 $(VTK_APP_METADATA) "$(VTK_INSTALL_BIN)"
 
 $(VTK_PC): vtk.pc.in v.mod Makefile
 	@mkdir -p "$(@D)"
