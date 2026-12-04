@@ -28,22 +28,25 @@ pub fn (mut p Ansi) present(frame Frame) string {
 	full := p.width != frame.width || p.height != frame.height || p.front.len != frame.cells.len
 	p.width, p.height = frame.width, frame.height
 	if full { p.front = []Cell{len: frame.cells.len} }
-	mut exposed := -1
+	mut scrolled := ScrolledRows{}
 	if !full && !p.conservative {
-		exposed = p.scroll(frame)
+		scrolled = p.scroll(frame) or { ScrolledRows{} }
 	}
 	first, end := if full { 0 } else { frame.first }, if full { frame.height } else { frame.end }
 	for y in first .. end {
-		span := if full || y == exposed { Span{0, frame.width} } else { frame.damage[y] }
+		if y >= scrolled.first && y < scrolled.end { continue }
+		force := full || y == scrolled.exposed
+		span := if force { Span{0, frame.width} } else { frame.damage[y] }
+		row := y * frame.width
 		mut next_x := -1
 		for x in span.start .. span.end {
-			i := y * frame.width + x
+			i := row + x
 			cell := frame.cells[i]
-			if !full && y != exposed && cell == p.front[i] { continue }
+			if !force && cell == p.front[i] { continue }
 			p.front[i] = cell
 			if cell.continuation { continue }
 			if next_x != x && !p.bridge(frame, y, next_x, x, cell) {
-				p.move_to(x, y)
+				p.write_csi_pair(y + 1, x + 1, `H`)
 			}
 			p.select_style(cell)
 			p.out.write_string(cell.glyph)
@@ -54,11 +57,15 @@ pub fn (mut p Ansi) present(frame Frame) string {
 	return if p.out.len == 0 { '' } else { p.out.str() }
 }
 
-fn (mut p Ansi) move_to(x int, y int) {
-	p.out.write_string('\x1b[${y + 1};${x + 1}H')
+fn (mut p Ansi) write_csi_pair(first int, second int, command u8) {
+	p.out.write_string('\x1b[')
+	p.out.write_decimal(first)
+	p.out.write_u8(`;`)
+	p.out.write_decimal(second)
+	p.out.write_u8(command)
 }
 
-fn (mut p Ansi) bridge(frame Frame, row int, from int, to int, cell Cell) bool {
+fn (mut p Ansi) bridge(frame &Frame, row int, from int, to int, cell Cell) bool {
 	if p.conservative || from < 0 || to <= from || to - from > 4
 		|| !same_style(p.output_cell(cell), p.pen) {
 		return false
@@ -83,7 +90,7 @@ fn (mut p Ansi) present_cursor(cursor Cursor) {
 	was_shown := p.cursor.x >= 0 && p.cursor.y >= 0
 	if shown {
 		if !p.cursor_known || p.out.len > 0 || cursor.x != p.cursor.x || cursor.y != p.cursor.y {
-			p.move_to(cursor.x, cursor.y)
+			p.write_csi_pair(cursor.y + 1, cursor.x + 1, `H`)
 		}
 		if !p.conservative && (!p.cursor_known || !was_shown || cursor.block != p.cursor.block) {
 			p.out.write_string(if cursor.block { '\x1b[2 q' } else { '\x1b[6 q' })
@@ -107,26 +114,19 @@ fn (p &Ansi) output_cell(source Cell) Cell {
 fn (mut p Ansi) select_style(source Cell) {
 	cell := p.output_cell(source)
 	if same_style(cell, p.pen) { return }
-	if p.conservative || p.pen.attr < 0 || p.pen.attr & ~cell.attr != 0 {
-		p.out.write_string('\x1b[0;${ansi_color(cell.fg, false)};${ansi_color(cell.bg, true)}')
-		write_attributes(mut p.out, cell.attr)
-	} else {
-		p.out.write_string('\x1b[')
-		mut separator := ''
-		if cell.fg != p.pen.fg {
-			p.out.write_string(ansi_color(cell.fg, false))
-			separator = ';'
-		}
-		if cell.bg != p.pen.bg {
-			p.out.write_string(separator + ansi_color(cell.bg, true))
-			separator = ';'
-		}
-		attr := cell.attr & ~p.pen.attr
-		if attr != 0 {
-			if separator == '' { p.out.write_string(ansi_color(cell.fg, false)) }
-			write_attributes(mut p.out, attr)
-		}
+	reset := p.conservative || p.pen.attr < 0 || p.pen.attr & ~cell.attr != 0
+	attr := if reset { cell.attr } else { cell.attr & ~p.pen.attr }
+	write_bg := reset || cell.bg != p.pen.bg
+	write_fg := reset || cell.fg != p.pen.fg || (!write_bg && attr != 0)
+	p.out.write_string(if reset { '\x1b[0;' } else { '\x1b[' })
+	if write_fg {
+		write_color(mut p.out, cell.fg, false)
 	}
+	if write_bg {
+		if write_fg { p.out.write_u8(`;`) }
+		write_color(mut p.out, cell.bg, true)
+	}
+	write_attributes(mut p.out, attr)
 	p.out.write_u8(`m`)
 	p.pen = cell
 }
@@ -139,11 +139,18 @@ fn write_attributes(mut out strings.Builder, attr int) {
 	if attr & 16 != 0 { out.write_string(';9') }
 }
 
-fn ansi_color(color int, bg bool) string {
-	base := if bg { 48 } else { 38 }
+fn write_color(mut out strings.Builder, color int, bg bool) {
 	if color & 0x1000000 != 0 {
-		return '${base};2;${(color >> 16) & 255};${(color >> 8) & 255};${color & 255}'
+		out.write_string(if bg { '48;2;' } else { '38;2;' })
+		out.write_decimal((color >> 16) & 255)
+		out.write_u8(`;`)
+		out.write_decimal((color >> 8) & 255)
+		out.write_u8(`;`)
+		out.write_decimal(color & 255)
+	} else if color & 0x2000000 != 0 {
+		out.write_string(if bg { '48;5;' } else { '38;5;' })
+		out.write_decimal(color & 255)
+	} else {
+		out.write_decimal((if bg { 40 } else { 30 }) + (color & 7) + (if color & 8 != 0 { 60 } else { 0 }))
 	}
-	if color & 0x2000000 != 0 { return '${base};5;${color & 255}' }
-	return '${(if bg { 40 } else { 30 }) + (color & 7) + (if color & 8 != 0 { 60 } else { 0 })}'
 }
