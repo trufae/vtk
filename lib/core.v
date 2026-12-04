@@ -87,7 +87,7 @@ pub type TabReorderCallback = fn (mut Ctl, int, int, mut App)
 
 // Ctl is the shared control model. Positions are zero-based terminal cells;
 // editor positions are UTF-8 byte offsets, just as in HTK.
-@[heap]
+@[heap; noinit]
 pub struct Ctl {
 pub:
 	kind          Kind
@@ -225,8 +225,7 @@ pub fn (c &Ctl) rect() Rect {
 		c.h + c.padding_used.top + c.padding_used.bottom}
 }
 
-// vml: {"tag":"Item","fixed":{"kind":".item"}}
-pub fn new_ctl(kind Kind) &Ctl {
+fn new_ctl(kind Kind) &Ctl {
 	return &Ctl{ kind: kind }
 }
 

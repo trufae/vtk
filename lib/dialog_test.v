@@ -49,7 +49,7 @@ fn test_about_box_reports_versions_without_an_author() ! {
 		mut dialog := app.top_window() or { panic('expected a window') }
 		app.close(mut dialog)
 	})
-	app.about_for(window, 'VtkDemo', '1.2.3')
+	app.about_app_for(window, AppInfo{ name: 'VtkDemo', version: '1.2.3' })
 	assert app.windows.len == 1
 	app.destroy_ctl(mut window)
 }
@@ -73,6 +73,23 @@ fn test_about_app_box_reports_declared_credits_and_licenses() {
 		copyright: '© 2026 Example'
 		licenses:  'MIT OR Apache-2.0'
 	})
+}
+
+fn test_confirmation_focuses_no_and_keeps_yes_as_the_default_button() {
+	mut app := new_app()
+	defer { app.fini() }
+	owner := app.window('Owner', 40, 10)
+	for accept in [false, true] {
+		app.after(0, fn [accept] (mut app App) {
+			dialog := app.top_window() or { panic('expected the confirmation dialog') }
+			assert (dialog.get_default_button() or { panic('expected a default button') }).text == ' Yes '
+			assert (app.focused_ctl() or { panic('expected a focused button') }).text == ' No '
+			if accept { app.dispatch(Event{key: int(Key.tab)}) }
+			app.dispatch(Event{key: int(Key.enter)})
+		})
+		assert app.confirm_for(owner, 'Confirm', 'Continue?') == accept
+		assert app.window_list() == [owner]
+	}
 }
 
 fn test_file_picker_opens_row_that_is_already_selected() {

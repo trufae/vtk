@@ -113,7 +113,7 @@ fn prepare_recent_files(mut menu Ctl, mut app App) {
 		})
 	}
 	if paths.len == 0 {
-		mut empty := menu.menu_item('No recent files', fn (mut _ Ctl, mut _ App) {})
+		mut empty := menu.menu_item('No recent files', none)
 		empty.disabled = true
 	}
 	menu.menu_separator()

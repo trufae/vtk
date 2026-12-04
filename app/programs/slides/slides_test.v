@@ -40,7 +40,7 @@ fn slides_test_launcher(mut app vtk.App) {
 fn test_transition_hook_runs() {
 	mut app := vtk.new_app()
 	app.register('test', slides_test_launcher)
-	mut deck := new_deck_state(vtk.new_ctl(.window))
+	mut deck := new_deck_state(app.window('Slides', 40, 12))
 	deck.slides = [Slide{
 			id:   1
 			body: '# Alpha'
@@ -49,7 +49,7 @@ fn test_transition_hook_runs() {
 			body: '# Beta'
 	}]
 	deck.transition = .fade
-	deck.presentation = vtk.new_ctl(.window)
+	deck.presentation = app.window('Presentation', 40, 12)
 	deck.start_transition(1, mut app)
 	assert deck.transition_active
 	for _ in 0 .. 20 {
@@ -61,9 +61,12 @@ fn test_transition_hook_runs() {
 }
 
 fn test_transition_render() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	window := app.window('Slides', 40, 12)
 	for transition in [SlideTransition.slide, .fade] {
 		for step in [0, 4, 8, 12, 15] {
-			mut deck := new_deck_state(vtk.new_ctl(.window))
+			mut deck := new_deck_state(window)
 			deck.slides = [Slide{
 					id:   1
 					body: '# Alpha'
@@ -117,7 +120,9 @@ fn test_deck_roundtrip() {
 		body:  '# Two\n\n```slide\nrect 10 10 20 20 #59adff\n```'
 		notes: 'Second note.'
 	}]
-	mut deck := new_deck_state(vtk.new_ctl(.window))
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := new_deck_state(app.window('Slides', 40, 12))
 	deck.slides = slides
 	text := deck.text()
 	assert text.contains('<!-- slide -->')

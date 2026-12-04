@@ -58,14 +58,18 @@ pub fn table(fetch CellCallback, row_count int) &Ctl {
 }
 
 // vml: {"tag":"Canvas"}
-pub fn canvas(width int, height int, paint PaintCallback) &Ctl {
+pub fn canvas(width int, height int, paint ?PaintCallback) &Ctl {
 	return &Ctl{ kind: .canvas, pw: width, ph: height, intrinsic_w: width, intrinsic_h: height, paint: paint }
 }
 
+// Item labels in VML are assigned after all controls have been created.
+// vml: {"tag":"Item","fixed":{"text":"''"}}
+pub fn choice_item(text string) &Ctl { return &Ctl{ kind: .item, text: text } }
+
 pub fn (mut c Ctl) add_item(text string) &Ctl {
-	mut item := &Ctl{ kind: .item, text: text }
-	c.add(mut item)
-	return item
+	mut child := choice_item(text)
+	c.add(mut child)
+	return child
 }
 
 pub fn (mut c Ctl) table_column(title string, options TableColumnOptions) int {

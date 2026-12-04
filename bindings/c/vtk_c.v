@@ -146,15 +146,18 @@ fn control_set_checked(mut control vtk.Ctl, checked bool) {
 
 type CChange = fn (control &vtk.Ctl, userdata voidptr)
 
-@[export: 'vtk_control_on_change']
-fn control_on_change(mut control vtk.Ctl, callback CChange, userdata voidptr) {
+fn change_callback(callback CChange, userdata voidptr) ?vtk.Callback {
 	if isnil(callback) {
-		control.changed = none
-		return
+		return none
 	}
-	control.changed = fn [callback, userdata] (mut ctl vtk.Ctl, mut _ vtk.App) {
+	return fn [callback, userdata] (mut ctl vtk.Ctl, mut _ vtk.App) {
 		c_callback_depth++
 		defer { c_callback_depth-- }
 		callback(&ctl, userdata)
 	}
+}
+
+@[export: 'vtk_control_on_change']
+fn control_on_change(mut control vtk.Ctl, callback CChange, userdata voidptr) {
+	control.changed = change_callback(callback, userdata)
 }

@@ -72,3 +72,13 @@ fn test_properties_do_not_consume_other_explicit_attributes() {
 	assert output.contains('vml_0.blocky = true')
 	assert output.contains('vml_0.set_value(42)')
 }
+
+fn test_item_text_can_reference_a_later_control() {
+	template := read_vtk_api(vtk_library) or { panic(err) }
+	output := generate('VBox { Combo { Item $choice text={later.text}; } Label $later text=Later; }',
+		'choices.vml', 'build_choices', template) or { panic(err) }
+	declaration := output.index("mut later := vtk.label('Later')") or { panic(output) }
+	label := output.index('choice.set_text(later.text)') or { panic(output) }
+	assert declaration < label
+	assert output.contains("mut choice := vtk.choice_item('')")
+}

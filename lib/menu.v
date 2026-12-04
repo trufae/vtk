@@ -30,7 +30,7 @@ pub:
 }
 
 // menu_item adds a command with an optional shortcut and hover description.
-pub fn (mut c Ctl) menu_item(title string, action Callback, options MenuItemOptions) &Ctl {
+pub fn (mut c Ctl) menu_item(title string, action ?Callback, options MenuItemOptions) &Ctl {
 	mut item := &Ctl{
 		kind: .menuitem
 		text: title

@@ -5,7 +5,8 @@ EXAMPLES = htk vim widgets terminal
 APPS = calc clock desktop files paint slides word
 BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet start)
 SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) v.mod
-C_BINDINGS = $(wildcard bindings/c/*.v)
+C_SHARED_APPS = $(wildcard bindings/c/*_d_vtk_shared_apps.c.v)
+C_BINDINGS = $(filter-out $(C_SHARED_APPS),$(wildcard bindings/c/*.v))
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
 SHARED_DIR = $(BUILD_DIR)/shared
 SHARED_PROGRAMS = $(APPS) spreadsheet
@@ -17,7 +18,7 @@ VML_BINARIES = $(addprefix $(BUILD_DIR)/vml-,$(VML_EXAMPLES))
 ifeq ($(OS),Windows_NT)
 VTK_LIB_NAME = vtk.dll
 VTK_IMPORT_LIBRARY = $(BUILD_DIR)/libvtk.dll.a
-VTK_EXPORTS = bindings/c/vtk.def
+VTK_EXPORTS = $(BUILD_DIR)/vtk.def
 VTK_LIB_INPUTS = $(VTK_EXPORTS)
 VTK_SHARED_EXPORTS = $(SHARED_DIR)/vtk.def
 ifeq ($(wildcard $(VTK_IMPORT_LIBRARY)),)
@@ -91,9 +92,14 @@ $(VTK_PC): vtk.pc.in v.mod Makefile
 	sed -e 's|@version@|$(VTK_VERSION)|' -e 's|@rpath@|$(VTK_PC_RPATH)|' "$<" > "$@"
 
 ifeq ($(OS),Windows_NT)
-$(VTK_SHARED_EXPORTS): bindings/c/vtk.def Makefile
+$(VTK_SHARED_EXPORTS): $(C_SHARED_APPS)
+
+# An explicit export list prevents MinGW from exporting V runtime symbols.
+$(BUILD_DIR)/vtk.def $(VTK_SHARED_EXPORTS): $(C_BINDINGS) Makefile
 	mkdir -p "$(@D)"
-	{ cat "$<"; printf '    vtk_program_main\n'; } > "$@"
+	{ printf 'LIBRARY vtk.dll\nEXPORTS\n'; \
+	  sed -n "s/^@\[export: '\(vtk_[a-z0-9_]*\)']/    \1/p" $(filter %.v,$^); \
+	} > "$@"
 
 $(VTK_SHARED_LIBRARY): VTK_EXPORTS = $(VTK_SHARED_EXPORTS)
 ifeq ($(wildcard $(SHARED_DIR)/libvtk.dll.a),)
@@ -102,7 +108,7 @@ $(VTK_SHARED_LIBRARY): vtk-import-library-missing
 endif
 endif
 
-$(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
+$(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(C_SHARED_APPS) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
 	mkdir -p "$(@D)"
 	$(V) -cc "$(CC)" -d vtk_shared_apps $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 

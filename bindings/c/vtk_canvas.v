@@ -21,16 +21,15 @@ type CPaint = fn (control &vtk.Ctl, screen &vtk.Screen, data voidptr)
 
 @[export: 'vtk_canvas']
 fn add_canvas(mut parent vtk.Ctl, width i32, height i32, callback CPaint, data voidptr) &vtk.Ctl {
-	mut control := vtk.canvas(int(width), int(height), fn (mut _ vtk.Ctl, mut _ vtk.Screen) {})
-	if isnil(callback) {
-		control.paint = none
-	} else {
-		control.paint = fn [callback, data] (mut ctl vtk.Ctl, mut screen vtk.Screen) {
+	mut paint := ?vtk.PaintCallback(none)
+	if !isnil(callback) {
+		paint = fn [callback, data] (mut ctl vtk.Ctl, mut screen vtk.Screen) {
 			c_callback_depth++
 			defer { c_callback_depth-- }
 			callback(&ctl, &screen, data)
 		}
 	}
+	mut control := vtk.canvas(int(width), int(height), paint)
 	parent.add(mut control)
 	return control
 }

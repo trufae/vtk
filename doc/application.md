@@ -133,8 +133,8 @@ fn ask_name(mut button vtk.Ctl, mut app vtk.App) {
 }
 ```
 
-`app.prompt` and `app.msgbox` use the top window as owner. Settings and the
-confirmation from `app.confirm_quit()` are screen-modal.
+Pass `app.top_window()` as the owner to target the current top window.
+Settings and the confirmation from `app.confirm_quit()` are screen-modal.
 
 Both file dialogs leave the working directory unchanged. The save dialog
 returns a path for the caller to write and leaves overwrite confirmation to

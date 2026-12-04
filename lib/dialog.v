@@ -172,26 +172,32 @@ fn dialog_body(body string) &Ctl {
 }
 
 pub fn (mut app App) msgbox_for(owner ?&Ctl, title string, text string) {
-	if !app.can_own_dialog(owner) { return }
+	app.message_dialog(owner, title, text, false)
+}
+
+pub fn (mut app App) confirm_for(owner ?&Ctl, title string, text string) bool {
+	return app.message_dialog(owner, title, text, true)
+}
+
+fn (mut app App) message_dialog(owner ?&Ctl, title string, text string, confirm bool) bool {
+	if !app.can_own_dialog(owner) { return false }
 	mut body := dialog_body(text)
 	mut row := button_bar()
-	mut ok := dialog_button('  OK  ', true)
-	row.add(mut ok)
+	mut accept := dialog_button(if confirm { ' Yes ' } else { '  OK  ' }, true)
+	row.add(mut accept)
+	mut focus := accept
+	if confirm {
+		mut decline := dialog_button(' No ', false)
+		row.add(mut decline)
+		focus = decline
+	}
 	body.add(mut row)
 	mut w := app.dialog(title, mut body)
-	app.set_default_button(mut w, ok)
-	app.set_focus(ok)
-	app.modal_for(mut w, owner)
+	app.set_default_button(mut w, accept)
+	app.set_focus(focus)
+	result := app.modal_for(mut w, owner) == 1
 	app.destroy_ctl(mut w)
-}
-
-pub fn (mut app App) msgbox(title string, text string) {
-	app.msgbox_for(app.top_window(), title, text)
-}
-
-// about_for shows the application and VTK versions.
-pub fn (mut app App) about_for(owner ?&Ctl, name string, version string) {
-	app.about_app_for(owner, AppInfo{ name: name, version: version })
+	return result
 }
 
 // about_app_for shows the details declared by the application.
@@ -203,23 +209,6 @@ pub fn (mut app App) about_app_for(owner ?&Ctl, info AppInfo) {
 	if info.copyright != '' { lines << 'Copyright: ${info.copyright}' }
 	if info.licenses != '' { lines << 'Licenses: ${info.licenses}' }
 	app.msgbox_for(owner, 'About ${info.name}', lines.join('\n'))
-}
-
-pub fn (mut app App) confirm_for(owner ?&Ctl, title string, text string) bool {
-	if !app.can_own_dialog(owner) { return false }
-	mut body := dialog_body(text)
-	mut row := button_bar()
-	mut yes := dialog_button(' Yes ', true)
-	mut no := dialog_button(' No ', false)
-	row.add(mut yes)
-	row.add(mut no)
-	body.add(mut row)
-	mut w := app.dialog(title, mut body)
-	app.set_default_button(mut w, yes)
-	app.set_focus(no)
-	result := app.modal_for(mut w, owner) == 1
-	app.destroy_ctl(mut w)
-	return result
 }
 
 pub fn (mut app App) confirm_quit() {
@@ -247,10 +236,6 @@ pub fn (mut app App) prompt_for(owner ?&Ctl, title string, text string, initial 
 	app.destroy_ctl(mut w)
 	if !accepted { return none }
 	return result
-}
-
-pub fn (mut app App) prompt(title string, text string, initial string) ?string {
-	return app.prompt_for(app.top_window(), title, text, initial)
 }
 
 @[params]

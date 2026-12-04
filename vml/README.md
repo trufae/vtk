@@ -183,8 +183,10 @@ VML uses VTK's public constructors and attachment methods, and maps
 `text` and `value` property updates to `set_text` and `set_value`. Other properties
 become ordinary public field assignments. `Table`, `Canvas`, and `DatePicker`
 require `fetch`, `paint`/dimensions, and `initial` expressions respectively.
-Combos and radios accept `Item text=...;` children. Menus, tree-node composition,
-and terminal lifecycle setup remain ordinary V code in this first version.
+Combos and radios accept `Item text=...;` children. VML creates these with
+`vtk.choice_item('')` and sets their labels during property assignment. Menus,
+tree-node composition, and terminal lifecycle setup remain ordinary V code
+in this first version.
 
 To expose a constructor in VML, add a `// vml:` annotation directly above
 its declaration in `lib/`:
