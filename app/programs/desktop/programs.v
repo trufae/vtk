@@ -18,6 +18,13 @@ fn configure_programs(mut app vtk.App, catalog start.Catalog, plugin ?PluginLaun
 		app.clock_clicked = clock_clicked
 	}
 	app.run_command = fn [plugin] (command []string, mut app vtk.App) bool {
+		$if !vtk_shared_desktop ? {
+			program := start.bundled_id(command[0])
+			if program != '' {
+				launch_request(mut app, common.LaunchRequest{ program: program, args: command[1..] })
+				return true
+			}
+		}
 		return open_plugin(mut app, plugin, command)
 	}
 	for program in catalog.programs {

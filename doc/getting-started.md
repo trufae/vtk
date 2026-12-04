@@ -91,8 +91,8 @@ Run `make shared` to build the desktop launcher and its VTK shared library.
 Run `./build/shared/vtk-desktop` with the library in the same directory.
 The shared desktop discovers apps on PATH.
 
-Run `make apps` to build this repository's apps separately. To try them with
-the shared desktop, add their build directory to PATH.
+Run `make apps` to build this repository's app launchers, metadata, and desktop
+plugins. To try them with the shared desktop, add their build directory to PATH.
 
 ```sh
 make shared apps
@@ -102,7 +102,7 @@ PATH="$PWD/build/apps:$PATH" ./build/shared/vtk-desktop
 On Windows, executables have an `.exe` extension.
 
 Run `make install PREFIX="$HOME/.local"` to install the shared desktop,
-library, and this repository's apps with their Start menu metadata.
+library, and this repository's apps with their metadata and desktop plugins.
 The installed desktop command is `vtk` (`vtk.exe` on Windows).
 The install also provides `vtk.h` and a `vtk.pc` file for
 [linking against VTK](c-api.md#link-with-pkg-config). `PREFIX` defaults to
@@ -118,8 +118,9 @@ Open **Start → Programs** to browse the **Office**, **Graphics**, **Utilities*
 Hover over an application to see its description in a tooltip. Terminal is under
 **Start → Programs → Utilities**.
 Choose **Start → Run...** to enter an executable and its arguments. Quote paths
-or arguments with spaces. The Terminal window keeps the output visible after
-the command exits.
+or arguments with spaces. The shared desktop opens apps with companion plugins
+in desktop windows. Terminal keeps the output from other commands visible
+after they exit.
 
 To supply your own **Start → Programs** list, add a `[programs]` section to
 `~/.vtk-desktop.ini` and restart the desktop.

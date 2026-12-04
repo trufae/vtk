@@ -3,6 +3,8 @@ module vtk_c
 
 import dl
 import os
+import vtk.app.programs.common
+import vtk.app.programs.desktop
 
 type PluginOpen = fn (&CApp, i32, &&char, &char)
 
@@ -25,4 +27,17 @@ fn launch_plugin(handle &CApp, path string, args []string, directory string) ! {
 	}
 	argv := args.map(&char(it.str))
 	open(handle, i32(argv.len), &&char(argv.data), &char(directory.str))
+}
+
+@[export: 'vtk_bundled_app_open']
+fn bundled_app_open(mut handle CApp, program &char, argc i32, argv &&char, directory &char) {
+	mut args := []string{cap: int(argc)}
+	for i in 0 .. argc {
+		args << unsafe { copy_c_string(argv[i]) }
+	}
+	desktop.launch_request(mut handle.app, common.LaunchRequest{
+		program:   copy_c_string(program)
+		args:      args
+		directory: copy_c_string(directory)
+	})
 }

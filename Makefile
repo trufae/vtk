@@ -8,7 +8,6 @@ SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) v.mod
 C_DESKTOP = $(wildcard bindings/c/*_d_vtk_shared_desktop.c.v)
 C_BINDINGS = $(filter-out $(C_DESKTOP) %_test.c.v,$(wildcard bindings/c/*.v))
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
-DESKTOP_SOURCES = $(wildcard app/programs/desktop/*.v app/programs/start/*.v app/programs/common/run.v)
 SHARED_DIR = $(BUILD_DIR)/shared
 VML_SOURCES = vml/main.v vml/parser.v vml/generator.v vml/vtk_api.v
 VML_EXAMPLES = hello preferences markdown widgets
@@ -53,6 +52,9 @@ VTK_SHARED_LIBRARY = $(SHARED_DIR)/$(VTK_LIB_NAME)
 VTK_DESKTOP_LAUNCHER = $(SHARED_DIR)/vtk-desktop$(VTK_TEST_EXE)
 VTK_PATH_APPS = $(addsuffix $(VTK_TEST_EXE),$(addprefix $(BUILD_DIR)/apps/vtk-,$(filter-out desktop,$(APPS)) spreadsheet))
 VTK_APP_METADATA = $(addsuffix .vtk-app,$(VTK_PATH_APPS))
+VTK_PLUGIN_SUFFIX = .vtk-plugin$(suffix $(VTK_LIB_NAME))
+VTK_APP_PLUGINS = $(addsuffix $(VTK_PLUGIN_SUFFIX),$(VTK_PATH_APPS))
+VTK_APP_PLUGIN_FLAGS = -shared
 VTK_INSTALL_PREFIX = $(DESTDIR)$(PREFIX)
 VTK_INSTALL_BIN = $(VTK_INSTALL_PREFIX)/bin
 VTK_INSTALL_LIB = $(VTK_INSTALL_PREFIX)/lib
@@ -60,6 +62,7 @@ VTK_PC = $(BUILD_DIR)/vtk.pc
 VTK_VERSION = $(shell sed -n "s/^[[:space:]]*version: '\([^']*\)'.*/\1/p" v.mod)
 ifneq ($(OS),Windows_NT)
 VTK_PC_RPATH = -Wl,-rpath,$${libdir}
+VTK_APP_PLUGIN_FLAGS += -fPIC
 endif
 
 all: $(BINARIES) vml
@@ -72,7 +75,7 @@ $(VTK_LIBRARY): $(C_BINDINGS) $(VTK_LIB_INPUTS) $(SOURCES) Makefile
 
 shared: $(VTK_DESKTOP_LAUNCHER)
 
-apps: $(VTK_APP_METADATA)
+apps: $(VTK_APP_METADATA) $(VTK_APP_PLUGINS)
 
 install: shared apps $(VTK_PC)
 	install -d "$(VTK_INSTALL_BIN)" "$(VTK_INSTALL_LIB)/pkgconfig" "$(VTK_INSTALL_PREFIX)/include"
@@ -86,7 +89,7 @@ else
 endif
 	install -m 644 include/vtk.h "$(VTK_INSTALL_PREFIX)/include"
 	install -m 644 "$(VTK_PC)" "$(VTK_INSTALL_LIB)/pkgconfig"
-	install -m 755 $(VTK_PATH_APPS) "$(VTK_INSTALL_BIN)"
+	install -m 755 $(VTK_PATH_APPS) $(VTK_APP_PLUGINS) "$(VTK_INSTALL_BIN)"
 	install -m 644 $(VTK_APP_METADATA) "$(VTK_INSTALL_BIN)"
 
 $(VTK_PC): vtk.pc.in v.mod Makefile
@@ -110,7 +113,7 @@ $(VTK_SHARED_LIBRARY): vtk-import-library-missing
 endif
 endif
 
-$(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(C_DESKTOP) $(VTK_SHARED_EXPORTS) $(SOURCES) $(DESKTOP_SOURCES) Makefile
+$(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(C_DESKTOP) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
 	mkdir -p "$(@D)"
 	$(V) -cc "$(CC)" -d vtk_shared_desktop $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
@@ -120,6 +123,10 @@ $(VTK_DESKTOP_LAUNCHER): app/shared/main.c $(VTK_SHARED_LIBRARY) Makefile
 $(VTK_PATH_APPS): $(BUILD_DIR)/apps/vtk-%$(VTK_TEST_EXE): $(SOURCES) $(APP_SOURCES) $(wildcard app/*.v) Makefile
 	@mkdir -p "$(@D)"
 	$(V) -cc "$(CC)" -o "$@" "app/$(if $(filter spreadsheet,$*),spread,$*).v"
+
+$(VTK_APP_PLUGINS): $(BUILD_DIR)/apps/vtk-%$(VTK_TEST_EXE)$(VTK_PLUGIN_SUFFIX): app/shared/plugin.c include/vtk.h $(VTK_SHARED_LIBRARY) Makefile
+	@mkdir -p "$(@D)"
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(VTK_APP_PLUGIN_FLAGS) -std=c99 -Iinclude -DVTK_PROGRAM='"$*"' "$<" $(LDFLAGS) -L"$(SHARED_DIR)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
 
 $(VTK_APP_METADATA): %.vtk-app: %
 	env "$<" --app-info > "$@.tmp"
@@ -132,10 +139,10 @@ test-lib: test-sdk-api $(VTK_LIBRARY) $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(
 	$(call vtk_test_env,$(BUILD_DIR)) "$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
 	$(call vtk_test_env,$(BUILD_DIR)) "$(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
 
-test-shared: test-sdk-api shared $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
+test-shared: test-sdk-api shared apps $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
 	$(V) -cc "$(CC)" -d vtk_shared_desktop test app/programs/start
 	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
-	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
+	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)" $(VTK_APP_PLUGINS)
 
 $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE): tests/shared/smoke.c include/vtk.h Makefile
 	$(CC) -std=c99 -Wall -Wextra -Werror -Iinclude "$<" $(call vtk_link_flags,$(@D)) -o "$@"

@@ -19,7 +19,7 @@ pub const apps = {
 	'word':        word.app_info
 }
 
-fn bundled_id(command string) string {
+pub fn bundled_id(command string) string {
 	filename := os.file_name(command)
 	if filename != command && os.real_path(os.dir(command)) != os.real_path(os.dir(os.executable())) {
 		return ''

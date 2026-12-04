@@ -126,3 +126,14 @@ fn test_launch_request_opens_relative_file_on_the_existing_desktop() ! {
 	app.redraw()
 	assert app.snapshot().contains('Opened from another directory')
 }
+
+fn test_run_opens_bundled_word_in_the_desktop() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	configure_bundled_test_programs(mut app)!
+	run := app.run_command or { panic('missing Run callback') }
+	assert run(['vtk-word'], mut app)
+	window := app.top_window() or { panic('missing Word window') }
+	assert window.text().contains('VTK Word')
+	assert !contains_terminal(window)
+}
