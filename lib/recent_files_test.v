@@ -40,7 +40,7 @@ fn test_open_recent_submenu_refreshes_and_clears_its_scope() ! {
 	mut window := app.window('Document', 50, 12)
 	mut file := window.add_menu('File')
 	file.add_recent_files('word', fn (mut window Ctl, path string, mut app App) {
-		assert window.text == 'Document'
+		assert window.text() == 'Document'
 		app.clipboard_set(path)
 	})
 	app.redraw()
@@ -52,7 +52,7 @@ fn test_open_recent_submenu_refreshes_and_clears_its_scope() ! {
 	app.choose_popup()
 	assert app.popups.len == 2
 	owner := app.popups.last().popup_owner or { panic('Missing recent menu') }
-	assert owner.kids.first().text == 'New notes.md'
+	assert owner.kids.first().text() == 'New notes.md'
 	app.choose_popup()
 	assert app.clipboard_text() == path
 
@@ -65,6 +65,6 @@ fn test_open_recent_submenu_refreshes_and_clears_its_scope() ! {
 	assert other.recent_files('paint')!.len == 1
 	app.open_menu(file, 2, 2)
 	app.choose_popup()
-	assert owner.kids.first().text == 'No recent files'
+	assert owner.kids.first().text() == 'No recent files'
 	assert owner.kids.last().disabled
 }

@@ -18,12 +18,12 @@ fn second_window(mut app vtk.App) {
 }
 
 fn access_code_submit(mut code vtk.Ctl, mut app vtk.App) {
-	app.notify(if code.get_text() == 'temple' { 'Access code accepted' } else { 'Invalid access code' }, 2000)
+	app.notify(if code.text() == 'temple' { 'Access code accepted' } else { 'Invalid access code' }, 2000)
 }
 
 fn open_notes(mut button vtk.Ctl, mut app vtk.App) {
 	code := button.link or { return }
-	if code.get_text() == 'temple' {
+	if code.text() == 'temple' {
 		second_window(mut app)
 	} else {
 		app.notify('Invalid access code', 2500)

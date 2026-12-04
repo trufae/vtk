@@ -8,7 +8,7 @@ import time
 // vml: {"tag":"DatePicker"}
 pub fn date_picker(initial time.Time) &Ctl {
 	date := picker_date(initial)
-	return &Ctl{ kind: .date_picker, date_value: date, text: picker_date_text(date), focusable: true }
+	return &Ctl{ kind: .date_picker, date_value: date, caption: picker_date_text(date), focusable: true }
 }
 
 // date returns the selected date at midnight, without a timezone.
@@ -21,7 +21,7 @@ pub fn (mut c Ctl) set_date(value time.Time) {
 		return
 	}
 	c.date_value = date
-	c.text = picker_date_text(date)
+	c.caption = picker_date_text(date)
 	c.fire()
 }
 
@@ -44,7 +44,7 @@ fn (mut c Ctl) date_picker_months(months int) {
 }
 
 fn (mut c Ctl) date_picker_key(e Event, mut app App) bool {
-	if c.readonly || e.alt { return false }
+	if c.is_readonly() || e.alt { return false }
 	if e.ctrl && e.key !in [int(Key.page_up), int(Key.page_down)] { return false }
 	date := c.date()
 	match e.key {
@@ -68,7 +68,7 @@ fn (mut c Ctl) date_picker_key(e Event, mut app App) bool {
 fn (c &Ctl) date_picker_grid_x() int { return c.x + max(0, (c.w - 21) / 2) }
 
 fn (mut c Ctl) date_picker_mouse(e Event) {
-	if c.readonly { return }
+	if c.is_readonly() { return }
 	if e.y == c.y {
 		if e.x < c.x + 3 {
 			c.date_picker_months(if e.shift { -12 } else { -1 })
@@ -99,7 +99,7 @@ fn (mut app App) draw_date_picker(c &Ctl) {
 	date := c.date()
 	fg := if c.disabled { t.dim } else { t.field_fg }
 	app.fill_ctl(c, fg, t.field_bg)
-	hover := c.hovered && !c.readonly && app.pointer_in(app.screen.clip)
+	hover := c.hovered && !c.is_readonly() && app.pointer_in(app.screen.clip)
 	header := '${time.long_months[date.month - 1]} ${date.year:04}'
 	app.screen.aligned_text(c.x + 3, c.y, max(0, c.w - 6), header, .center, fg, t.field_bg, bold)
 	for i, x in [c.x, c.x + c.w - 3] {

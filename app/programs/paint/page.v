@@ -38,7 +38,7 @@ fn apply_page_form(mut c vtk.Ctl, mut app vtk.App) {
 	mut form := c.context[PageForm]() or { return }
 	mut values := [6]int{}
 	for i, field in form.fields {
-		values[i] = strconv.atoi(field.get_text().trim_space()) or {
+		values[i] = strconv.atoi(field.text().trim_space()) or {
 			form.error_label.set_text('Enter a whole number in every field.')
 			app.set_focus(field)
 			return

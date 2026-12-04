@@ -17,7 +17,7 @@ pub fn (mut c Ctl) set_menu(mut menu Ctl) {
 }
 
 pub fn (mut c Ctl) add_menu(title string) &Ctl {
-	mut menu := &Ctl{ kind: .menu, text: title }
+	mut menu := &Ctl{ kind: .menu, caption: title }
 	c.add(mut menu)
 	return menu
 }
@@ -33,7 +33,7 @@ pub:
 pub fn (mut c Ctl) menu_item(title string, action ?Callback, options MenuItemOptions) &Ctl {
 	mut item := &Ctl{
 		kind: .menuitem
-		text: title
+		caption: title
 		changed: action
 		menu_shortcut: options.shortcut
 		tooltip: options.description
@@ -264,7 +264,7 @@ fn (mut app App) layout_popups() {
 		owner := p.popup_owner or { continue }
 		mut width := 8
 		for item in owner.kids {
-			mut row_width := app.screen.line_width(item.get_text())
+			mut row_width := app.screen.line_width(item.text())
 			if item.menu_shortcut != '' && owner.kind != .combo {
 				row_width += 2 + app.screen.line_width(item.menu_shortcut)
 			}
@@ -389,7 +389,7 @@ fn (mut app App) draw_popups() {
 			}, fg, bg)
 			if item.kind == .separator { continue }
 			if owner.kind == .combo {
-				app.screen.aligned_text(label_x, y, content_width, item.get_text(), owner.text_align, fg, bg, 0)
+				app.screen.aligned_text(label_x, y, content_width, item.text(), owner.text_align, fg, bg, 0)
 				continue
 			}
 			shortcut_width := app.screen.line_width(item.menu_shortcut)
@@ -398,7 +398,7 @@ fn (mut app App) draw_popups() {
 				label_width -= shortcut_width + 1
 				app.screen.text(label_x + label_width + 1, y, item.menu_shortcut, fg, bg, 0)
 			}
-			app.screen.aligned_text(label_x, y, label_width, item.get_text(), .left, fg, bg, 0)
+			app.screen.aligned_text(label_x, y, label_width, item.text(), .left, fg, bg, 0)
 			if item.kind == .menu { app.screen.text(p.x + p.w - 2, y, '▸', fg, bg, 0) }
 		}
 		app.screen.restore_clip(old)

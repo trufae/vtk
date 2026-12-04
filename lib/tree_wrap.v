@@ -32,7 +32,7 @@ fn (layout &TreeLayout) height() int {
 fn (layout &TreeLayout) line(at int) TreeLine {
 	if layout.lines.len > 0 { return layout.lines[at] }
 	row := layout.rows[at]
-	return TreeLine{row: row, text: row.node.text}
+	return TreeLine{row: row, text: row.node.caption}
 }
 
 fn (row TreeRow) text_indent() int { return row.depth * 2 + 2 }
@@ -72,7 +72,7 @@ fn (c &Ctl) tree_line_at(y int) ?TreeLine {
 }
 
 fn append_tree_lines(mut lines []TreeLine, row TreeRow, width int, ascii bool) {
-	first_line := first_screen_line(row.node.text)
+	first_line := first_screen_line(row.node.caption)
 	if width <= 0 || first_line.len <= width {
 		lines << TreeLine{row: row, text: first_line}
 		return

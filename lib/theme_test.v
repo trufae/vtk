@@ -78,7 +78,7 @@ fn test_controls_use_matching_foreground_and_background_roles() {
 		t := app.theme
 		for kind in [Kind.button, .checkbox, .switch, .spin, .combo, .radio] {
 			mut c := new_ctl(kind)
-			c.text = 'Add'
+			c.set_text('Add')
 			c.add_item('Choice')
 			c.layout(Rect{0, 0, 16, 1})
 			app.focus = c
@@ -87,7 +87,7 @@ fn test_controls_use_matching_foreground_and_background_roles() {
 		}
 		for kind in [Kind.button, .toolbutton] {
 			mut c := new_ctl(kind)
-			c.text = 'Remove'
+			c.set_text('Remove')
 			c.disabled = true
 			c.layout(Rect{0, 0, 16, 1})
 			app.focus = c

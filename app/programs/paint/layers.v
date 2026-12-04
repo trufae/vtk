@@ -249,7 +249,7 @@ mut:
 
 fn apply_layer_names(mut c vtk.Ctl, mut app vtk.App) {
 	mut form := c.context[LayerNamesForm]() or { return }
-	names := form.editor.get_text().trim_string_right('\n').split('\n').map(it.trim_space())
+	names := form.editor.text().trim_string_right('\n').split('\n').map(it.trim_space())
 	if names.len != form.count || names.any(!valid_layer_name(it)) {
 		form.message.set_text('Enter one valid name for each layer.')
 		app.set_focus(form.editor)

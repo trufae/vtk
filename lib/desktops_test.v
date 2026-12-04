@@ -50,7 +50,7 @@ fn test_desktop_buttons_switch_visible_windows_and_restore_focus() {
 		// Stale focus cannot route paste to an inactive desktop.
 		app.focus = field2
 		app.dispatch(Event{ kind: .paste, text: '!' })
-		assert field1.get_text() == 'first!' && field2.get_text() == 'second'
+		assert field1.text() == 'first!' && field2.text() == 'second'
 		desktop_click(mut app, 2)
 		assert same_ctl(app.focus, field2) && app.bar_windows() == [second]
 		app.raise(mut first)
@@ -77,11 +77,11 @@ fn test_move_window_menu_moves_to_another_desktop_without_switching() {
 		assert app.popups.len == 1
 		mut p := app.popups[0]
 		p.value = (p.popup_owner or { panic('expected popup owner') }).kids.len - 1
-		assert (p.popup_owner or { panic('expected popup owner') }).kids[p.value].text == 'Move to desktop'
+		assert (p.popup_owner or { panic('expected popup owner') }).kids[p.value].text() == 'Move to desktop'
 		app.dispatch(Event{ key: int(Key.right) })
 		assert app.popups.len == 2
 		mut submenu := app.popups[1]
-		assert (submenu.popup_owner or { panic('expected popup owner') }).kids.map(it.text) == ['Desktop 1', 'Desktop 2', 'Desktop 3', 'Desktop 4']
+		assert (submenu.popup_owner or { panic('expected popup owner') }).kids.map(it.text()) == ['Desktop 1', 'Desktop 2', 'Desktop 3', 'Desktop 4']
 		assert (submenu.popup_owner or { panic('expected popup owner') }).kids[0].disabled
 		submenu.value = 2
 		app.dispatch(Event{ key: int(Key.enter) })
@@ -99,7 +99,7 @@ fn test_move_window_menu_moves_to_another_desktop_without_switching() {
 			x:       app.bar_buttons_rect().x + 1
 			y:       app.bar_y()
 		})
-		assert (app.popups[0].popup_owner or { panic('expected popup owner') }).kids.last().text == 'Move to desktop'
+		assert (app.popups[0].popup_owner or { panic('expected popup owner') }).kids.last().text() == 'Move to desktop'
 	}
 }
 
@@ -188,14 +188,14 @@ fn check_desktop_count_settings(mut app App) {
 	mut w := app.top_window() or { panic('expected a window') }
 	body := w.kids[0]
 	form := body.kids[0].kids[0]
-	mut rows := form.kids.filter(it.kind == .box && it.kids.len > 0 && it.kids[0].text == 'Virtual desktops:')
+	mut rows := form.kids.filter(it.kind == .box && it.kids.len > 0 && it.kids[0].text() == 'Virtual desktops:')
 	assert rows.len == 1
 	mut row := rows[0]
 	mut minus, mut progress, mut plus, mut count := row.kids[1], row.kids[2], row.kids[3], row.kids[4]
 	assert progress.kind == .progress && progress.blocky
-	assert progress.value == 1 && minus.disabled && !plus.disabled && count.text == '1'
+	assert progress.value == 1 && minus.disabled && !plus.disabled && count.text() == '1'
 	for _ in 0 .. 5 { plus.fire() }
-	assert progress.value == 4 && plus.disabled && !minus.disabled && count.text == '4'
+	assert progress.value == 4 && plus.disabled && !minus.disabled && count.text() == '4'
 	assert app.desktop_count == 1
 	app.redraw()
 	for i in 0 .. 4 {
@@ -214,7 +214,7 @@ fn check_desktop_count_settings(mut app App) {
 	for _ in 0 .. 5 { minus.fire() }
 	assert progress.value == 1 && minus.disabled && !plus.disabled
 	buttons[2].fire() // Reset
-	assert app.desktop_count == 1 && progress.value == 1 && count.text == '1'
+	assert app.desktop_count == 1 && progress.value == 1 && count.text() == '1'
 	app.close(mut w)
 }
 

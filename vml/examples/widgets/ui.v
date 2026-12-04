@@ -84,7 +84,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	topics.expand = true
 	topics.scrollbar = true
 	topics.changed = fn [mut status] (mut tree vtk.Ctl, mut _ vtk.App) {
-							if node := tree.tree_selection() { status.set_text('Tree: ${node.get_text()}') }
+							if node := tree.tree_selection() { status.set_text('Tree: ${node.text()}') }
 						}
 	vml_16.add(mut topics)
 	root := topics.tree_add(none, 'VTK') or { panic('could not add the VTK root') }
@@ -107,7 +107,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	vml_20.add(mut vml_21)
 	vml_19.add(mut vml_20)
 	calendar.changed = fn [mut status] (mut picker vtk.Ctl, mut _ vtk.App) {
-							status.set_text('Selected date: ${picker.get_text()}')
+							status.set_text('Selected date: ${picker.text()}')
 						}
 	vml_19.add(mut calendar)
 	vml_19.add(mut vml_23)

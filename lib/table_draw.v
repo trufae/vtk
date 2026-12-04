@@ -131,7 +131,7 @@ fn (mut app App) draw_table_header(c &Ctl, column int, x int, fg int, background
 	rect := Rect{x, c.y, width, 1}
 	bg := hover_background(background, fg, app.hovers(c, rect))
 	marked := c.table.sort_column == column && c.table.sort_direction != .none
-	text := c.kids[column].get_text() + if marked {
+	text := c.kids[column].text() + if marked {
 		if c.table.sort_direction == .ascending { ' ▲' } else { ' ▼' }
 	} else { '' }
 	app.screen.fill(rect, ` `, fg, bg)

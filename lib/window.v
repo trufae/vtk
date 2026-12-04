@@ -24,7 +24,7 @@ pub:
 pub fn (mut app App) window(title string, width int, height int, options WindowOptions) &Ctl {
 	offset := (app.windows.count(it.desktop_id == app.active_desktop && !it.closed) * 2) % 10
 	app.next_window_order++
-	mut w := &Ctl{ kind: .window, app: app, application_id: options.application_id, desktop_id: app.active_desktop, text: title, x: 2 + offset, y: 1 + offset / 2, w: max(minimum_window_width, width), h: max(minimum_window_height, height), min_w: minimum_window_width, min_h: minimum_window_height, window_order: app.next_window_order }
+	mut w := &Ctl{ kind: .window, app: app, application_id: options.application_id, desktop_id: app.active_desktop, caption: title, x: 2 + offset, y: 1 + offset / 2, w: max(minimum_window_width, width), h: max(minimum_window_height, height), min_w: minimum_window_width, min_h: minimum_window_height, window_order: app.next_window_order }
 	w.fit_window(app.work_area())
 	app.windows << w
 	if mut modal := app.blocker(w) {
@@ -192,7 +192,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.chart = Chart{}
 	c.editor_cache = none
 	if edit := c.edit {
-		c.text = edit.text
+		c.caption = edit.text
 		c.edit = none
 	}
 	c.reordered = none
@@ -511,7 +511,7 @@ fn (mut app App) draw_window_frame(w &Ctl) {
 		if app.hovers(w, rect) { hovered = rect }
 		app.screen.text(x, w.y, labels[i], title_fg, title_bg, 0)
 	}
-	app.screen.aligned_text(title.start, w.y, max(0, title.end - title.start), w.text, .left, title_fg, title_bg, bold)
+	app.screen.aligned_text(title.start, w.y, max(0, title.end - title.start), w.caption, .left, title_fg, title_bg, bold)
 	if (app.title_gradient || hovered.w > 0) && app.screen.paints(Rect{w.x, w.y, w.w, 1}) {
 		rgb := color_as_rgb(title_bg)
 		end := color_as_rgb(if active || !app.dim_inactive { t.title_bg_end } else { t.inactive_title_bg_end })
@@ -544,7 +544,7 @@ fn (mut app App) draw_window(mut w Ctl) {
 			fg := if open { t.sel_fg } else if child.disabled { t.dim } else { t.menu_fg }
 			bg := if open { t.sel_bg } else { hover_background(t.menu_bg, fg, child.hovered) }
 			app.screen.fill(child.rect(), ` `, fg, bg)
-			app.screen.text(child.x, child.y, child.text, fg, bg, 0)
+			app.screen.text(child.x, child.y, child.caption, fg, bg, 0)
 		} else {
 			clip := app.screen.set_clip(w.content_rect())
 			app.draw_ctl(mut child)

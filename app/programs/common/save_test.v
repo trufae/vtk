@@ -9,15 +9,15 @@ fn test_unsaved_prompt_docks_the_actions_inside_the_bottom_margin() {
 	app.after(0, fn (mut app vtk.App) {
 		app.redraw()
 		dialog := app.top_window() or { panic('missing unsaved changes dialog') }
-		assert dialog.get_text() == 'Unsaved changes'
+		assert dialog.text() == 'Unsaved changes'
 		client := dialog.content_rect()
 		body := dialog.children()[0].children()
-		assert body[0].get_text() == 'Are you sure?'
+		assert body[0].text() == 'Are you sure?'
 		assert body[0].rect().x == client.x + 1
 		assert body[0].rect().y < body[1].rect().y
 		assert app.snapshot().contains('Are you sure?')
 		buttons := body[1].children()
-		assert buttons.map(it.get_text()) == ['Save', 'Discard', 'Cancel']
+		assert buttons.map(it.text()) == ['Save', 'Discard', 'Cancel']
 		for button in buttons {
 			area := button.rect()
 			assert area.y + area.h == client.y + client.h - 1

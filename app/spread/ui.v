@@ -280,7 +280,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		.edit { grid.table_begin_edit() }
 		.apply {
 			if grid.table_selection().x < 0 { app.notify('Select a cell first', 1500); return }
-			grid.table_apply([vtk.TableCellEdit{row: grid.get_value(), column: grid.table_selected_column(), value: view.formula.get_text()}]) or { app.notify(err.msg(), 3000) }
+			grid.table_apply([vtk.TableCellEdit{row: grid.get_value(), column: grid.table_selected_column(), value: view.formula.text()}]) or { app.notify(err.msg(), 3000) }
 		}
 		.copy { app.set_focus(grid); app.copy_focus() }
 		.paste { grid.table_paste(app.clipboard_text()) or { app.notify(err.msg(), 3000) } }

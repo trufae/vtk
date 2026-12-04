@@ -151,14 +151,14 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 		return true
 	}
 	if e.ctrl && lower_key(e.key) == `a` && c.table.multi_select { c.table_select(0, 0, c.kids.len - 1, c.row_count - 1); return true }
-	if e.key in [int(Key.f2), int(Key.enter)] && c.table.editable && !c.readonly {
+	if e.key in [int(Key.f2), int(Key.enter)] && c.table.editable && !c.is_readonly() {
 		c.table_edit_dialog(none, mut app)
 		return true
 	}
 	if e.key == int(Key.enter) {
 		if callback := c.submit { callback(mut c, mut app); return true }
 	}
-	if e.key in [int(Key.delete), int(Key.backspace)] && c.table.editable && !c.readonly {
+	if e.key in [int(Key.delete), int(Key.backspace)] && c.table.editable && !c.is_readonly() {
 		range := c.table_selection()
 		if range.x < 0 { return true }
 		mut edits := []TableCellEdit{}
@@ -168,7 +168,7 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 		c.table_apply(edits) or { app.notify(err.msg(), 3000) }
 		return true
 	}
-	if !e.ctrl && !e.alt && e.key >= 32 && e.key <= 0x10ffff && c.table.editable && !c.readonly {
+	if !e.ctrl && !e.alt && e.key >= 32 && e.key <= 0x10ffff && c.table.editable && !c.is_readonly() {
 		c.table_edit_dialog(rune(e.key).str(), mut app)
 		return true
 	}
@@ -212,7 +212,7 @@ fn table_editor_accept(mut button Ctl, mut app App) {
 		editor.message.set_text('Column was removed')
 		return
 	}
-	editor.table.table_apply([TableCellEdit{row: editor.row, column: column, value: editor.entry.get_text()}]) or {
+	editor.table.table_apply([TableCellEdit{row: editor.row, column: column, value: editor.entry.text()}]) or {
 		editor.message.set_text(err.msg()); return
 	}
 	if button.destroyed { return }
@@ -227,7 +227,7 @@ pub fn (mut c Ctl) table_begin_edit() {
 }
 
 fn (mut c Ctl) table_edit_dialog(initial ?string, mut app App) {
-	if c.value < 0 || c.value >= c.row_count || c.table.column < 0 || c.table.column >= c.kids.len || !c.table.editable || c.table.selection == .none || c.readonly || c.destroyed { return }
+	if c.value < 0 || c.value >= c.row_count || c.table.column < 0 || c.table.column >= c.kids.len || !c.table.editable || c.table.selection == .none || c.is_readonly() || c.destroyed { return }
 	if !c.table_options(c.table.column).editable { app.notify('Column is read only', 2000); return }
 	row, header := c.value, c.kids[c.table.column]
 	mut body := box(true)
@@ -244,7 +244,7 @@ fn (mut c Ctl) table_edit_dialog(initial ?string, mut app App) {
 	save.changed, input.submit = table_editor_accept, table_editor_accept
 	buttons.add(mut save); buttons.add(mut cancel)
 	body.add(mut input); body.add(mut message); body.add(mut buttons)
-	mut dialog := app.dialog('Edit ${header.text}, row ${row + 1}', mut body)
+	mut dialog := app.dialog('Edit ${header.text()}, row ${row + 1}', mut body)
 	app.set_default_button(mut dialog, save)
 	app.set_focus(input)
 	app.modal_for(mut dialog, c.owner_window())

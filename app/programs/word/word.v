@@ -87,10 +87,10 @@ mut:
 
 fn update(mut doc Document) {
 	name := if doc.path == '' { '[Untitled]' } else { os.file_name(doc.path) }
-	doc.window.set_text(name + (if doc.view.get_text() != doc.saved { ' *' } else { '' }) + ' - VTK Word')
+	doc.window.set_text(name + (if doc.view.text() != doc.saved { ' *' } else { '' }) + ' - VTK Word')
 	doc.outline.clear()
 	mut levels := [6]?&vtk.Ctl{}
-	for heading in vtk.markdown_headings(doc.view.get_text()) {
+	for heading in vtk.markdown_headings(doc.view.text()) {
 		mut parent := ?&vtk.Ctl(none)
 		for i := heading.level - 2; i >= 0; i-- {
 			if ancestor := levels[i] {
@@ -109,15 +109,15 @@ fn update(mut doc Document) {
 fn status_text(mut doc Document) string {
 	line, col := doc.view.caret_line_column()
 	name := if doc.path == '' { '[Untitled]' } else { os.file_name(doc.path) }
-	mode := if doc.view.md.mode in [.read, .source_read] { 'View' } else { 'Edit' }
-	mut text := '${mode} | ${line}:${col} | ${doc.view.get_text().len} bytes | ${doc.view.get_text().fields().len} words | ${doc.view.get_text().runes().len} chars | ${name}'
+	mode := if doc.view.is_readonly() { 'View' } else { 'Edit' }
+	mut text := '${mode} | ${line}:${col} | ${doc.view.text().len} bytes | ${doc.view.text().fields().len} words | ${doc.view.text().runes().len} chars | ${name}'
 	if doc.view.vim.enabled { text += ' | ${doc.view.vim.mode}' }
 	return text
 }
 
 fn refresh_status(mut doc Document) bool {
 	text := status_text(mut doc)
-	if text == doc.status.get_text() { return false }
+	if text == doc.status.text() { return false }
 	doc.status.set_text(text)
 	return true
 }
@@ -214,7 +214,7 @@ fn save_prefs(doc &Document) {
 		'outline_hidden = ${int(doc.outline.hidden)}',
 		'outline_wrap = ${int(doc.outline.wrap_mode() == .character)}',
 		'toolbar_hidden = ${int(doc.toolbar.hidden)}',
-		'mode = ${int(doc.view.md.mode)}',
+		'mode = ${int(doc.view.markdown_mode())}',
 		'wrap = ${int(doc.view.wrap_mode())}',
 		'vim = ${int(doc.view.vim.enabled)}',
 		'line_numbers = ${int(doc.view.line_numbers)}',
@@ -241,7 +241,7 @@ fn ticked(name string, on bool) string {
 }
 
 fn sync_view_menu(mut doc Document) {
-	mode := doc.view.md.mode
+	mode := doc.view.markdown_mode()
 	shown := [!doc.outline.hidden, doc.outline.wrap_mode() == .character, !doc.toolbar.hidden,
 		mode in [.source, .source_read], mode in [.read, .source_read], doc.view.vim.enabled]
 	for i, mut item in doc.view_items {
@@ -289,12 +289,12 @@ fn save(mut doc Document, save_as bool, mut app vtk.App) bool {
 	if path == '' { return false }
 	if os.abs_path(path) != os.abs_path(doc.path) && !common.confirm_replace(mut app, doc.window, path) { return false }
 	doc.view.end_edit_group()
-	vtk.save_atomic(path, doc.view.get_text()) or {
+	vtk.save_atomic(path, doc.view.text()) or {
 		app.notify(err.msg(), 3000)
 		return false
 	}
 	doc.path = path
-	doc.saved = doc.view.get_text()
+	doc.saved = doc.view.text()
 	update(mut doc)
 	app.notify('Saved ${path}', 1500)
 	return true
@@ -302,7 +302,7 @@ fn save(mut doc Document, save_as bool, mut app vtk.App) bool {
 
 fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 	mut doc := w.context[Document]() or { return true }
-	if doc.view.get_text() == doc.saved { return true }
+	if doc.view.text() == doc.saved { return true }
 	return match common.ask_unsaved(mut app, w, 'Unsaved changes') {
 		.save { save(mut doc, false, mut app) }
 		.discard { true }
@@ -312,7 +312,7 @@ fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 
 fn wrap(mut doc Document, prefix string, suffix string) {
 	a, b := doc.view.selection()
-	text := doc.view.get_text()[a..b]
+	text := doc.view.text()[a..b]
 	if doc.view.replace_range(a, b, prefix + text + suffix) {
 		doc.view.cursor = a + prefix.len + text.len
 	}
@@ -328,7 +328,7 @@ fn decorate(mut doc Document, cmd Cmd) {
 	} else {
 		'~~', '~~'
 	}
-	selected := doc.view.get_text()[a..b]
+	selected := doc.view.text()[a..b]
 	if !selected.contains('\n') {
 		wrap(mut doc, prefix, suffix)
 		return
@@ -380,7 +380,7 @@ fn table_prompt_cancel(mut c vtk.Ctl, mut app vtk.App) {
 }
 
 fn choose_font(mut doc Document, mut app vtk.App) {
-	if doc.view.readonly {
+	if doc.view.is_readonly() {
 		app.notify('Read only', 1500)
 		return
 	}
@@ -391,12 +391,12 @@ fn choose_font(mut doc Document, mut app vtk.App) {
 		decorate(mut doc, .strikethrough)
 	} else {
 		a, b := doc.view.selection()
-		if a != b { doc.view.replace_selection(vtk.font_convert(doc.view.get_text()[a..b], style)) }
+		if a != b { doc.view.replace_selection(vtk.font_convert(doc.view.text()[a..b], style)) }
 	}
 }
 
 fn insert_table(mut doc Document, mut app vtk.App) {
-	if doc.view.readonly {
+	if doc.view.is_readonly() {
 		app.notify('Read only', 1500)
 		return
 	}
@@ -439,7 +439,7 @@ fn insert_table(mut doc Document, mut app vtk.App) {
 	app.destroy_ctl(mut w)
 	if prompt.result == '' { return }
 	a, _ := doc.view.selection()
-	before := if a == 0 { '' } else { doc.view.get_text()[a - 1..a] }
+	before := if a == 0 { '' } else { doc.view.text()[a - 1..a] }
 	prefix := if before == '' || before == '\n' { '' } else { '\n' }
 	doc.view.replace_selection(prefix + prompt.result + '\n')
 	doc.view.cursor = a + prefix.len + 1
@@ -478,7 +478,7 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 		.paste { doc.view.replace_selection(app.clipboard_text()) }
 		.select_all {
 			doc.view.anchor = 0
-			doc.view.cursor = doc.view.get_text().len
+			doc.view.cursor = doc.view.text().len
 		}
 		.bold { wrap(mut doc, '**', '**') }
 		.italic { wrap(mut doc, '*', '*') }
@@ -499,22 +499,22 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 			doc.outline.set_wrap_mode(if doc.outline.wrap_mode() == .none { .character } else { .none })
 		}
 		.toggle_source {
-			mode := match doc.view.md.mode {
+			mode := match doc.view.markdown_mode() {
 				.edit { vtk.MarkdownMode.source }
 				.source { vtk.MarkdownMode.edit }
 				.read { vtk.MarkdownMode.source_read }
 				.source_read { vtk.MarkdownMode.read }
 			}
-			doc.view.markdown_mode(mode)
+			doc.view.set_markdown_mode(mode)
 		}
 		.toggle_read_only {
-			mode := match doc.view.md.mode {
+			mode := match doc.view.markdown_mode() {
 				.edit { vtk.MarkdownMode.read }
 				.source { vtk.MarkdownMode.source_read }
 				.read { vtk.MarkdownMode.edit }
 				.source_read { vtk.MarkdownMode.source }
 			}
-			doc.view.markdown_mode(mode)
+			doc.view.set_markdown_mode(mode)
 		}
 		.toggle_vim { doc.view.vim_mode(!doc.view.vim.enabled) }
 		.history { app.history_for(doc.window, mut doc.view) }
@@ -645,7 +645,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	doc.view.keyfn = key
 	doc.view.mousefn = mouse_status
 	doc.view.scrollbar = true
-	doc.view.markdown_mode(prefs.mode)
+	doc.view.set_markdown_mode(prefs.mode)
 	doc.view.md.hide_status = true
 	doc.view.vim_mode(if prefs.vim_set { prefs.vim } else { app.vim_mode })
 	doc.view.set_wrap_mode(prefs.wrap)

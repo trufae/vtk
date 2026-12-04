@@ -78,7 +78,7 @@ fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int
 	attr := if selected { bold } else { 0 }
 	app.screen.fill(Rect{x, c.y, page.tab_w, 1}, ` `, tab_fg, tab_bg)
 	app.screen.put(x, c.y, `╭`, tab_fg, tab_bg, attr)
-	app.screen.aligned_text(x + 2, c.y, page.tab_w - 4, page.get_text(), .left, tab_fg, tab_bg, attr)
+	app.screen.aligned_text(x + 2, c.y, page.tab_w - 4, page.text(), .left, tab_fg, tab_bg, attr)
 	app.screen.put(x + page.tab_w - 1, c.y, `╮`, tab_fg, tab_bg, attr)
 	if selected {
 		// The open bottom joins the selected tab to its page.

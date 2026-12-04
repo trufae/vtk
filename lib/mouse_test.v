@@ -33,13 +33,13 @@ mut:
 fn record_enter(mut c Ctl, mut app App) {
 	assert c.hovered && app.hovered_ctl() == ?&Ctl(&c)
 	mut log := c.context[HoverLog]() or { panic('missing callback context') }
-	log.events << 'enter:${c.text}'
+	log.events << 'enter:${c.text()}'
 }
 
 fn record_leave(mut c Ctl, mut app App) {
 	assert !c.hovered && app.hovered_ctl() != ?&Ctl(&c)
 	mut log := c.context[HoverLog]() or { panic('missing callback context') }
-	log.events << 'leave:${c.text}'
+	log.events << 'leave:${c.text()}'
 }
 
 fn watch_hover(mut c Ctl, log &HoverLog) {
@@ -318,7 +318,7 @@ fn destroy_on_enter(mut c Ctl, mut app App) {
 fn record_destroy(mut c Ctl, mut app App) {
 	assert !c.hovered && app.hovered_ctl() != ?&Ctl(&c)
 	mut log := c.context[HoverLog]() or { panic('missing callback context') }
-	log.events << 'destroy:${c.text}'
+	log.events << 'destroy:${c.text()}'
 }
 
 fn test_hover_callbacks_can_mutate_and_destroy_controls() {

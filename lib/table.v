@@ -357,7 +357,7 @@ pub fn (mut c Ctl) table_set_column_width(column int, width int) bool {
 
 pub fn (mut c Ctl) table_autofit(column int, limit int) bool {
 	if c.kind != .table || column < 0 || column >= c.kids.len { return false }
-	mut width := text_width(c.kids[column].get_text()) + 3
+	mut width := text_width(c.kids[column].text()) + 3
 	for row in 0 .. math.max(0, c.row_count) { width = math.max(width, text_width(c.table_cell(row, column)) + 1) }
 	return c.table_set_column_width(column, math.min(width, math.max(1, limit)))
 }
@@ -368,7 +368,7 @@ pub fn (c &Ctl) table_edit_text(row int, column int) string {
 }
 
 pub fn (mut c Ctl) table_apply(edits []TableCellEdit) ! {
-	if c.kind != .table || c.destroyed || c.readonly || !c.table.editable { return error('Table is read only') }
+	if c.kind != .table || c.destroyed || c.is_readonly() || !c.table.editable { return error('Table is read only') }
 	callback := c.table.edit or { return error('No table edit callback') }
 	for edit in edits {
 		if edit.row < 0 || edit.row >= c.row_count || edit.column < 0 || edit.column >= c.kids.len { return error('Cell is outside the table') }

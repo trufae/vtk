@@ -11,7 +11,7 @@ fn test_markdown_heading_levels_are_distinct_in_rendered_and_source_modes() {
 	c.md.hide_status = true
 	c.layout(Rect{0, 0, 36, 8})
 	for mode in [MarkdownMode.edit, .read, .source, .source_read] {
-		c.markdown_mode(mode)
+		c.set_markdown_mode(mode)
 		app.draw_editor(mut c)
 		source := mode in [.source, .source_read]
 		first_row := app.screen.cells[..36].map(it.glyph).join('').trim_space()
@@ -58,7 +58,7 @@ fn test_markdown_text_decorations_survive_ansi_presentation() {
 	mut terminal := new_terminal(48, 4)
 	terminal.feed(app.screen.diff())
 	assert terminal.cells == app.screen.cells
-	c.markdown_mode(.source)
+	c.set_markdown_mode(.source)
 	app.draw_editor(mut c)
 	assert app.screen.cells[..4].map(it.glyph).join('') == '<u>U'
 	assert app.screen.cells[..4].all(it.attr == 0)
@@ -70,7 +70,7 @@ fn test_markdown_code_is_subtle_in_dark_and_light_themes() {
 		app.theme = theme_preset(preset)
 		app.screen.resize(60, 12)
 		mut c := markdown('before `inline` after\n\n```v\nblock()\n\nend()\n```')
-		c.markdown_mode(.read)
+		c.set_markdown_mode(.read)
 		c.md.hide_status = true
 		c.layout(Rect{0, 0, 60, 12})
 		app.draw_editor(mut c)
@@ -94,7 +94,7 @@ fn test_markdown_styles_are_per_control_and_can_override_colors_and_attributes()
 	app.theme = theme_preset(.modern)
 	app.screen.resize(60, 14)
 	mut c := markdown('# Heading\nplain `code` [link](target)\n> quote\n```v\nblock()\n```\n\n| Header |\n| --- |\n| `value` |')
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	c.md.hide_status = true
 	c.md.styles = MarkdownStyles{
 		heading:      MarkdownStyle{ fg: green, attr: italic }
@@ -131,7 +131,7 @@ fn test_code_background_follows_theme_changes_and_can_be_disabled() {
 	mut app := new_app()
 	app.screen.resize(40, 6)
 	mut c := markdown('plain `code`\n```v\nblock\n```')
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	c.md.hide_status = true
 	c.layout(Rect{0, 0, 40, 6})
 	app.theme = theme_preset(.modern)

@@ -12,7 +12,7 @@ container's dedicated method, such as `add_tab` for tabs.
 | Label and separator | `vtk.label(text)`, `vtk.separator()`, `control.set_text(text)` |
 | Buttons | `vtk.button(text)`, `vtk.toolbutton(text)`, `vtk.button_bar()` |
 | Text fields | `vtk.entry(text, byte_limit)`, `vtk.multiline(text)` |
-| Markdown | `vtk.markdown(text)`, `control.markdown_mode(mode)` |
+| Markdown | `vtk.markdown(text)`, `control.set_markdown_mode(mode)` |
 | Boolean inputs | `vtk.checkbox(text, checked)`, `vtk.switch_ctl(text, on)` |
 | Date picker | `vtk.date_picker(initial)`, `control.date()`, `control.set_date(date)` |
 | Numeric inputs and progress | `vtk.slider(low, high)`, `vtk.spin(low, high)`, `vtk.progress()`, `vtk.spinner(text)` |
@@ -180,7 +180,7 @@ window.add(mut progress)
 progress.set_value(42, notify: false)
 ```
 
-`get_text()` reads a control's text. `set_text`, `markdown_mode`, `vim_mode`,
+`text()` reads a control's text. `set_text`, `set_markdown_mode`, `vim_mode`,
 item and page additions, scrolling, size limits, and tree changes schedule
 a redraw without firing `changed`.
 After assigning public fields on an attached control, call

@@ -4,24 +4,24 @@ import time
 
 fn date_changed(mut c Ctl, mut app App) {
 	c.data++
-	app.clipboard_set(c.text)
+	app.clipboard_set(c.text())
 }
 
 fn test_date_picker_normalizes_dates_without_an_app() {
 	mut picker := date_picker(time.Time{ year: 2024, month: 2, day: 31, hour: 15, is_local: true })
 	picker.changed = date_changed
-	assert picker.text == '2024-02-29'
+	assert picker.text() == '2024-02-29'
 	assert picker.date().hour == 0 && !picker.date().is_local
 	picker.set_date(time.Time{ year: 1900, month: 2, day: 29 })
-	assert picker.text == '1900-02-28'
+	assert picker.text() == '1900-02-28'
 	picker.set_date(time.Time{ year: 2000, month: 2, day: 29 })
-	assert picker.text == '2000-02-29'
+	assert picker.text() == '2000-02-29'
 	picker.set_date(time.Time{ year: 2024, month: 15, day: 40 })
-	assert picker.text == '2024-12-31'
+	assert picker.text() == '2024-12-31'
 	picker.set_date(time.Time{})
-	assert picker.text == '0001-01-01'
+	assert picker.text() == '0001-01-01'
 	picker.set_date(time.Time{ year: 10000 })
-	assert picker.text == '9999-12-31' && picker.data == 0
+	assert picker.text() == '9999-12-31' && picker.data == 0
 }
 
 fn test_date_picker_keyboard_crosses_month_year_and_leap_day_boundaries() {
@@ -34,45 +34,45 @@ fn test_date_picker_keyboard_crosses_month_year_and_leap_day_boundaries() {
 	app.redraw()
 	app.dirty = false
 	app.dispatch(Event{ key: int(Key.page_down) })
-	assert picker.text == '2024-02-29' && picker.data == 1 && app.dirty
-	assert app.clipboard_text() == picker.text
+	assert picker.text() == '2024-02-29' && picker.data == 1 && app.dirty
+	assert app.clipboard_text() == picker.text()
 	app.dispatch(Event{ key: int(Key.page_down), shift: true })
-	assert picker.text == '2025-02-28'
+	assert picker.text() == '2025-02-28'
 	app.dispatch(Event{ key: int(Key.right) })
-	assert picker.text == '2025-03-01'
+	assert picker.text() == '2025-03-01'
 	app.dispatch(Event{ key: int(Key.left) })
-	assert picker.text == '2025-02-28'
+	assert picker.text() == '2025-02-28'
 	app.dispatch(Event{ key: int(Key.up) })
-	assert picker.text == '2025-02-21'
+	assert picker.text() == '2025-02-21'
 	app.dispatch(Event{ key: int(Key.down) })
-	assert picker.text == '2025-02-28'
+	assert picker.text() == '2025-02-28'
 	app.dispatch(Event{ key: int(Key.page_up), ctrl: true })
-	assert picker.text == '2024-02-28'
+	assert picker.text() == '2024-02-28'
 	app.dispatch(Event{ key: int(Key.end) })
-	assert picker.text == '2024-02-29'
+	assert picker.text() == '2024-02-29'
 	app.dispatch(Event{ key: int(Key.home) })
-	assert picker.text == '2024-02-01'
+	assert picker.text() == '2024-02-01'
 	picker.set_date(time.Time{ year: 2024, month: 12, day: 31 })
 	app.dispatch(Event{ key: int(Key.right) })
-	assert picker.text == '2025-01-01'
+	assert picker.text() == '2025-01-01'
 	app.dispatch(Event{ key: int(Key.left) })
-	assert picker.text == '2024-12-31'
+	assert picker.text() == '2024-12-31'
 	picker.set_date(time.Time{ year: 1, month: 1, day: 1 })
 	app.dispatch(Event{ key: int(Key.left) })
-	assert picker.text == '0001-01-01'
+	assert picker.text() == '0001-01-01'
 	picker.set_date(time.Time{ year: 9999, month: 12, day: 31 })
 	app.dispatch(Event{ key: int(Key.right) })
-	assert picker.text == '9999-12-31'
+	assert picker.text() == '9999-12-31'
 	picker.readonly = true
 	app.dispatch(Event{ key: int(Key.home) })
-	assert picker.text == '9999-12-31'
+	assert picker.text() == '9999-12-31'
 	picker.readonly = false
 	picker.disabled = true
 	app.dispatch(Event{ key: int(Key.left) })
-	assert picker.text == '9999-12-31'
+	assert picker.text() == '9999-12-31'
 	picker.disabled = false
 	app.dispatch(Event{ key: int(`t`) })
-	assert picker.text == picker_date_text(time.now())
+	assert picker.text() == picker_date_text(time.now())
 }
 
 fn date_click(mut app App, x int, y int, shift bool) {
@@ -108,10 +108,10 @@ fn test_date_picker_mouse_grid_matches_rendered_days_including_sixth_week() {
 		date_click(mut app, picker.x + 1, picker.y, true)
 		assert picker.date().year == date.year - 1
 		date_click(mut app, picker.x + 2, picker.y + 8, false)
-		assert picker.text == picker_date_text(time.now())
+		assert picker.text() == picker_date_text(time.now())
 		picker.readonly = true
 		date_click(mut app, picker.x + 1, picker.y, false)
-		assert picker.text == picker_date_text(time.now())
+		assert picker.text() == picker_date_text(time.now())
 		app.dispatch(Event{ kind: .resize, width: 10, height: 6 })
 		app.redraw()
 	}
@@ -138,7 +138,7 @@ fn test_date_dialog_accept_cancel_and_focus_restoration() {
 			} else {
 				app.dispatch(Event{ key: int(Key.tab) })
 				app.dispatch(Event{ key: int(Key.tab) })
-				assert (app.focus or { panic('expected focus') }).text == 'Cancel'
+				assert (app.focus or { panic('expected focus') }).text() == 'Cancel'
 				app.dispatch(Event{ key: int(Key.enter) })
 			}
 		})

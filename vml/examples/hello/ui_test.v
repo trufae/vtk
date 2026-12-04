@@ -7,15 +7,15 @@ fn test_generated_ui_builds_a_live_control_tree_without_a_terminal() {
 	mut app := vtk.new_app()
 	window := build_ui(mut app)
 	assert app.window_list() == [window]
-	assert window.get_text() == 'VML hello' && window.dismissable
+	assert window.text() == 'VML hello' && window.dismissable
 	body := window.children()[0]
 	tabs := body.children()[0]
 	assert tabs.children().len == 2
-	assert tabs.children()[0].get_text() == 'Greeting'
+	assert tabs.children()[0].text() == 'Greeting'
 	page := tabs.children()[0].children()[0]
 	button := page.children()[1]
 	entry := page.children()[2]
-	assert entry.get_text() == 'World' && entry.byte_limit == 40
+	assert entry.text() == 'World' && entry.byte_limit == 40
 	assert button.link == ?&vtk.Ctl(entry)
 	assert window.get_default_button() == ?&vtk.Ctl(button)
 	assert app.focused_ctl() == ?&vtk.Ctl(entry)
@@ -42,7 +42,7 @@ fn test_progress_animates_to_completion_and_can_restart() {
 	mut button := row[0]
 	progress := row[1]
 	button.fire()
-	assert button.disabled && button.get_text() == 'Working...'
+	assert button.disabled && button.text() == 'Working...'
 	assert progress.get_value() == 0
 	deadline := time.ticks() + 5000
 	for button.disabled && time.ticks() < deadline {
@@ -50,7 +50,7 @@ fn test_progress_animates_to_completion_and_can_restart() {
 		app.step(0)
 	}
 	assert progress.get_value() == 100
-	assert !button.disabled && button.get_text() == 'Run again'
+	assert !button.disabled && button.text() == 'Run again'
 	button.fire()
 	assert progress.get_value() == 0 && button.disabled
 	assert app.close(mut window)

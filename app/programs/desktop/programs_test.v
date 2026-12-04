@@ -21,7 +21,7 @@ fn test_desktop_ini_replaces_default_program_entries() ! {
 	assert app.snapshot().contains('Pocket Calculator')
 	assert !app.snapshot().contains('Slides')
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
-	assert (app.top_window() or { panic('missing calculator') }).get_text() == 'VTK Calc'
+	assert (app.top_window() or { panic('missing calculator') }).text() == 'VTK Calc'
 }
 
 fn test_configured_plugin_receives_path_arguments_and_directory() ! {
@@ -45,7 +45,7 @@ fn test_configured_plugin_receives_path_arguments_and_directory() ! {
 	app.dispatch(vtk.Event{ key: int(vtk.Key.right) })
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	assert app.window_list().len == before + 1
-	assert (app.top_window() or { panic('missing plugin window') }).get_text() == 'External editor'
+	assert (app.top_window() or { panic('missing plugin window') }).text() == 'External editor'
 }
 
 fn test_discovered_executable_opens_its_plugin_in_the_desktop() ! {
@@ -80,10 +80,10 @@ fn test_discovered_executable_opens_its_plugin_in_the_desktop() ! {
 	for _ in 0 .. 3 { app.dispatch(vtk.Event{ key: int(vtk.Key.down) }) }
 	app.dispatch(vtk.Event{ key: int(vtk.Key.right) })
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
-	assert (app.top_window() or { panic('missing native window') }).get_text() == 'Canvas editor'
+	assert (app.top_window() or { panic('missing native window') }).text() == 'Canvas editor'
 
 	run := app.run_command or { panic('missing Run callback') }
 	assert run([executable, 'File with spaces'], mut app)
-	assert (app.top_window() or { panic('missing native window') }).get_text() == 'File with spaces'
+	assert (app.top_window() or { panic('missing native window') }).text() == 'File with spaces'
 	assert !run([executable + '.missing'], mut app)
 }

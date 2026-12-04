@@ -192,11 +192,11 @@ fn markdown_align_hit(p MarkdownParagraph, start int, end int, selected bool, le
 // markdown_align wraps every selected paragraph in the htk fenced div, replacing
 // an existing alignment fence. Code blocks and tables are never rewritten.
 pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
-	if c.kind != .markdown || c.readonly || align == .none { return false }
+	if c.kind != .markdown || c.is_readonly() || align == .none { return false }
 	c.sync_edit_view()
 	start, end := c.selection()
 	selected := start != end
-	text := c.get_text()
+	text := c.text()
 	mut a, mut b := -1, -1
 	mut at := 0
 	for at < text.len {
@@ -246,8 +246,8 @@ pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 	if c.cursor > b { mapped_cursor = c.cursor + delta }
 	if c.anchor > b { mapped_anchor = c.anchor + delta }
 	changed := c.replace_range(a, b, out)
-	c.cursor = clamp(mapped_cursor, 0, c.get_text().len)
-	c.anchor = if c.anchor < 0 { -1 } else { clamp(mapped_anchor, 0, c.get_text().len) }
+	c.cursor = clamp(mapped_cursor, 0, c.text().len)
+	c.anchor = if c.anchor < 0 { -1 } else { clamp(mapped_anchor, 0, c.text().len) }
 	c.scroll_hold = false
 	return changed
 }
@@ -255,10 +255,10 @@ pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 // markdown_align_at reports the fence that contains a source offset.
 pub fn (c &Ctl) markdown_align_at(at int) MarkdownAlign {
 	mut p := 0
-	for p < c.get_text().len {
-		paragraph := markdown_paragraph(c.get_text(), p)
+	for p < c.text().len {
+		paragraph := markdown_paragraph(c.text(), p)
 		if at >= paragraph.start
-			&& (at < paragraph.end || (at == c.get_text().len && paragraph.end == c.get_text().len)) {
+			&& (at < paragraph.end || (at == c.text().len && paragraph.end == c.text().len)) {
 			return paragraph.align
 		}
 		p = paragraph.end

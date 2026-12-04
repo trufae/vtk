@@ -229,7 +229,7 @@ fn (mut app App) terminal_action(mut w Ctl, action TerminalAction) {
 
 fn (mut workspace TerminalWindow) clear_exit_title(mut w Ctl) {
 	if workspace.exit_title {
-		w.set_text(w.text.trim_string_left('[exited] '))
+		w.set_text(w.text().trim_string_left('[exited] '))
 		workspace.exit_title = false
 	}
 }
@@ -239,10 +239,10 @@ fn (mut app App) mark_terminal_exit(mut w Ctl, c &Ctl) {
 	mut page := c.terminal_page(workspace.strip) or { return }
 	if !same_ctl(c.parent, page) { return }
 	if workspace.strip.kids.len == 1 {
-		w.set_text('[exited] ${w.text}')
+		w.set_text('[exited] ${w.text()}')
 		workspace.exit_title = true
 	} else if workspace.options.keep_open {
-		page.set_text('[exited] ${page.text}')
+		page.set_text('[exited] ${page.text()}')
 	}
 }
 

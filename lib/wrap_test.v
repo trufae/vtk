@@ -43,7 +43,7 @@ fn test_character_and_word_wrap_keep_source_spans_and_overlong_words() {
 	text.set_text('abcde fghijklmnop')
 	text.w = 5
 	assert text.editor_rows().map(wrap_row_text(it)) == ['abcde ', 'fghij', 'klmno', 'p']
-	assert text.get_text() == 'abcde fghijklmnop'
+	assert text.text() == 'abcde fghijklmnop'
 }
 
 fn test_word_wrap_hangs_whitespace_and_preserves_tabs_blank_lines_and_graphemes() {
@@ -122,7 +122,7 @@ fn test_word_wrapped_mouse_selection_caret_and_clipboard_use_original_bytes() {
 	text.cursor = 8
 	app.draw_editor(mut text)
 	assert app.screen.cursor_x >= text.x && app.screen.cursor_x < text.x + text.w
-	assert text.get_text() == 'abcde     word'
+	assert text.text() == 'abcde     word'
 }
 
 fn test_wrapped_markdown_heading_markers_keep_mouse_selection_on_source_bytes() {
@@ -155,17 +155,17 @@ fn test_wrapped_markdown_heading_markers_keep_mouse_selection_on_source_bytes() 
 
 fn test_mode_changes_preserve_edit_history_selection_readonly_and_resize_correctly() {
 	mut text := multiline('alpha beta')
-	text.cursor = text.get_text().len
+	text.cursor = text.text().len
 	assert text.replace_selection(' gamma')
 	text.anchor = 3
 	text.readonly = true
 	edit := text.edit_state() or { panic('missing edit buffer') }
-	before, cursor, anchor, revision := text.get_text(), text.cursor, text.anchor, edit.revision_number()
+	before, cursor, anchor, revision := text.text(), text.cursor, text.anchor, edit.revision_number()
 	history := edit.undo_changes()
 	text.w, text.h = 8, 8
 	for mode in [TextWrapMode.none, .character, .word, .none] {
 		assert text.set_wrap_mode(mode)
-		assert text.get_text() == before && text.cursor == cursor && text.anchor == anchor && text.readonly
+		assert text.text() == before && text.cursor == cursor && text.anchor == anchor && text.is_readonly()
 		assert edit.revision_number() == revision && edit.undo_changes() == history
 	}
 	text.set_wrap_mode(.word)
@@ -177,7 +177,7 @@ fn test_mode_changes_preserve_edit_history_selection_readonly_and_resize_correct
 	text.w = 14 // eight cells after gutter and scrollbar
 	assert text.editor_rows().len == 3
 	text.readonly = false
-	assert text.undo() && text.get_text() == 'alpha beta'
+	assert text.undo() && text.text() == 'alpha beta'
 }
 
 fn test_no_wrap_scrolls_horizontally_and_switching_to_wrap_resets_the_offset() {
@@ -191,7 +191,7 @@ fn test_no_wrap_scrolls_horizontally_and_switching_to_wrap_resets_the_offset() {
 		window.add(mut text)
 		app.set_focus(text)
 		text.layout(Rect{window.x + 1, window.y + 1, 8, 6})
-		text.cursor = text.get_text().len
+		text.cursor = text.text().len
 		text.set_wrap_mode(.none)
 		app.draw_editor(mut text)
 		assert text.editor_rows().len == 1 && text.left > 0

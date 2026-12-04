@@ -79,7 +79,7 @@ import vtk
 
 fn greet(mut button vtk.Ctl, mut app vtk.App) {
     name := button.link or { return }
-    app.notify('Hello, ${name.get_text()}!', 2000)
+    app.notify('Hello, ${name.text()}!', 2000)
 }
 
 fn main() {
@@ -181,7 +181,7 @@ Substitution happens once, preserving literal `{{...}}` inside user strings.
 
 VML uses VTK's public constructors and attachment methods, and maps
 `text` and `value` property updates to `set_text` and `set_value`. Use
-`get_text()` and `get_value()` to read them in V expressions. Other properties
+`text()` and `get_value()` to read them in V expressions. Other properties
 become ordinary public field assignments. `Table`, `Canvas`, and `DatePicker`
 require `fetch`, `paint`/dimensions, and `initial` expressions respectively.
 Combos and radios accept `Item text=...;` children. VML creates these with

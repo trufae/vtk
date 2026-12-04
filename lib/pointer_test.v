@@ -69,7 +69,7 @@ fn test_pointer_reply_chunking_never_produces_keys() {
 	w.add(mut field)
 	app.set_focus(field)
 	app.dispatch(events[0])
-	assert field.get_text() == 'unchanged' && !app.mouse_pointer_supported()
+	assert field.text() == 'unchanged' && !app.mouse_pointer_supported()
 	assert app.mouse_cursor.hide_pointer
 	assert app.set_mouse_cursor(MouseCursor{ enabled: true, hide_pointer: false })
 	assert !app.mouse_cursor.hide_pointer

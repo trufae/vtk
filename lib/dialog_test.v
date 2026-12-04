@@ -82,8 +82,8 @@ fn test_confirmation_focuses_no_and_keeps_yes_as_the_default_button() {
 	for accept in [false, true] {
 		app.after(0, fn [accept] (mut app App) {
 			dialog := app.top_window() or { panic('expected the confirmation dialog') }
-			assert (dialog.get_default_button() or { panic('expected a default button') }).text == ' Yes '
-			assert (app.focused_ctl() or { panic('expected a focused button') }).text == ' No '
+			assert (dialog.get_default_button() or { panic('expected a default button') }).text() == ' Yes '
+			assert (app.focused_ctl() or { panic('expected a focused button') }).text() == ' No '
 			if accept { app.dispatch(Event{key: int(Key.tab)}) }
 			app.dispatch(Event{key: int(Key.enter)})
 		})
@@ -119,10 +119,10 @@ fn test_file_picker_opens_row_that_is_already_selected() {
 	pick.fill(directory) or { panic(err) }
 	app.redraw()
 	rows := pick.list.tree_rows()
-	assert rows.len == 3 && rows[1].node.text == 'file.txt' && rows[2].node.text == 'sub'
+	assert rows.len == 3 && rows[1].node.text() == 'file.txt' && rows[2].node.text() == 'sub'
 	// The first click selects, the second one enters the folder.
 	file_pick_click(mut app, pick.list, 2)
-	assert (pick.list.selected_node or { panic('expected selected node') }).text == 'sub'
+	assert (pick.list.selected_node or { panic('expected selected node') }).text() == 'sub'
 	assert pick.directory == os.abs_path(directory)
 	file_pick_click(mut app, pick.list, 2)
 	assert pick.directory == os.join_path(os.abs_path(directory), 'sub')
@@ -130,7 +130,7 @@ fn test_file_picker_opens_row_that_is_already_selected() {
 	file_pick_click(mut app, pick.list, 0)
 	assert pick.directory == os.abs_path(directory)
 	file_pick_click(mut app, pick.list, 1)
-	assert (pick.list.selected_node or { panic('expected selected node') }).text == 'file.txt'
+	assert (pick.list.selected_node or { panic('expected selected node') }).text() == 'file.txt'
 	assert pick.result == '' && !pick.window.closed
 	file_pick_click(mut app, pick.list, 1)
 	assert pick.result == os.join_path(os.abs_path(directory), 'file.txt')
@@ -193,7 +193,7 @@ fn test_open_and_save_picker_navigate_favorites() ! {
 	file_pick_click(mut app, sidebar, 0)
 	assert save.directory == destination
 	path := os.join_path(destination, 'draft.txt ')
-	assert save.field.get_text() == path
+	assert save.field.text() == path
 	app.set_focus(save.field)
 	app.dispatch(Event{kind: .key, key: int(Key.enter)})
 	assert save.result == path

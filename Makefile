@@ -6,7 +6,7 @@ APPS = calc clock desktop files paint slides word
 BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet start)
 SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) v.mod
 C_SHARED_APPS = $(wildcard bindings/c/*_d_vtk_shared_apps.c.v)
-C_BINDINGS = $(filter-out $(C_SHARED_APPS),$(wildcard bindings/c/*.v))
+C_BINDINGS = $(filter-out $(C_SHARED_APPS) %_test.c.v,$(wildcard bindings/c/*.v))
 APP_SOURCES = $(wildcard app/programs/*/*.v app/spread/*.v)
 SHARED_DIR = $(BUILD_DIR)/shared
 SHARED_PROGRAMS = $(APPS) spreadsheet
@@ -115,11 +115,14 @@ $(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(C_SHARED_APPS) $(VTK_SHARED_EXPORTS) $(SO
 $(VTK_SHARED_BINARIES): $(SHARED_DIR)/vtk-%$(VTK_TEST_EXE): app/shared/main.c $(VTK_SHARED_LIBRARY) Makefile
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VTK_SHARED_ENTRY_FLAGS) -std=c99 -DVTK_PROGRAM='"$*"' "$<" $(LDFLAGS) -L"$(@D)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
 
-test-lib: $(VTK_LIBRARY) $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
+test-sdk-api:
+	$(V) -cc "$(CC)" test bindings/c tests/api
+
+test-lib: test-sdk-api $(VTK_LIBRARY) $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
 	$(call vtk_test_env,$(BUILD_DIR)) "$(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
 	$(call vtk_test_env,$(BUILD_DIR)) "$(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
 
-test-shared: shared $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
+test-shared: test-sdk-api shared $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
 	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
 	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)"
 
@@ -171,4 +174,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib shared install test-lib test-shared vml test check-windows fmt clean
+.PHONY: all lib shared install test-sdk-api test-lib test-shared vml test check-windows fmt clean

@@ -4,31 +4,31 @@ import math { max, min }
 import time
 
 // vml: {"tag":"Label","defaults":{"text":"''"}}
-pub fn label(text string) &Ctl { return &Ctl{ kind: .label, text: text } }
+pub fn label(text string) &Ctl { return &Ctl{ kind: .label, caption: text } }
 
 // vml: {"tag":"Separator"}
 pub fn separator() &Ctl { return new_ctl(.separator) }
 
 // vml: {"tag":"Button","defaults":{"text":"''"}}
-pub fn button(text string) &Ctl { return &Ctl{ kind: .button, text: text, focusable: true } }
+pub fn button(text string) &Ctl { return &Ctl{ kind: .button, caption: text, focusable: true } }
 
 // vml: {"tag":"ToolButton","defaults":{"text":"''"}}
 pub fn toolbutton(text string) &Ctl {
-	return &Ctl{ kind: .toolbutton, text: text, focusable: true }
+	return &Ctl{ kind: .toolbutton, caption: text, focusable: true }
 }
 
 // vml: {"tag":"CheckBox","defaults":{"text":"''","checked":"false"}}
 pub fn checkbox(text string, checked bool) &Ctl {
-	return &Ctl{ kind: .checkbox, text: text, value: int(checked), focusable: true }
+	return &Ctl{ kind: .checkbox, caption: text, value: int(checked), focusable: true }
 }
 
 // vml: {"tag":"Switch","defaults":{"text":"''","on":"false"}}
 pub fn switch_ctl(text string, on bool) &Ctl {
-	return &Ctl{ kind: .switch, text: text, value: int(on), focusable: true }
+	return &Ctl{ kind: .switch, caption: text, value: int(on), focusable: true }
 }
 
 // vml: {"tag":"Spinner","defaults":{"text":"''"}}
-pub fn spinner(text string) &Ctl { return &Ctl{ kind: .spinner, text: text } }
+pub fn spinner(text string) &Ctl { return &Ctl{ kind: .spinner, caption: text } }
 
 // vml: {"tag":"Slider","defaults":{"low":"0","high":"100"}}
 pub fn slider(low int, high int) &Ctl {
@@ -64,7 +64,7 @@ pub fn canvas(width int, height int, paint ?PaintCallback) &Ctl {
 
 // Item labels in VML are assigned after all controls have been created.
 // vml: {"tag":"Item","fixed":{"text":"''"}}
-pub fn choice_item(text string) &Ctl { return &Ctl{ kind: .item, text: text } }
+pub fn choice_item(text string) &Ctl { return &Ctl{ kind: .item, caption: text } }
 
 pub fn (mut c Ctl) add_item(text string) &Ctl {
 	mut child := choice_item(text)
@@ -75,7 +75,7 @@ pub fn (mut c Ctl) add_item(text string) &Ctl {
 pub fn (mut c Ctl) table_column(title string, options TableColumnOptions) int {
 	if c.kind != .table || c.destroyed { return -1 }
 	index := c.kids.len
-	mut column := &Ctl{kind: .item, text: title, table_header: &TableHeader{options: options}}
+	mut column := &Ctl{kind: .item, caption: title, table_header: &TableHeader{options: options}}
 	c.add(mut column)
 	return index
 }
@@ -177,7 +177,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				bg = t.bar_bg
 			}
 			app.fill_ctl(c, fg, bg)
-			for i, line in c.text.split('\n') { app.screen.text(c.x, c.y + i, line, fg, bg, 0) }
+			for i, line in c.caption.split('\n') { app.screen.text(c.x, c.y + i, line, fg, bg, 0) }
 			for mut child in c.kids { app.draw_ctl(mut child) }
 		}
 		.button, .toolbutton {
@@ -193,7 +193,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 			}
 			bg = hover_background(bg, fg, c.hovered)
 			app.fill_ctl(c, fg, bg)
-			text := if c.kind == .toolbutton { '[${c.text}]' } else { c.text }
+			text := if c.kind == .toolbutton { '[${c.caption}]' } else { c.caption }
 			align := if c.kind == .toolbutton { TextAlign.left } else { .center }
 			app.screen.aligned_text(c.x, c.y, c.w, text, align, fg, bg, if focused { bold } else { 0 })
 		}
@@ -208,12 +208,12 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				'[ ] '
 			}
 			app.fill_ctl(c, fg, bg)
-			app.screen.text(c.x, c.y, mark + c.text, fg, bg, 0)
+			app.screen.text(c.x, c.y, mark + c.caption, fg, bg, 0)
 		}
 		.spinner {
 			app.screen.set_clip(c.content_rect())
 			c.value = int(time.ticks() / app.animation_period()) & 3
-			app.screen.text(c.x, c.y, '|/-\\'[c.value].ascii_str() + ' ' + c.text, t.accent, bg, 0)
+			app.screen.text(c.x, c.y, '|/-\\'[c.value].ascii_str() + ' ' + c.caption, t.accent, bg, 0)
 		}
 		.separator { app.screen.set_clip(c.content_rect()); app.screen.fill(Rect{c.x, c.y, c.w, 1}, `─`, t.dim, bg) }
 		.slider {
@@ -250,7 +250,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				app.screen.text(c.x + c.w - 1, c.y, '►', fg, bg, 0)
 			} else {
 				if c.value >= 0 && c.value < c.kids.len {
-					app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].get_text(), c.text_align, fg, bg, 0)
+					app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].text(), c.text_align, fg, bg, 0)
 				}
 				app.screen.text(c.x + c.w - 1, c.y, '▼', fg, bg, 0)
 			}
@@ -267,7 +267,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				hovered := c.hovered && app.mouse_y == y
 				row_bg := hover_background(if selected { t.focus_bg } else { bg }, row_fg, hovered)
 				if hovered { app.screen.fill(Rect{c.x, y, c.w, 1}, ` `, row_fg, row_bg) }
-				app.screen.text(c.x, y, (if i == c.value { '(•) ' } else { '( ) ' }) + child.get_text(), row_fg, row_bg, 0)
+				app.screen.text(c.x, y, (if i == c.value { '(•) ' } else { '( ) ' }) + child.text(), row_fg, row_bg, 0)
 			}
 		}
 		.table { app.draw_table(mut c, fg, bg) }
@@ -310,7 +310,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		.group {
 			app.screen.set_clip(c.content_rect())
 			app.screen.frame(c.content_rect(), false, t.dim, bg)
-			app.screen.text(c.x + 1, c.y, ' ${c.text} ', fg, bg, 0)
+			app.screen.text(c.x + 1, c.y, ' ${c.caption} ', fg, bg, 0)
 			for mut child in c.kids { app.draw_ctl(mut child) }
 		}
 		.toolbar {

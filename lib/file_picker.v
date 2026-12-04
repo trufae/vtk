@@ -29,8 +29,8 @@ fn (mut pick FilePicker) fill(path string) ! {
 	directory := os.abs_path(path)
 	mut names := os.ls(directory)!
 	names.sort()
-	if pick.saving && pick.field.get_text() != '' {
-		typed := file_picker_path(pick.directory, pick.field.get_text())
+	if pick.saving && pick.field.text() != '' {
+		typed := file_picker_path(pick.directory, pick.field.text())
 		if !os.is_dir(typed) { pick.filename = os.base(typed) }
 	}
 	pick.directory = directory
@@ -41,7 +41,7 @@ fn (mut pick FilePicker) fill(path string) ! {
 	} else {
 		directory
 	})
-	if pick.saving { pick.field.cursor = pick.field.get_text().len }
+	if pick.saving { pick.field.cursor = pick.field.text().len }
 	pick.list.clear()
 	pick.list.top = 0
 	pick.list.tree_add(none, '..')
@@ -51,7 +51,7 @@ fn (mut pick FilePicker) fill(path string) ! {
 fn file_select(mut list Ctl, mut _ App) {
 	mut pick := list.context[FilePicker]() or { return }
 	node := list.selected_node or { return }
-	path := os.join_path(pick.directory, node.text)
+	path := os.join_path(pick.directory, node.caption)
 	if !pick.saving || !os.is_dir(path) { pick.field.set_text(path) }
 }
 
@@ -74,10 +74,10 @@ fn file_accept(mut c Ctl, mut app App) {
 	mut pick := c.context[FilePicker]() or { return }
 	path := if c.kind == .tree {
 		node := c.selected_node or { return }
-		os.join_path(pick.directory, node.text)
+		os.join_path(pick.directory, node.caption)
 	} else {
-		if pick.field.get_text() == '' { return }
-		file_picker_path(pick.directory, pick.field.get_text())
+		if pick.field.text() == '' { return }
+		file_picker_path(pick.directory, pick.field.text())
 	}
 	if os.is_dir(path) {
 		pick.fill(path) or { app.notify(err.msg(), 2500) }

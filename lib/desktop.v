@@ -111,7 +111,7 @@ fn (mut app App) draw_bar() {
 	old := app.screen.set_clip(buttons)
 	top := app.top_window()
 	for w in app.bar_windows() {
-		text := '[= ${w.text}] '
+		text := '[= ${w.caption}] '
 		width := text_width(text)
 		app.draw_bar_button(Rect{x, y, width, 1}, text, 0, same_ctl(top, w), hover)
 		x += width
@@ -211,7 +211,7 @@ pub fn (mut app App) app_menu(x int, y int) {
 	if anchored && (app.height < 4 || app.width < 7) { return }
 	mut menu := context_menu()
 	mut programs := context_menu()
-	programs.text = 'Programs'
+	programs.caption = 'Programs'
 	launchers_menu := if app.start_programs { programs } else { menu }
 	mut groups := map[string]&Ctl{}
 	for i, launcher in app.launchers {
@@ -266,7 +266,7 @@ fn (mut app App) bar_mouse(e Event) bool {
 	if e.button in [.wheel_up, .wheel_down] {
 		if app.repeats_wheel(e, none) { return true }
 		mut width := 0
-		for w in app.bar_windows() { width += text_width(w.text) + 5 }
+		for w in app.bar_windows() { width += text_width(w.caption) + 5 }
 		limit := max(0, width - app.bar_buttons_rect().w)
 		offset := int(math.clip(i64(app.bar_offset) + i64(app.wheel_delta(e)), 0, i64(limit)))
 		if offset != app.bar_offset {
@@ -293,7 +293,7 @@ fn (mut app App) bar_mouse(e Event) bool {
 	if !buttons.contains(e.x, e.y) { return true }
 	mut x := buttons.x - app.bar_offset
 	for mut w in app.bar_windows() {
-		width := text_width(w.text) + 5
+		width := text_width(w.caption) + 5
 		if e.x >= x && e.x < x + width {
 			if e.button == .right || (e.button == .left && e.x == x + 1) {
 				app.window_menu(mut w, e.x, e.y)
@@ -542,16 +542,16 @@ fn settings_apply(mut c Ctl, mut app App) {
 		s.resize.set_text(app.resize_key.str())
 		return
 	}
-	lines := strconv.atoi(s.wheel_lines.get_text().trim_space()) or { 0 }
+	lines := strconv.atoi(s.wheel_lines.text().trim_space()) or { 0 }
 	if lines < 1 {
 		app.notify('Enter a positive mouse wheel step', 2500)
 		return
 	}
-	move := parse_binding(s.move.get_text()) or {
+	move := parse_binding(s.move.text()) or {
 		app.notify(err.msg(), 2500)
 		return
 	}
-	resize := parse_binding(s.resize.get_text()) or {
+	resize := parse_binding(s.resize.text()) or {
 		app.notify(err.msg(), 2500)
 		return
 	}

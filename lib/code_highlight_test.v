@@ -14,7 +14,7 @@ fn test_markdown_code_colors_tokens_and_preserves_unicode_source_spans() {
 		source := '~~~${language}\n${line}\n~~~\nreturn 42'
 		mut c := markdown(source)
 		for mode in [MarkdownMode.read, .source_read] {
-			c.markdown_mode(mode)
+			c.set_markdown_mode(mode)
 			rows := c.markdown_rows()
 			row := rows[1]
 			assert code_color(row, line, 'const') == ?int(magenta)
@@ -34,7 +34,7 @@ fn test_markdown_code_colors_tokens_and_preserves_unicode_source_spans() {
 
 fn test_markdown_code_state_stays_inside_each_block_and_plain_text_is_literal() {
 	mut c := markdown('```c\n/* comment\nreturn 42 */ const x = true\n```\n```js\n`template\n/* literal */` // comment\n```\n```text\nconst x = "plain" // text\n```\n    return 42')
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	rows := c.markdown_rows()
 	assert rows[1].glyphs.all(it.color == ?int(gray))
 	assert code_color(rows[2], 'return 42 */ const x = true', 'return') == ?int(gray)
@@ -53,7 +53,7 @@ fn test_markdown_diff_reuses_hunk_counts_and_resets_at_fences() {
 	patch := '--- a/a\n+++ b/a\n@@ -1,2 +1,2 @@\n--- removed heading\n+++ added heading\n-old\n+new'
 	for language in ['diff', 'patch', ''] {
 		mut c := markdown('```${language}\n${patch}\n```\n```v\nreturn 42\n```')
-		c.markdown_mode(.read)
+		c.set_markdown_mode(.read)
 		rows := c.markdown_rows()
 		assert rows[1].attr == bold && rows[2].attr == bold
 		assert rows[3].color == ?int(cyan)
@@ -68,7 +68,7 @@ fn test_markdown_diff_reuses_hunk_counts_and_resets_at_fences() {
 		}
 	}
 	mut fragment := markdown('```diff\n-old\n+new\n```')
-	fragment.markdown_mode(.read)
+	fragment.set_markdown_mode(.read)
 	assert fragment.markdown_rows()[1].color == ?int(red)
 	assert fragment.markdown_rows()[2].color == ?int(green)
 }
@@ -80,7 +80,7 @@ fn test_markdown_syntax_colors_keep_uniform_shading_selection_and_style_override
 		app.theme = theme_preset(preset)
 		app.screen.resize(40, 12)
 		mut c := markdown(source)
-		c.markdown_mode(.read)
+		c.set_markdown_mode(.read)
 		c.md.hide_status = true
 		c.layout(Rect{0, 0, 40, 12})
 		app.draw_editor(mut c)

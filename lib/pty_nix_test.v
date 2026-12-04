@@ -163,7 +163,7 @@ fn test_terminal_options_start_shells_in_independent_directories() ! {
 	defer { app.close(mut first) }
 	mut second := app.terminal_window(directory: directory, title: 'Shell: main')!
 	defer { app.close(mut second) }
-	assert first.text == 'Shell: topic' && second.text == 'Shell: main'
+	assert first.text() == 'Shell: topic' && second.text() == 'Shell: main'
 	assert os.getwd() == cwd
 	mut first_term := (first.preferred_terminal() or { panic('expected a pane') }).term or { panic('expected a terminal') }
 	assert terminal_test_output(mut first_term.pty).trim_space() == 'VTK-CWD:${os.real_path(worktree)}'
@@ -171,7 +171,7 @@ fn test_terminal_options_start_shells_in_independent_directories() ! {
 	assert terminal_test_output(mut second_term.pty).trim_space() == 'VTK-CWD:${os.real_path(directory)}'
 	mut inherited := app.terminal_window()!
 	defer { app.close(mut inherited) }
-	assert inherited.text == 'Terminal'
+	assert inherited.text() == 'Terminal'
 	mut inherited_term := (inherited.preferred_terminal() or { panic('expected a pane') }).term or { panic('expected a terminal') }
 	assert terminal_test_output(mut inherited_term.pty).trim_space() == 'VTK-CWD:${os.real_path(cwd)}'
 	mut embedded := terminal(40, 8, directory: '.')!
@@ -196,7 +196,7 @@ fn test_start_run_passes_quoted_arguments_to_a_terminal() {
 	})
 	app.dispatch(Event{key: int(Key.enter)})
 	window := app.top_window() or { panic('expected the command terminal') }
-	assert window.text == 'Terminal'
+	assert window.text() == 'Terminal'
 	workspace := window.terminal_workspace or { panic('expected a terminal workspace') }
 	assert workspace.options.keep_open
 	mut term := (window.preferred_terminal() or { panic('expected a pane') }).term or {
@@ -255,7 +255,7 @@ fn test_terminal_window_handles_ctrl_d_and_preserves_final_output() ! {
 		)!
 		w.set_text('Renamed shell')
 		w.closing = fn [mode] (mut window Ctl, mut _ App) bool {
-			assert window.text == '[exited] Renamed shell'
+			assert window.text() == '[exited] Renamed shell'
 			assert (window.preferred_terminal() or { panic('expected a pane') }).data == 1
 			window.data++
 			return mode != 'veto'
@@ -265,7 +265,7 @@ fn test_terminal_window_handles_ctrl_d_and_preserves_final_output() ! {
 		wait_for_terminal_exit(mut app, control)
 		app.step(0)
 		assert control.data == 1
-		assert w.text == '[exited] Renamed shell'
+		assert w.text() == '[exited] Renamed shell'
 		assert w.data == if mode == 'keep' { 0 } else { 1 }
 		assert w.is_closed() == (mode == 'close')
 		assert app.is_running() == (mode != 'close')
@@ -297,8 +297,8 @@ fn test_reparented_terminal_notifies_its_current_app_and_keeps_its_window() ! {
 	wait_for_terminal_exit(mut second, control)
 	second.step(0)
 	assert control.data == 1
-	assert original.text == 'Terminal' && !original.is_closed()
-	assert window.text == 'Embedded shell' && !window.is_closed()
+	assert original.text() == 'Terminal' && !original.is_closed()
+	assert window.text() == 'Embedded shell' && !window.is_closed()
 }
 
 fn wait_for_terminal_exit(mut app App, control &Ctl) {
@@ -372,7 +372,7 @@ fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
 	assert app.snapshot().contains('About')
 	app.after(0, fn [new_window] (mut app App) {
 		dialog := app.top_window() or { panic('expected an About dialog') }
-		assert dialog.text == 'About Terminal' && same_ctl(dialog.modal_owner, new_window)
+		assert dialog.text() == 'About Terminal' && same_ctl(dialog.modal_owner, new_window)
 		app.redraw()
 		assert app.snapshot().contains('${terminal_info.name} version ${terminal_info.version}')
 		app.dispatch(Event{key: int(Key.enter)})

@@ -9,7 +9,7 @@ controls support undo/redo, line numbers, wrapping, and scrollbars.
 
 Editor positions and selection anchors are UTF-8 byte offsets. Navigation
 and editing preserve character boundaries. Read offsets with `selection()`
-or `caret_position()`, and read text with `get_text()`. Make undoable edits
+or `caret_position()`, and read text with `text()`. Make undoable edits
 with `replace_range(from, to, text)` or `replace_selection(text)`.
 Use `begin_edit_group()` and `end_edit_group()`
 to make several changes one undo step. Use `set_text(text)` to load new
@@ -60,7 +60,8 @@ selection, and retain mouse capture when a wheel event arrives during a drag.
 
 ## Markdown modes and layout
 
-Set a Markdown control's presentation with `viewer.markdown_mode(mode)`.
+Set a Markdown control's presentation with `viewer.set_markdown_mode(mode)`.
+Read the current presentation with `viewer.markdown_mode()`.
 
 | Mode | Presentation |
 | --- | --- |
@@ -68,6 +69,10 @@ Set a Markdown control's presentation with `viewer.markdown_mode(mode)`.
 | `.source` | Editable source. |
 | `.read` | Rendered, with text editing disabled. |
 | `.source_read` | Source, with text editing disabled. |
+
+Set `readonly = true` to lock editing independently of the presentation.
+`is_readonly()` reports whether either the mode or the explicit lock disables
+editing. Changing the mode preserves the explicit lock.
 
 The renderer handles headings, emphasis, inline code, links,
 lists, task checkboxes, quotes, fenced code and pipe tables. Tables support

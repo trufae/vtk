@@ -75,8 +75,8 @@ fn chart_bound(text string) !f64 {
 
 fn (mut view ChartView) apply() ! {
 	mut minimum, mut maximum := ?f64(none), ?f64(none)
-	if view.minimum.get_text().trim_space() != '' { minimum = chart_bound(view.minimum.get_text())! }
-	if view.maximum.get_text().trim_space() != '' { maximum = chart_bound(view.maximum.get_text())! }
+	if view.minimum.text().trim_space() != '' { minimum = chart_bound(view.minimum.text())! }
+	if view.maximum.text().trim_space() != '' { maximum = chart_bound(view.maximum.text())! }
 	if low := minimum {
 		if high := maximum { if low >= high { return error('Minimum must be less than maximum') } }
 	}
@@ -84,8 +84,8 @@ fn (mut view ChartView) apply() ! {
 	kind := match view.kind.get_value() { 1 { vtk.ChartKind.bars } 2 { vtk.ChartKind.lines } else { vtk.ChartKind.columns } }
 	if (options.kind == .bars) != (kind == .bars) { options.x_axis, options.y_axis = options.y_axis, options.x_axis }
 	options.kind = kind
-	options.title = view.title.get_text()
-	options.x_axis.title, options.y_axis.title = view.x_title.get_text(), view.y_title.get_text()
+	options.title = view.title.text()
+	options.x_axis.title, options.y_axis.title = view.x_title.text(), view.y_title.text()
 	if kind == .bars {
 		options.x_axis.minimum, options.x_axis.maximum = minimum, maximum
 	} else {
@@ -103,8 +103,8 @@ fn chart_apply(mut c vtk.Ctl, mut _ vtk.App) {
 fn chart_kind_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut view := c.context[ChartView]() or { return }
 	if view.horizontal_values != (view.kind.get_value() == 1) {
-		text := view.x_title.get_text()
-		view.x_title.set_text(view.y_title.get_text())
+		text := view.x_title.text()
+		view.x_title.set_text(view.y_title.text())
 		view.y_title.set_text(text)
 	}
 	view.horizontal_values = view.kind.get_value() == 1

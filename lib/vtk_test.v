@@ -8,16 +8,16 @@ fn test_utf8_entry_limits_selection_and_history() {
 	c.measure()
 	assert c.pw == 30
 	assert c.replace_selection('😀')
-	assert c.get_text() == 'é😀'
+	assert c.text() == 'é😀'
 	assert !c.replace_selection('x')
 	c.cursor = 2
 	c.anchor = 0
 	assert c.replace_selection('a')
-	assert c.get_text() == 'a😀'
+	assert c.text() == 'a😀'
 	assert c.undo()
-	assert c.get_text() == 'é😀'
+	assert c.text() == 'é😀'
 	assert c.redo()
-	assert c.get_text() == 'a😀'
+	assert c.text() == 'a😀'
 	c.readonly = true
 	assert !c.replace_selection('oops')
 	assert !c.undo()
@@ -204,22 +204,38 @@ fn test_combo_text_alignment_clipping_and_popup_choices() {
 
 fn test_markdown_tasks_source_mapping_and_readonly() {
 	mut c := markdown('- [ ] task é😀\n```text\n- [ ] code\n```\n')
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	c.cursor = 9
 	assert c.toggle_task(c.cursor)
-	assert c.get_text().starts_with('- [x]') && c.readonly && c.cursor == 9
+	assert c.text().starts_with('- [x]') && c.is_readonly() && c.cursor == 9
 	edit := c.edit_state() or { panic('missing edit buffer') }
 	assert edit.undo_changes().len == 1
 	assert !c.toggle_task(30)
-	c.markdown_mode(.edit)
+	c.set_markdown_mode(.edit)
 	assert c.undo()
-	assert c.get_text().starts_with('- [ ]')
+	assert c.text().starts_with('- [ ]')
 	c.w = 30
 	c.h = 8
 	rows := c.editor_rows()
 	assert rows.len == 5
 	assert rows[2].code
 	assert rows[2].glyphs[0].at == 26
+}
+
+fn test_markdown_view_mode_and_explicit_edit_lock_are_independent() {
+	mut ctl := markdown('draft')
+	for mode in [MarkdownMode.read, .source_read] {
+		ctl.set_markdown_mode(mode)
+		ctl.md = Markdown{hide_status: true}
+		ctl.readonly = false
+		assert ctl.markdown_mode() == mode && ctl.is_readonly()
+		assert !ctl.replace_range(0, 5, 'edit') && ctl.text() == 'draft'
+	}
+	ctl.readonly = true
+	ctl.set_markdown_mode(.source)
+	assert ctl.is_readonly() && !ctl.replace_range(0, 5, 'edit')
+	ctl.readonly = false
+	assert !ctl.is_readonly() && ctl.replace_range(0, 5, 'edit')
 }
 
 fn test_terminal_parser_split_sequences_colors_and_scrolling() {
@@ -243,16 +259,16 @@ fn test_vim_utf8_edits_visual_and_undo_group() {
 	c.vim_key(Event{ key: int(`l`) }, mut app)
 	assert c.cursor == 2
 	c.vim_key(Event{ key: int(`x`) }, mut app)
-	assert c.get_text() == 'é word\nsecond'
+	assert c.text() == 'é word\nsecond'
 	c.undo()
 	c.cursor = 0
 	c.vim_key(Event{ key: int(`i`) }, mut app)
 	c.editor_key(Event{ key: int(`a`) }, mut app)
 	c.editor_key(Event{ key: int(`b`) }, mut app)
 	c.vim_key(Event{ key: int(Key.escape) }, mut app)
-	assert c.get_text().starts_with('abé')
+	assert c.text().starts_with('abé')
 	c.undo()
-	assert c.get_text().starts_with('é😀')
+	assert c.text().starts_with('é😀')
 	c.vim_key(Event{ key: int(`v`) }, mut app)
 	c.vim_key(Event{ key: int(`l`) }, mut app)
 	c.vim_key(Event{ key: int(`y`) }, mut app)
@@ -264,9 +280,9 @@ fn test_vim_utf8_edits_visual_and_undo_group() {
 	c.vim_key(Event{ key: int(`w`) }, mut app)
 	c.editor_key(Event{ key: int(`X`) }, mut app)
 	c.vim_key(Event{ key: int(Key.escape) }, mut app)
-	assert c.get_text() == 'X two'
+	assert c.text() == 'X two'
 	c.undo()
-	assert c.get_text() == 'one two' && c.cursor == 0
+	assert c.text() == 'one two' && c.cursor == 0
 }
 
 fn modal_close_hook(mut app App) {
@@ -395,5 +411,5 @@ fn test_vim_selection_navigation_uses_arrows_and_respects_modifiers() {
 	mut field := entry('', 0)
 	assert app.widget_key(mut field, Event{ key: int(`j`) })
 	assert app.widget_key(mut field, Event{ key: int(`k`) })
-	assert field.get_text() == 'jk'
+	assert field.text() == 'jk'
 }

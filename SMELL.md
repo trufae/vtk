@@ -6,7 +6,7 @@ Keep IDs stable when updating statuses. Follow [RULES.md](RULES.md) when address
 |---|---|---|---|
 | API-01 | ✅ Fixed | 🧭 [Misplaced `Ctl.close()`](lib/window.v) | Removed `Ctl.close()`; window closing belongs to `app.close(mut window)`. |
 | API-02 | ✅ Fixed | 🪪 [Inconsistent ownership checks](lib/core.v) | Shared checks reject foreign-app operations. Key, paste, and mouse dispatch recheck the event target after input hooks. |
-| API-03 | 🟡 Partial | 🔓 [Exposed mutable internals](lib/core.v) | Widget text, values, and editor history are private. Public `md.mode` can still bypass read-only mode synchronization. |
+| API-03 | 🟡 Partial | 🔓 [Exposed mutable internals](lib/core.v) | Widget text, values, editor history, and Markdown mode are private. The public `wrap` and `md.no_wrap` flags still overlap with `set_wrap_mode()`. |
 | API-04 | ✅ Fixed | 🧩 [Overloaded fields](lib/core.v) | Explicit fields separate entry limits, row counts, tree state, dialog results and popup ownership; `link` holds callback context. |
 | API-05 | ✅ Fixed | ✏️ [Inconsistent text mutation](lib/core.v) | Text loads and undoable edits have distinct contracts. Shared views use one buffer and refresh when their app steps. |
 | API-06 | ✅ Fixed | 🧹 [Fragmented lifecycle](lib/window.v) | Close and quit share veto checks and resource/input cleanup; destroy and fini share disposal with once-only callbacks. |

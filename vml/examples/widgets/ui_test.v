@@ -32,27 +32,27 @@ fn test_widget_gallery_links_values_and_reports_selections() {
 	assert level.get_value() == 100 && amount.get_value() == 100 && progress.get_value() == 100
 	amount.set_value(25)
 	assert level.get_value() == 25 && progress.get_value() == 25
-	assert status.get_text().starts_with('Level: 25%')
+	assert status.text().starts_with('Level: 25%')
 	app.set_focus(toggle)
 	app.dispatch(vtk.Event{ key: int(vtk.Key.space) })
 	assert level.disabled && amount.disabled && progress.disabled && canvas.disabled
-	assert activity.hidden && status.get_text() == 'Controls disabled'
+	assert activity.hidden && status.text() == 'Controls disabled'
 	app.dispatch(vtk.Event{ key: int(vtk.Key.space) })
 	assert !level.disabled && !activity.hidden
 	tabs.set_value(1)
 	app.layout()
 	app.set_focus(tree)
 	app.dispatch(vtk.Event{ key: int(vtk.Key.down) })
-	assert status.get_text() == 'Tree: Controls'
+	assert status.text() == 'Tree: Controls'
 	app.set_focus(table)
 	app.dispatch(vtk.Event{ key: int(vtk.Key.end) })
-	assert table.get_value() == 99 && status.get_text() == 'Table: 100 squared is 10000'
+	assert table.get_value() == 99 && status.text() == 'Table: 100 squared is 10000'
 	tabs.set_value(2)
 	app.layout()
 	calendar.set_date(time.Time{ year: 2020, month: 2, day: 29 })
-	assert status.get_text() == 'Selected date: 2020-02-29'
+	assert status.text() == 'Selected date: 2020-02-29'
 	next_week.fire()
-	assert calendar.get_text() == '2020-03-07' && status.get_text() == 'Selected date: 2020-03-07'
+	assert calendar.text() == '2020-03-07' && status.text() == 'Selected date: 2020-03-07'
 	assert app.focused_ctl() == ?&vtk.Ctl(calendar)
 	tabs.set_value(3)
 	app.redraw()

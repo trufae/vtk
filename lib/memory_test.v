@@ -23,7 +23,7 @@ fn test_disposal_releases_callback_context_without_destroying_associations() {
 	mut child := button('Child')
 	child.set_context(w)
 	child.link = w
-	child.changed = fn [w] (mut _ Ctl, mut app App) { app.clipboard_set(w.text) }
+	child.changed = fn [w] (mut _ Ctl, mut app App) { app.clipboard_set(w.text()) }
 	child.destroy = fn (mut c Ctl, mut _ App) {
 		assert c.link != none && c.context[Ctl]() != none
 		c.data++
@@ -32,8 +32,8 @@ fn test_disposal_releases_callback_context_without_destroying_associations() {
 	app.destroy_ctl(mut child)
 	assert child.data == 1 && child.link == none && child.context[Ctl]() == none
 	assert child.changed == none && child.destroy == none && !w.is_closed()
-	app.clock_clicked = fn [w] (_ Event, mut app App) { app.clipboard_set(w.text) }
-	app.ctrl_c_handler = fn [w] (mut app App) { app.clipboard_set(w.text) }
+	app.clock_clicked = fn [w] (_ Event, mut app App) { app.clipboard_set(w.text()) }
+	app.ctrl_c_handler = fn [w] (mut app App) { app.clipboard_set(w.text()) }
 	app.notify('Notice', 0)
 	app.fini()
 	assert app.clock_clicked == none && app.ctrl_c_handler == none && app.notices.cap == 0
@@ -49,7 +49,7 @@ fn test_edit_reset_releases_old_group_and_history_storage() {
 	assert c.undo() && c.redo()
 	c.set_text('loaded')
 	assert edit.undo.cap == 0 && edit.redo.cap == 0 && edit.group_text == ''
-	assert !c.undo() && !c.redo() && c.get_text() == 'loaded'
+	assert !c.undo() && !c.redo() && c.text() == 'loaded'
 	assert history.len == 1 && history[0].before == 'before' && history[0].after == 'after'
 }
 
@@ -60,14 +60,14 @@ fn test_shared_editors_read_and_edit_the_same_buffer() {
 	first.set_edit(buffer)
 	second.set_edit(buffer)
 	assert first.replace_selection('long text')
-	assert second.get_text() == 'long text' && second.undo()
-	assert first.get_text() == '' && first.redo()
+	assert second.text() == 'long text' && second.undo()
+	assert first.text() == '' && first.redo()
 	other := new_edit('é')
 	first.set_edit(other)
-	assert first.get_text() == 'é' && first.cursor == 'é'.len && !first.undo()
+	assert first.text() == 'é' && first.cursor == 'é'.len && !first.undo()
 	first.set_edit(buffer)
-	assert first.get_text() == 'long text' && first.undo()
-	assert second.get_text() == ''
+	assert first.text() == 'long text' && first.undo()
+	assert second.text() == ''
 }
 
 fn test_shared_editor_load_updates_another_app_without_callbacks() {
@@ -95,7 +95,7 @@ fn test_shared_editor_load_updates_another_app_without_callbacks() {
 	preview.anchor = 0
 	source.readonly = true
 	source.set_text('é')
-	assert preview.get_text() == 'é'
+	assert preview.text() == 'é'
 	start, end := preview.selection()
 	assert start == 2 && end == 2
 	assert preview.caret_position() == 2 && !preview.undo()
@@ -104,7 +104,7 @@ fn test_shared_editor_load_updates_another_app_without_callbacks() {
 	assert !other.snapshot().contains('old buffer')
 	other.destroy_ctl(mut preview)
 	source.set_text('new buffer')
-	assert preview.get_text() == 'é' && preview.edit_state() == none
+	assert preview.text() == 'é' && preview.edit_state() == none
 }
 
 fn test_event_loop_disposes_closed_windows_without_a_second_cleanup_call() {

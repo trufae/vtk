@@ -16,6 +16,8 @@ patch. The toolkit favors small changes that preserve control ownership,
 callback behavior, and lifecycle contracts. Add a focused regression for a
 bug or a change to observable behavior. When a public API changes, update
 its callers, examples, tests, and docs together.
+See the [V and C API conventions](../vidiom.md) for field access, mutation,
+and shared-library exports.
 
 | Directory | What lives there |
 | --- | --- |
@@ -34,7 +36,8 @@ Run the commands relevant to the change from the repository root.
 | --- | --- |
 | `v test lib/presenter_test.v` | One test file. Replace the path with the tests for your change. |
 | `make test` | Regenerates VML outputs when needed and runs the repository's V tests. |
-| `make test-lib` | Builds the shared library and runs dynamically linked C and V programs. |
+| `make test-sdk-api` | Checks public V field visibility and compares C record layouts and enum values with the bindings. |
+| `make test-lib` | Runs the SDK API checks and dynamically linked C and V programs. |
 | `make all` | Builds the apps, examples, VML compiler, and generated example UIs. |
 | `make check-windows` | Type-checks app, example, and VML entry points for Windows. |
 | `git diff --check` | Finds whitespace errors in the patch. |

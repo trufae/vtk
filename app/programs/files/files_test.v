@@ -24,7 +24,7 @@ fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	assert app.focused_ctl() == ?&vtk.Ctl(pane.canvas)
 
 	row := field.parent_ctl() or { return error('missing location row') }
-	go_button := row.children().filter(it.get_text() == 'Go')[0]
+	go_button := row.children().filter(it.text() == 'Go')[0]
 	app.redraw()
 	area := go_button.rect()
 	assert area.y == field.rect().y && area.x >= field.rect().x + field.rect().w
@@ -33,8 +33,8 @@ fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	field.set_text('missing')
 	app.dispatch(click)
 	assert pane.path == os.real_path(child)
-	assert field.get_text() == 'missing' && app.focused_ctl() == ?&vtk.Ctl(field)
-	assert pane.status.get_text().contains('missing')
+	assert field.text() == 'missing' && app.focused_ctl() == ?&vtk.Ctl(field)
+	assert pane.status.text().contains('missing')
 	app.dispatch(vtk.Event{...click, pressed: false})
 
 	field.set_text(os.join_path('..', 'notes.txt'))
@@ -58,7 +58,7 @@ fn test_files_menubar_dispatches_window_edit_view_and_help_actions() ! {
 	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
 	first := new_files_window(mut app, shared_for(mut app), root)
 	app.redraw()
-	assert first.win.children().filter(it.kind == .menu).map(it.get_text()) == ['File', 'Edit', 'View', 'Favorites', 'Help']
+	assert first.win.children().filter(it.kind == .menu).map(it.text()) == ['File', 'Edit', 'View', 'Favorites', 'Help']
 	app.dispatch(vtk.Event{key: int(vtk.Key.f10)})
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	assert app.window_list().len == 2
@@ -82,7 +82,7 @@ fn test_files_menubar_dispatches_window_edit_view_and_help_actions() ! {
 	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
 	app.after(0, fn (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing Files About dialog') }
-		assert dialog.get_text() == 'About Files'
+		assert dialog.text() == 'About Files'
 		app.redraw()
 		text := app.snapshot()
 		assert text.contains('${app_info.name} version ${app_info.version}')
@@ -133,35 +133,35 @@ fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
 
 	app.after(0, fn (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing Add Current Folder dialog') }
-		assert dialog.get_text() == 'Add Current Folder'
+		assert dialog.text() == 'Add Current Folder'
 		app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.enter)})
 	})
 	mut add_current := second_menu.children()[0]
 	add_current.fire()
 	assert vtk.load_file_favorites(config)!.map(it.name) == ['Parent', 'Project']
 	mut visit := first_menu.children().last()
-	assert visit.get_text() == 'Project'
+	assert visit.text() == 'Project'
 	visit.fire()
 	assert first.path == second.path
 	assert first.history == [os.real_path(root)]
 
 	app.after(0, fn (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing Manage Favorites dialog') }
-		assert dialog.get_text() == 'Manage Favorites'
+		assert dialog.text() == 'Manage Favorites'
 		controls := dialog.children()[0].children()
 		actions := controls.last().children()
-		mut remove := actions.filter(it.get_text() == 'Remove')[0]
+		mut remove := actions.filter(it.text() == 'Remove')[0]
 		remove.fire()
 		mut name := controls[1].children()[1]
-		assert name.replace_range(0, name.get_text().len, 'Work')
-		mut save := actions.filter(it.get_text() == 'Save')[0]
+		assert name.replace_range(0, name.text().len, 'Work')
+		mut save := actions.filter(it.text() == 'Save')[0]
 		save.fire()
 	})
 	mut manage := second_menu.children()[1]
 	manage.fire()
 	assert vtk.load_file_favorites(config)! == [vtk.FileFavorite{name: 'Work', path: second.path}]
 	for menu in [first_menu, second_menu] {
-		assert menu.children().filter(it.kind == .menuitem).map(it.get_text()) == ['Add Current Folder...',
+		assert menu.children().filter(it.kind == .menuitem).map(it.text()) == ['Add Current Folder...',
 			'Manage Favorites...', 'Work']
 	}
 }
@@ -183,9 +183,9 @@ fn test_double_click_prompts_for_an_opener_and_loads_the_file_in_word() ! {
 	app.after(0, fn (mut app vtk.App) {
 		app.redraw()
 		dialog := app.top_window() or { panic('missing Open With dialog') }
-		assert dialog.get_text() == 'Open draft notes.md with'
+		assert dialog.text() == 'Open draft notes.md with'
 		buttons := dialog.children()[0].children()
-		assert buttons.map(it.get_text()) == ['Word', 'Slides', 'Sheets', 'Paint',
+		assert buttons.map(it.text()) == ['Word', 'Slides', 'Sheets', 'Paint',
 			'Open folder in Terminal', 'System launcher']
 		button := buttons[0].rect()
 		app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: button.x, y: button.y})
@@ -230,9 +230,9 @@ fn test_sort_reorders_cached_columns_and_preserves_selection() ! {
 	set_view(mut pane, .columns)
 	// The original path is unreadable and the parent listing has changed on disk.
 	os.mv(dir, os.join_path(root, 'renamed'))!
-	view_menu := pane.win.children().filter(it.kind == .menu && it.get_text() == 'View')[0]
-	sort_menu := view_menu.children().filter(it.kind == .menu && it.get_text() == 'Sort by')[0]
-	mut sort_by_name := sort_menu.children().filter(it.get_text() == 'Name')[0]
+	view_menu := pane.win.children().filter(it.kind == .menu && it.text() == 'View')[0]
+	sort_menu := view_menu.children().filter(it.kind == .menu && it.text() == 'Sort by')[0]
+	mut sort_by_name := sort_menu.children().filter(it.text() == 'Name')[0]
 	sort_by_name.fire()
 	last := pane.cols.len - 1
 	parent := pane.cols[last - 1]
@@ -257,16 +257,16 @@ fn test_status_reports_capped_directory_scans() ! {
 	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
 	mut pane := new_files_window(mut app, shared_for(mut app), root)
 	assert pane.entries.len == scan_limit
-	assert !pane.status.get_text().contains('capped')
+	assert !pane.status.text().contains('capped')
 	os.write_file(os.join_path(root, 'extra'), '')!
 	pane.refresh()
 	assert pane.entries.len == scan_limit
 	app.redraw()
 	assert app.snapshot().contains('Scan capped at ${scan_limit} names')
 	pane.navigate(child, false)
-	assert !pane.status.get_text().contains('capped')
+	assert !pane.status.text().contains('capped')
 	set_view(mut pane, .columns)
-	assert pane.status.get_text().contains('Column scan capped at ${scan_limit} names')
+	assert pane.status.text().contains('Column scan capped at ${scan_limit} names')
 }
 
 fn test_launch_opens_windows_that_share_drag_state() {
@@ -275,7 +275,7 @@ fn test_launch_opens_windows_that_share_drag_state() {
 	launch(mut app)
 	assert app.window_list().len == 1
 	mut first := app.window_list().last()
-	assert first.get_text().starts_with('Files - ')
+	assert first.text().starts_with('Files - ')
 	first.set_text('Renamed Files window')
 	launch(mut app)
 	assert app.window_list().len == 2

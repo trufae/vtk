@@ -338,7 +338,7 @@ fn test_terminal_resize_keeps_windows_inside_the_workspace() {
 				assert w.x >= area.x && w.x + w.w <= area.x + area.w
 				assert w.y >= area.y && w.y + w.h <= area.y + area.h
 			}
-			assert app.windows == order && same_ctl(app.focus, field) && field.get_text() == 'Keep this text'
+			assert app.windows == order && same_ctl(app.focus, field) && field.text() == 'Keep this text'
 			app.raise(mut displaced)
 			app.redraw()
 			app.dispatch(Event{ kind: .mouse, x: displaced.x + 2, y: displaced.y, button: .left, pressed: true })

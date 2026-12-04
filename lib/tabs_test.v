@@ -36,7 +36,7 @@ fn test_tabs_join_the_selected_header_to_its_page_in_unicode_and_ascii() {
 					(if ascii { '+' } else { '┴' }) + (if ascii { '-' } else { '─' }).repeat(page.tab_w - 2) + (if ascii { '+' } else { '┴' })
 				}
 			}
-			assert rows[2].contains(pages.kids[selected].text + ' page')
+			assert rows[2].contains(pages.kids[selected].text() + ' page')
 			assert app.screen.cells[42].glyph == if ascii { '+' } else { '┌' }
 			assert app.screen.cells[83].glyph == if ascii { '+' } else { '┐' }
 		}
@@ -159,7 +159,7 @@ fn test_control_number_selects_tabs_from_page_content_or_elsewhere_in_the_window
 	app.set_focus(inside)
 	mut input := Input{}
 	for e in input.feed('9\x1b[57;6u\x1b[57;7u') { app.dispatch(e) }
-	assert inside.get_text() == '9' && pages.value == 0 && probe.changes == 0
+	assert inside.text() == '9' && pages.value == 0 && probe.changes == 0
 	app.dispatch(input.feed('\x1b[57;5u')[0])
 	assert pages.value == 8 && probe.changes == 1 && pages.kids[8].visible()
 	assert pages.kids[8].tab_x + pages.kids[8].tab_w == pages.x + pages.w - 1
@@ -203,7 +203,7 @@ fn test_control_number_uses_the_focused_tab_strip_and_its_current_order() {
 	assert right.value == 1 && app.clipboard == ''
 	tabs_drag(mut app, left, 0, 1, 0)
 	app.dispatch(Event{key: `1`, ctrl: true})
-	assert left.kids[left.value].text == 'Second' && right.value == 1
+	assert left.kids[left.value].text() == 'Second' && right.value == 1
 }
 
 @[heap]
@@ -258,15 +258,15 @@ fn test_tabs_only_reorder_when_enabled_and_preserve_the_page_and_callback_contra
 			w.add(mut pages)
 			app.redraw()
 			tabs_drag(mut app, pages, 0, 2, row)
-			assert pages.kids.map(it.text) == if enabled { ['A much longer second tab', 'Last', 'First'] } else { ['First', 'A much longer second tab', 'Last'] }
+			assert pages.kids.map(it.text()) == if enabled { ['A much longer second tab', 'Last', 'First'] } else { ['First', 'A much longer second tab', 'Last'] }
 			assert pages.kids[pages.value] == first && first.visible()
-			assert first.kids[0] == draft && draft.get_text() == 'unsaved draft' && draft.cursor == 4
+			assert first.kids[0] == draft && draft.text() == 'unsaved draft' && draft.cursor == 4
 			assert same_ctl(app.focus, pages) && app.drag == none
 			assert probe.changes == 1
 			assert probe.moves == if enabled { [[0, 2]] } else { [][]int{} }
 			if enabled {
 				tabs_drag(mut app, pages, 2, 0, row)
-				assert pages.kids.map(it.text) == ['First', 'A much longer second tab', 'Last']
+				assert pages.kids.map(it.text()) == ['First', 'A much longer second tab', 'Last']
 				assert probe.moves == [[0, 2], [2, 0]]
 				app.dispatch(Event{ key: int(Key.right) })
 				app.redraw()
@@ -299,21 +299,21 @@ fn test_tab_drag_captures_the_mouse_and_ignores_wheels_other_buttons_and_outside
 		Event{ kind: .mouse, x: w.x + w.w + 1, y: y, button: .left, pressed: true, motion: true },
 	] {
 		app.dispatch(event)
-		assert pages.kids.map(it.text) == ['One', 'A much longer second tab', 'Three']
+		assert pages.kids.map(it.text()) == ['One', 'A much longer second tab', 'Three']
 		assert same_ctl(app.drag, pages.kids[0])
 	}
 	// Releasing over a target works even if the terminal omitted its last motion.
 	target := pages.kids[1].tab_x + pages.kids[1].tab_w - 2
 	app.dispatch(Event{ kind: .mouse, x: target, y: y, button: .left })
 	assert app.drag == none
-	assert pages.kids.map(it.text) == ['A much longer second tab', 'One', 'Three']
+	assert pages.kids.map(it.text()) == ['A much longer second tab', 'One', 'Three']
 	app.redraw()
 	// A stationary pointer must not move the tab back after the headers reflow.
 	app.dispatch(Event{ kind: .mouse, x: pages.kids[1].tab_x + 2, y: y, button: .left, pressed: true })
 	target_left := pages.kids[0].tab_x + pages.kids[0].tab_w / 2 - 1
 	for _ in 0 .. 3 {
 		app.dispatch(Event{ kind: .mouse, x: target_left, y: y, button: .left, pressed: true, motion: true })
-		assert pages.kids[0].text == 'One'
+		assert pages.kids[0].text() == 'One'
 	}
 	app.dispatch(Event{ kind: .mouse, x: target_left, y: y + 3, button: .left })
 	assert app.drag == none

@@ -10,7 +10,7 @@ fn test_close_checks_ownership_and_preserves_veto_and_focus() {
 	mut untouched := other.window('Other app', 30, 8)
 	w.closing = fn (mut c Ctl, mut owner App) bool {
 		c.data++
-		owner.clipboard_set(c.text)
+		owner.clipboard_set(c.text())
 		return c.data > 1
 	}
 	app.dirty = false

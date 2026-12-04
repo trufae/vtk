@@ -136,7 +136,7 @@ fn test_append_preserves_diff_hunk_state() {
 	mut editor := multiline('@@ -1,2 +1,2 @@\n-old\n+new')
 	editor.syntax = .diff
 	editor.editor_rows()
-	editor.set_text(editor.get_text() + '\n context\n--- a/file\n+++ b/file')
+	editor.set_text(editor.text() + '\n context\n--- a/file\n+++ b/file')
 	rows := editor.editor_rows()
 	assert rows[1].color == ?int(red)
 	assert rows[2].color == ?int(green)

@@ -232,7 +232,7 @@ pub fn (mut app App) prompt_for(owner ?&Ctl, title string, text string, initial 
 	app.set_default_button(mut w, ok)
 	app.set_focus(field)
 	accepted := app.modal_for(mut w, owner) == 1
-	result := field.get_text()
+	result := field.text()
 	app.destroy_ctl(mut w)
 	if !accepted { return none }
 	return result
@@ -282,10 +282,10 @@ fn list_accept(mut c Ctl, mut app App) {
 
 fn list_filter(mut c Ctl, mut _ App) {
 	mut list := c.link or { return }
-	words := c.get_text().to_lower().fields()
+	words := c.text().to_lower().fields()
 	mut selection := ?&Ctl(none)
 	for mut node in list.kids {
-		text := node.text.to_lower()
+		text := node.caption.to_lower()
 		node.hidden = words.any(!text.contains(it))
 		if !node.hidden && (selection == none || same_ctl(list.selected_node, node)) {
 			selection = node

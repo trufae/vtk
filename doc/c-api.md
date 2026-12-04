@@ -34,9 +34,11 @@ make lib
 | Windows | `build/vtk.dll` and the MinGW import library `build/libvtk.dll.a` |
 
 The V compiler builds the shared library from the binding functions marked
-`@[export]`. The Windows build generates its export list from those annotations.
+`@[export]`. The Windows build generates its export list from the annotations
+in `bindings/c/`.
 When adding an entry point, update the V bindings and C header, then run
-`make test-lib` to build and run C and V clients.
+`make test-lib` to compare C record sizes, field offsets, and enum values with
+the bindings and run the C and V clients.
 See the [V bindings](../bindings/c/vtk_c.v) and [C header](../include/vtk.h).
 
 Run `make shared` to build the bundled launchers and a library in

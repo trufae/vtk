@@ -32,7 +32,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 				blocked := i == 0 || desktop_locked || (i == 1 && scope == .application)
 				app.set_focus(w.kids[0])
 				app.dispatch(Event{key: int(`x`)})
-				assert (w.kids[0].get_text() == '') == blocked
+				assert (w.kids[0].text() == '') == blocked
 			}
 			for trigger in [
 				Event{kind: .mouse, button: .left, pressed: true, x: 1, y: app.bar_y()},
@@ -53,7 +53,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 			if !desktop_locked {
 				assert app.get_active_desktop() == 2
 				app.dispatch(Event{kind: .paste, text: 'remote input'})
-				assert (remote.kids[0].get_text() == '') == (scope == .application)
+				assert (remote.kids[0].text() == '') == (scope == .application)
 				app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: remote.x, y: remote.y})
 				assert app.get_active_desktop() == if scope == .application { 1 } else { 2 }
 			}
@@ -68,7 +68,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 		assert app.switch_desktop(1)
 		app.set_focus(owner_field)
 		app.dispatch(Event{key: int(`x`)})
-		assert owner_field.get_text() == 'x'
+		assert owner_field.text() == 'x'
 	}
 }
 
@@ -131,7 +131,7 @@ fn close_nested_modal(mut app App) {
 
 fn check_settings_modality(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
-	assert settings.text == 'Settings' && settings.modal_owner == none
+	assert settings.text() == 'Settings' && settings.modal_owner == none
 	assert (settings.get_modal_scope() or { panic('expected modal scope') }) == .screen
 	assert app.drag == none && app.scroll_drag == none && app.placement == none
 	assert app.popups.len == 0
@@ -146,7 +146,7 @@ fn check_settings_modality(mut app App) {
 		app.dispatch(Event{ key: int(`x`) })
 		app.focus = w.kids[0]
 		app.dispatch(Event{ kind: .paste, text: 'paste' })
-		assert w.kids[0].get_text() == 'unchanged'
+		assert w.kids[0].text() == 'unchanged'
 		app.drag = w.kids[0]
 		app.dispatch(Event{ kind: .mouse, x: w.x, y: w.y, button: .left, pressed: true, motion: true })
 		assert app.drag == none && same_ctl((app.focus or { panic('expected focus') }).owner_window(), settings)
@@ -198,14 +198,14 @@ fn test_settings_blocks_existing_new_windows_and_stale_input() {
 	assert same_ctl(app.focus, second)
 	app.set_focus(first)
 	app.dispatch(Event{ key: int(`x`) })
-	assert first.get_text() == 'unchangedx'
+	assert first.text() == 'unchangedx'
 }
 
 fn check_settings_bar_position(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
 	body := settings.kids[0]
 	form := body.kids[0].kids[0]
-	options := form.kids.filter(it.kind == .checkbox && it.text == 'Window bar at top')
+	options := form.kids.filter(it.kind == .checkbox && it.text() == 'Window bar at top')
 	assert options.len == 1
 	option := options[0]
 	buttons := body.kids.last().kids
@@ -242,7 +242,7 @@ fn check_settings_mouse_cursor_transparency(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
 	body := settings.kids[0]
 	form := body.kids[0].kids[0]
-	option := form.kids.filter(it.kind == .checkbox && it.text == 'Transparent block mouse cursor')[0]
+	option := form.kids.filter(it.kind == .checkbox && it.text() == 'Transparent block mouse cursor')[0]
 	buttons := body.kids.last().kids
 	assert option.value == 0
 	app.set_focus(option)
@@ -280,7 +280,7 @@ fn check_settings_wheel_lines(mut app App) {
 	fields := form.kids.filter(it.kind == .grid)[0]
 	mut option := fields.kids.filter(it.kind == .entry && it.row == 2)[0]
 	buttons := body.kids.last().kids
-	assert option.get_text() == '1'
+	assert option.text() == '1'
 	option.set_text('4')
 	buttons[0].fire() // Apply
 	assert app.wheel_lines == 4
@@ -294,7 +294,7 @@ fn check_settings_wheel_lines(mut app App) {
 	loaded.settings_load() or { panic(err) }
 	assert loaded.wheel_lines == 4
 	buttons[2].fire() // Reset
-	assert app.wheel_lines == 1 && option.get_text() == '1' && !app.settings_saved()
+	assert app.wheel_lines == 1 && option.text() == '1' && !app.settings_saved()
 	app.close(mut settings)
 }
 
@@ -317,7 +317,7 @@ fn change_settings_window_buttons(mut app App) {
 	mut settings := app.top_window() or { panic('expected a window') }
 	body := settings.kids[0]
 	form := body.kids[0].kids[0]
-	option := form.kids.filter(it.kind == .checkbox && it.text == 'macOS window buttons')[0]
+	option := form.kids.filter(it.kind == .checkbox && it.text() == 'macOS window buttons')[0]
 	buttons := body.kids.last().kids
 	assert option.value == int(app.macos_buttons)
 	if !app.macos_buttons {
@@ -361,7 +361,7 @@ fn test_settings_applies_saves_reopens_and_resets_macos_window_buttons() {
 
 fn choose_settings_desktop_color(mut app App) {
 	mut picker := app.top_window() or { panic('expected a window') }
-	assert picker.text == 'Desktop background' && (picker.modal_owner or { panic('expected modal owner') }).text == 'Settings'
+	assert picker.text() == 'Desktop background' && (picker.modal_owner or { panic('expected modal owner') }).text() == 'Settings'
 	mut sliders := picker.kids[0].kids.filter(it.kind == .slider)
 	assert sliders.map(it.value) == [12, 34, 56]
 	preview := picker.kids[0].kids[6].kids[1]
@@ -380,10 +380,10 @@ fn change_settings_appearance(mut app App) {
 	form := body.kids[0].kids[0]
 	theme := form.kids[1].kids[1]
 	desktop := form.kids[2].kids[1]
-	gradient := form.kids.filter(it.text == 'Gradient window titles')[0]
+	gradient := form.kids.filter(it.text() == 'Gradient window titles')[0]
 	buttons := body.kids.last().kids
 	app.redraw()
-	assert form.kids[0].text == '' && theme.y == form.y + 1
+	assert form.kids[0].text() == '' && theme.y == form.y + 1
 	assert theme.value == int(Preset.dark)
 	app.set_focus(gradient)
 	app.dispatch(Event{ key: int(Key.space) })
@@ -409,7 +409,7 @@ fn check_saved_settings_appearance_and_reset(mut app App) {
 	body := settings.kids[0]
 	form := body.kids[0].kids[0]
 	theme := form.kids[1].kids[1]
-	gradient := form.kids.filter(it.text == 'Gradient window titles')[0]
+	gradient := form.kids.filter(it.text() == 'Gradient window titles')[0]
 	buttons := body.kids.last().kids
 	assert theme.value == int(Preset.dark) && gradient.value == 1
 	app.set_focus(buttons[0])
@@ -426,7 +426,7 @@ fn check_saved_settings_appearance_and_reset(mut app App) {
 	app.dispatch(Event{ key: int(Key.down) })
 	for _ in 0 .. theme.kids.len { app.dispatch(Event{ key: int(Key.down) }) }
 	app.dispatch(Event{ key: int(Key.enter) })
-	assert theme.kids[theme.value].text == 'wineight' && gradient.value == 1
+	assert theme.kids[theme.value].text() == 'wineight' && gradient.value == 1
 	app.set_focus(buttons[0])
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.theme == theme_preset(.wineight) && app.title_gradient
@@ -470,7 +470,7 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 		footer_y := buttons[0].y
 		assert viewport.kind == .scroll && viewport.h > 0 && viewport.h < form.ph
 		assert viewport.y + viewport.h == footer_y && wheel_step.y >= footer_y
-		assert buttons.map(it.text) == ['Apply', 'Save', 'Reset', 'Close']
+		assert buttons.map(it.text()) == ['Apply', 'Save', 'Reset', 'Close']
 		app.dispatch(Event{ kind: .mouse, button: .wheel_down, pressed: true, x: viewport.x, y: viewport.y })
 		app.redraw()
 		assert viewport.top == 1

@@ -22,7 +22,7 @@ fn test_emoji_table_columns_stay_aligned_in_the_screen_and_ansi_output() {
 	app.height = 20
 	source := '| # | Verdict | Note |\n| --- | :---: | --- |\n| 1 | ✅ | passed |\n| 2 | 🟡 | follow up |\n| 3 | ⚠️ | warning |\n| 4 | X | declined |\n| 5 | 👩‍💻 | developer |\n| 6 | 🇪🇸 | country |'
 	mut c := markdown(source)
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	c.md.hide_status = true
 	mut window := app.window('Verdicts', 58, 18)
 	window.add(mut c)

@@ -21,7 +21,7 @@ fn test_mixed_axis_wheel_reports_only_scroll_vertical_text_in_the_vertical_direc
 		c.scrollbar = true
 		window.add(mut c)
 		app.redraw()
-		assert c.editor_rows().len > 50 && c.get_text().split('\n').len == 1
+		assert c.editor_rows().len > 50 && c.text().split('\n').len == 1
 		mut input := Input{}
 		mut expected := 0
 		for code in [65, 66, 65, 67, 65, 66, 65, 67] {

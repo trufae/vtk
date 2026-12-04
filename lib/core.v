@@ -139,7 +139,7 @@ pub mut:
 	syntax        TextSyntax
 	scrollbar     bool
 	scroll_hold   bool
-	readonly      bool
+	readonly      bool // Additional edit lock, independent of the Markdown mode.
 	reorderable   bool
 	resizable     bool
 	dismissable   bool
@@ -154,7 +154,8 @@ pub mut:
 	chart         Chart
 mut:
 	value         int
-	text          string
+	caption       string
+	md_mode       MarkdownMode
 	edit          ?&Edit
 	edit_revision u64
 	callback_context ?ControlContext
@@ -232,7 +233,7 @@ fn new_ctl(kind Kind) &Ctl {
 
 // Format the control without following its parent, children or owning app.
 pub fn (c &Ctl) str() string {
-	return 'Ctl{kind: ${c.kind}, text: ${c.get_text()}}'
+	return 'Ctl{kind: ${c.kind}, text: ${c.text()}}'
 }
 
 // set_context attaches shared callback state by reference.
@@ -365,9 +366,9 @@ pub fn (c &Ctl) owner_window() ?&Ctl {
 }
 
 @[inline]
-pub fn (c &Ctl) get_text() string {
+pub fn (c &Ctl) text() string {
 	if edit := c.edit { return edit.text }
-	return c.text
+	return c.caption
 }
 
 // set_text loads text without firing changed. For an editor this resets the
@@ -379,9 +380,9 @@ pub fn (mut c Ctl) set_text(text string) {
 		c.sync_edit_view()
 		return
 	}
-	old := c.text
+	old := c.caption
 	if old == text { return }
-	c.text = text
+	c.caption = text
 	if c.kind == .label {
 		old_width, old_height := label_size(old)
 		new_width, new_height := label_size(text)

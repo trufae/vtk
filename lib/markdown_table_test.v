@@ -5,7 +5,7 @@ fn markdown_row_text(row TextRow) string { return row.glyphs.map(it.r).string() 
 fn test_markdown_tables_render_alignment_inline_styles_and_source_spans() {
 	source := '| Name | Center | Value |\n| :--- | :---: | ---: |\n| **é😀** | [docs](https://example.com) | `42` |\n| a\\|b | ``a|b`` | 7 |'
 	mut c := markdown(source)
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	c.w = 60
 	rows := c.editor_rows()
 	assert rows.len == 6
@@ -31,8 +31,8 @@ fn test_markdown_tables_render_alignment_inline_styles_and_source_spans() {
 		}
 	}
 	assert markdown_row_text(rows[3]).ends_with(' 42 │')
-	assert c.get_text() == source
-	c.markdown_mode(.source_read)
+	assert c.text() == source
+	c.set_markdown_mode(.source_read)
 	assert !c.markdown_rows().any(markdown_row_text(it).contains('┌'))
 }
 
@@ -40,7 +40,7 @@ fn test_tables_wrap_cells_on_resize_and_keep_mouse_selection_on_source() {
 	mut app := new_app()
 	app.desktop = false
 	mut c := markdown('| ID | Description |\n| --- | --- |\n| 7 | A long response with é😀 text and more words |')
-	c.markdown_mode(.read)
+	c.set_markdown_mode(.read)
 	c.md.hide_status = true
 	mut window := app.window('Markdown', 38, 18)
 	window.add(mut c)
@@ -65,13 +65,13 @@ fn test_tables_wrap_cells_on_resize_and_keep_mouse_selection_on_source() {
 	}
 	assert target_row >= 0
 	c.editor_mouse(Event{ kind: .mouse, button: .left, pressed: true, x: c.x + target_col, y: c.y + target_row }, mut app)
-	assert c.get_text()[c.cursor..].starts_with('é')
+	assert c.text()[c.cursor..].starts_with('é')
 	assert c.caret_row(rows) == target_row
 	c.anchor = 0
-	c.cursor = c.get_text().len
+	c.cursor = c.text().len
 	app.set_focus(c)
 	assert app.copy_focus()
-	assert app.clipboard_text() == c.get_text()
+	assert app.clipboard_text() == c.text()
 }
 
 fn test_fences_indentation_streaming_and_invalid_tables_stay_literal() {
@@ -87,7 +87,7 @@ fn test_fences_indentation_streaming_and_invalid_tables_stay_literal() {
 	assert markdown_row_text(c.markdown_rows().last()) == 'After'
 	c.set_text('| A | B |\n| --- | --- |\n| 1 |')
 	assert c.markdown_rows().any(markdown_row_text(it).contains('1'))
-	assert c.get_text().ends_with('| 1 |')
+	assert c.text().ends_with('| 1 |')
 }
 
 fn test_inline_code_handles_multiple_backticks_and_unfinished_streams() {

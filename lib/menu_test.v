@@ -110,10 +110,10 @@ fn test_start_menu_order_and_desktop_app_details() {
 	app.register('Tool', menu_test_launcher, category: 'Other')
 	app_button_click(mut app)
 	items := popup_source(start_popup(app)).children()
-	assert items.map(it.text) == ['Programs', '', 'Settings...', 'About', 'Run...', '', 'Quit']
+	assert items.map(it.text()) == ['Programs', '', 'Settings...', 'About', 'Run...', '', 'Quit']
 	categories := items[0].children()
-	assert categories.map(it.text) == ['Office', 'Graphics', 'Utilities', 'Other']
-	assert categories[2].children().map(it.text) == ['Clock', 'Terminal']
+	assert categories.map(it.text()) == ['Office', 'Graphics', 'Utilities', 'Other']
+	assert categories[2].children().map(it.text()) == ['Clock', 'Terminal']
 	assert items[1].kind == .separator && items[5].kind == .separator
 	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
 	app.after(0, fn (mut app App) {
@@ -214,7 +214,7 @@ fn test_resize_keeps_context_menus_and_submenus_in_bounds() {
 	app.app_menu(0, app.height - 1)
 	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.right)}) }
 	assert app.popups.len == 3
-	assert popup_source(app.popups.last()).children().map(it.text) == ['Terminal']
+	assert popup_source(app.popups.last()).children().map(it.text()) == ['Terminal']
 	app.dispatch(Event{ kind: .resize, width: 20, height: 12 })
 	for p in app.popups {
 		assert p.x >= 0 && p.x + p.w <= 20
@@ -313,14 +313,14 @@ fn test_control_zero_toggles_desktop_start_from_a_focused_control() {
 	app.set_focus(field)
 	mut input := Input{}
 	for e in input.feed('0\x1b[48;6u\x1b[48;5:3u') { app.dispatch(e) }
-	assert field.get_text() == '0' && app.popups.len == 0
+	assert field.text() == '0' && app.popups.len == 0
 	app.dispatch(input.feed('\x1b[48;5u')[0])
 	assert app.app_popup != none && app.popup_at_bar
 	app.dispatch(input.feed('\x1b[27;5;48~')[0])
 	assert app.popups.len == 0 && same_ctl(app.focus, field)
 	app.desktop = false
 	app.dispatch(input.feed('\x1b[48;5u')[0])
-	assert app.popups.len == 0 && field.get_text() == '0'
+	assert app.popups.len == 0 && field.text() == '0'
 }
 
 fn menu_test_launcher_action(mut _ Ctl, mut app App) { menu_test_launcher(mut app) }
@@ -331,7 +331,7 @@ fn test_short_window_menu_shows_scrollbar_and_reaches_clipped_commands() {
 	mut menu := w.add_menu('File')
 	for i in 0 .. 8 {
 		menu.menu_item('Action ${i}', fn (mut item Ctl, mut app App) {
-			app.clipboard = item.text
+			app.clipboard = item.text()
 		}, shortcut: 'Ctrl+T')
 	}
 	app.redraw()
@@ -462,16 +462,16 @@ fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	mut field := entry('two words', 0)
 	window.add(mut field)
 	app.set_focus(field)
-	field.cursor = field.get_text().len
+	field.cursor = field.text().len
 	mut input := Input{}
 	app.dispatch(input.feed('\x07')[0])
 	assert app.popups.len == 0
 	app.dispatch(input.feed('\x17')[0])
 	assert app.popups.len == 1
-	assert field.get_text() == 'two words'
+	assert field.text() == 'two words'
 	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
 	menu := app.popups[0]
-	assert popup_source(menu).kids[menu.value].text == 'Move'
+	assert popup_source(menu).kids[menu.value].text() == 'Move'
 	app.dispatch(Event{key: int(Key.enter)})
 	assert same_ctl(app.placement, window)
 	x := window.rect().x
@@ -479,7 +479,7 @@ fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	app.dispatch(Event{key: int(Key.enter)})
 	assert app.placement == none && window.rect().x == x + 1
 	app.dispatch(input.feed('\x1b[127;5u')[0])
-	assert field.get_text() == 'two '
+	assert field.text() == 'two '
 }
 
 fn test_top_bar_window_menu_and_window_dropdowns_open_below_their_controls() {
@@ -523,12 +523,12 @@ fn test_bar_window_menu_targets_the_clicked_window_without_raising_it() {
 		at := app.bar_y() * app.width
 		assert app.screen.cells[at..at + 28].map(it.glyph).join('') == '[Start] [1] [= 界e\u0301] [= Two] '
 		app.window_menu(mut first, first.x, first.y + 1)
-		actions := popup_source(app.popups[0]).kids.map(it.text)
+		actions := popup_source(app.popups[0]).kids.map(it.text())
 		app.close_popups()
 		app.dispatch(Event{ kind: .mouse, x: 13, y: app.bar_y(), button: .left, pressed: true })
 		assert same_ctl(app.top_window(), second) && app.popups.len == 1
 		p := app.popups[0]
-		assert popup_source(p).kids[0].link == ?&Ctl(first) && popup_source(p).kids.map(it.text) == actions
+		assert popup_source(p).kids[0].link == ?&Ctl(first) && popup_source(p).kids.map(it.text()) == actions
 		if bar_top {
 			assert p.y == 1
 		} else {

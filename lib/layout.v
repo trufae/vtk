@@ -22,7 +22,7 @@ pub fn scroll() &Ctl { return &Ctl{ kind: .scroll, expand: true, scrollbar: true
 pub fn flow() &Ctl { return new_ctl(.flow) }
 
 // vml: {"tag":"Group","add":"add","defaults":{"title":"''"}}
-pub fn group(title string) &Ctl { return &Ctl{ kind: .group, text: title } }
+pub fn group(title string) &Ctl { return &Ctl{ kind: .group, caption: title } }
 
 // vml: {"tag":"Toolbar","add":"add"}
 pub fn toolbar() &Ctl { return new_ctl(.toolbar) }
@@ -31,13 +31,13 @@ pub fn toolbar() &Ctl { return new_ctl(.toolbar) }
 pub fn button_bar() &Ctl { return &Ctl{ kind: .box, right: true, bottom: true } }
 
 // vml: {"tag":"StatusBar","add":"add","defaults":{"text":"''"}}
-pub fn statusbar(text string) &Ctl { return &Ctl{ kind: .status, text: text, bottom: true } }
+pub fn statusbar(text string) &Ctl { return &Ctl{ kind: .status, caption: text, bottom: true } }
 
 // vml: {"tag":"Tabs","add":"add_tab"}
 pub fn tabs() &Ctl { return &Ctl{ kind: .tabs, focusable: true, expand: true } }
 
 pub fn (mut c Ctl) add_tab(title string, mut child Ctl) &Ctl {
-	mut page := &Ctl{ kind: .tabpage, text: title }
+	mut page := &Ctl{ kind: .tabpage, caption: title }
 	page.add(mut child)
 	c.add(mut page)
 	return page
@@ -63,7 +63,7 @@ pub fn (mut c Ctl) measure() {
 	match c.kind {
 		.box, .toolbar, .status, .window, .tabpage, .popup {
 			if kids.len == 0 {
-				w = text_width(c.text) + 2
+				w = text_width(c.caption) + 2
 			} else {
 				w = 0
 				h = 0
@@ -126,7 +126,7 @@ pub fn (mut c Ctl) measure() {
 			if c.vertical { h++ } else { w++ }
 		}
 		.group {
-			w = text_width(c.text) + 4
+			w = text_width(c.caption) + 4
 			h = 2
 			for child in c.kids {
 				w = max(w, child.pw + 2)
@@ -137,7 +137,7 @@ pub fn (mut c Ctl) measure() {
 			mut headers := 2
 			h = 3
 			for page in c.kids {
-				headers += text_width(page.get_text()) + 5
+				headers += text_width(page.text()) + 5
 				w = max(w, page.pw + 2)
 				h = max(h, page.ph + 3)
 			}
@@ -148,12 +148,12 @@ pub fn (mut c Ctl) measure() {
 			h = 6
 		}
 		.label {
-			w, h = label_size(c.text)
+			w, h = label_size(c.caption)
 		}
-		.button, .checkbox { w = text_width(c.text) + 4 }
-		.toolbutton { w = text_width(c.text) + 2 }
-		.switch { w = text_width(c.text) + 8 }
-		.spinner { w = text_width(c.text) + 2 }
+		.button, .checkbox { w = text_width(c.caption) + 4 }
+		.toolbutton { w = text_width(c.caption) + 2 }
+		.switch { w = text_width(c.caption) + 8 }
+		.spinner { w = text_width(c.caption) + 2 }
 		.entry { w = 16 }
 		.multiline, .markdown {
 			w = 24
@@ -170,7 +170,7 @@ pub fn (mut c Ctl) measure() {
 		.slider, .progress { w = 12 }
 		.spin { w = 10 }
 		.combo, .radio {
-			for child in kids { w = max(w, text_width(child.get_text()) + 4) }
+			for child in kids { w = max(w, text_width(child.text()) + 4) }
 			w = max(w, 8)
 			if c.kind == .radio { h = kids.len }
 		}
@@ -187,7 +187,7 @@ pub fn (mut c Ctl) measure() {
 			h = c.intrinsic_h
 		}
 		else {
-			w = text_width(c.text)
+			w = text_width(c.caption)
 			h = 1
 		}
 	}
@@ -229,7 +229,7 @@ fn (mut c Ctl) layout(r Rect) {
 				mut x := c.x + 2
 				for mut menu in c.kids {
 					if menu.kind != .menu || menu.hidden { continue }
-					menu.layout_bounds(Rect{x, c.y + 1, text_width(menu.text) + 2, 1})
+					menu.layout_bounds(Rect{x, c.y + 1, text_width(menu.caption) + 2, 1})
 					x += menu.rect().w + 1
 				}
 			}
@@ -351,7 +351,7 @@ fn (mut c Ctl) layout(r Rect) {
 				for i, mut page in c.kids {
 					page.hidden = i != c.value
 					page.tab_x = x
-					page.tab_w = min(text_width(page.get_text()) + 4, max(0, c.w - 3))
+					page.tab_w = min(text_width(page.text()) + 4, max(0, c.w - 3))
 					x += page.tab_w + 1
 					if !page.hidden { page.layout(Rect{c.x + 1, c.y + 2, c.w - 2, c.h - 3}) }
 				}
@@ -402,7 +402,7 @@ pub fn (mut c Ctl) tree_add(parent ?&Ctl, text string) ?&Ctl {
 		if !c.owns_tree_node(target) { return none }
 	}
 	mut p := parent or { &c }
-	mut node := &Ctl{ kind: .treenode, text: text, expanded: true }
+	mut node := &Ctl{ kind: .treenode, caption: text, expanded: true }
 	p.add(mut node)
 	if !same_ctl(node.parent, p) { return none }
 	if c.selected_node == none { c.selected_node = node }

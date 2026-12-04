@@ -31,7 +31,7 @@ fn test_paste_reaches_the_focused_keyfn() {
 	drop.focusable = true
 	drop.keyfn = fn (mut c Ctl, e Event, mut app App) bool {
 		if e.kind == .paste {
-			c.text = e.text
+			c.set_text(e.text)
 			return true
 		}
 		return false
@@ -39,7 +39,7 @@ fn test_paste_reaches_the_focused_keyfn() {
 	w.add(mut drop)
 	app.set_focus(drop)
 	app.dispatch(Event{ kind: .paste, text: '/tmp/a file.txt' })
-	assert drop.text == '/tmp/a file.txt'
+	assert drop.text() == '/tmp/a file.txt'
 }
 
 fn test_mouse_capture_delivers_motion_and_release_outside() {

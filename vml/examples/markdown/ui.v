@@ -32,7 +32,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 				}
 	vml_2.add(mut vml_4)
 	vml_5.changed = fn [mut source] (mut _ vtk.Ctl, mut _ vtk.App) {
-					source.replace_range(0, source.get_text().len, sample_markdown)
+					source.replace_range(0, source.text().len, sample_markdown)
 				}
 	vml_2.add(mut vml_5)
 	vml_6.changed = fn [mut source] (mut check vtk.Ctl, mut _ vtk.App) {
@@ -51,7 +51,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	source.line_numbers = true
 	source.scrollbar = true
 	source.changed = fn [mut status] (mut source vtk.Ctl, mut _ vtk.App) {
-							status.set_text(document_status(source.get_text()))
+							status.set_text(document_status(source.text()))
 						}
 	vml_10.add(mut source)
 	panes.add(mut vml_10)
@@ -63,7 +63,7 @@ pub fn build_ui(mut app vtk.App) &vtk.Ctl {
 	vml_1.add(mut status)
 	vml_0.add(mut vml_1)
 	if edit := source.edit_state() { preview.set_edit(edit) }
-	preview.markdown_mode(.read)
+	preview.set_markdown_mode(.read)
 	preview.md.task_interactive = false
 	app.layout()
 	app.set_focus(source)

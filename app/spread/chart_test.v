@@ -87,11 +87,11 @@ fn test_chart_dialog_changes_styles_titles_bounds_and_restores_sheet_focus() {
 		assert settings.plot.chart.y_axis.title == 'EUR'
 		settings.maximum.set_text('-10')
 		chart_apply(mut selector, mut app)
-		assert settings.message.get_text().contains('Minimum must be less')
+		assert settings.message.text().contains('Minimum must be less')
 		assert settings.plot.chart.y_axis.maximum? == 20
 		settings.maximum.set_text('inf')
 		chart_apply(mut selector, mut app)
-		assert settings.message.get_text().contains('finite')
+		assert settings.message.text().contains('finite')
 		settings.minimum.set_text(''); settings.maximum.set_text('')
 		chart_apply(mut selector, mut app)
 		assert settings.plot.chart.y_axis.minimum == none && settings.plot.chart.y_axis.maximum == none

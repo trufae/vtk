@@ -39,7 +39,7 @@ fn find_hit(text string, query string, from int, forward bool) int {
 }
 
 fn find_step(mut state FindState, forward bool, quiet bool, mut app vtk.App) {
-	query := state.query.get_text()
+	query := state.query.text()
 	if query == '' {
 		app.notify('Enter text to find', 1500)
 		app.set_focus(state.query)
@@ -48,7 +48,7 @@ fn find_step(mut state FindState, forward bool, quiet bool, mut app vtk.App) {
 	mut doc := state.doc
 	mut view := doc.view
 	a, b := view.selection()
-	hit := find_hit(view.get_text(), query, if forward { b } else { a }, forward)
+	hit := find_hit(view.text(), query, if forward { b } else { a }, forward)
 	if hit < 0 {
 		if !quiet { app.notify('Text not found', 1500) }
 		return
@@ -61,7 +61,7 @@ fn find_step(mut state FindState, forward bool, quiet bool, mut app vtk.App) {
 }
 
 fn find_replace(mut state FindState, mut app vtk.App) {
-	query := state.query.get_text()
+	query := state.query.text()
 	if query == '' {
 		app.notify('Enter text to find', 1500)
 		app.set_focus(state.query)
@@ -69,26 +69,26 @@ fn find_replace(mut state FindState, mut app vtk.App) {
 	}
 	mut doc := state.doc
 	mut view := doc.view
-	if view.readonly {
+	if view.is_readonly() {
 		app.notify('Read only', 1500)
 		return
 	}
 	a, b := view.selection()
 	mut at := a
-	if b - a != query.len || view.get_text()[a..b] != query {
-		at = find_hit(view.get_text(), query, b, true)
+	if b - a != query.len || view.text()[a..b] != query {
+		at = find_hit(view.text(), query, b, true)
 		if at < 0 {
 			app.notify('Text not found', 1500)
 			return
 		}
 	}
-	view.replace_range(at, at + query.len, state.replace.get_text())
+	view.replace_range(at, at + query.len, state.replace.text())
 	find_step(mut state, true, true, mut app)
 }
 
 fn find_replace_all(mut state FindState, mut app vtk.App) {
-	query := state.query.get_text()
-	replacement := state.replace.get_text()
+	query := state.query.text()
+	replacement := state.replace.text()
 	if query == '' {
 		app.notify('Enter text to find', 1500)
 		app.set_focus(state.query)
@@ -96,7 +96,7 @@ fn find_replace_all(mut state FindState, mut app vtk.App) {
 	}
 	mut doc := state.doc
 	mut view := doc.view
-	if view.readonly {
+	if view.is_readonly() {
 		app.notify('Read only', 1500)
 		return
 	}
@@ -104,7 +104,7 @@ fn find_replace_all(mut state FindState, mut app vtk.App) {
 		app.notify('Replacement is the same', 1500)
 		return
 	}
-	text := view.get_text()
+	text := view.text()
 	mut out := ''
 	mut at := 0
 	mut count := 0
@@ -153,7 +153,7 @@ fn find_action(mut c vtk.Ctl, mut app vtk.App) {
 
 fn find_dialog(mut doc Document, mut app vtk.App, focus_replace bool) {
 	a, b := doc.view.selection()
-	initial := if b > a && !doc.view.get_text()[a..b].contains('\n') { doc.view.get_text()[a..b] } else { '' }
+	initial := if b > a && !doc.view.text()[a..b].contains('\n') { doc.view.text()[a..b] } else { '' }
 	mut query := vtk.entry(initial, 0)
 	query.min_w = 30
 	query.expand = false

@@ -18,7 +18,6 @@ pub enum MarkdownLayout {
 
 pub struct Markdown {
 pub mut:
-	mode             MarkdownMode
 	layout           MarkdownLayout
 	no_wrap          bool
 	hide_status      bool
@@ -41,10 +40,17 @@ pub fn markdown(text string) &Ctl {
 	return &Ctl{ kind: .markdown, edit: new_edit(text), expand: true, focusable: true }
 }
 
-pub fn (mut c Ctl) markdown_mode(mode MarkdownMode) {
-	c.md.mode = mode
-	c.readonly = mode in [.read, .source_read]
+pub fn (c &Ctl) markdown_mode() MarkdownMode { return c.md_mode }
+
+pub fn (mut c Ctl) set_markdown_mode(mode MarkdownMode) {
+	if c.kind != .markdown || c.destroyed { return }
+	c.md_mode = mode
 	c.invalidate()
+}
+
+// is_readonly reports the effective edit lock, including Markdown's view modes.
+pub fn (c &Ctl) is_readonly() bool {
+	return c.readonly || c.md_mode in [.read, .source_read]
 }
 
 // Parsing and hit testing share the same source spans.
@@ -62,8 +68,8 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 	mut align := resume.align
 	mut align_depth := resume.align_depth
 	section_a, section_b := c.markdown_section_range()
-	source := c.md.mode in [.source, .source_read]
-	lines := c.get_text()[offset..].split('\n')
+	source := c.md_mode in [.source, .source_read]
+	lines := c.text()[offset..].split('\n')
 	mut index := 0
 	for index < lines.len {
 		line := lines[index]
@@ -92,7 +98,7 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 		if !source && !row.code && !is_fence {
 			fence_align := markdown_align_open(line)
 			if fence_align != .none
-				&& (align_depth > 0 || markdown_align_closes(c.get_text(), offset + line.len + 1)) {
+				&& (align_depth > 0 || markdown_align_closes(c.text(), offset + line.len + 1)) {
 				if align_depth == 0 { align = fence_align }
 				align_depth++
 				offset += line.len + 1
@@ -191,9 +197,9 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 }
 
 fn (c &Ctl) markdown_section_range() (int, int) {
-	if c.md.layout != .section { return 0, c.get_text().len }
+	if c.md.layout != .section { return 0, c.text().len }
 	mut start, mut depth := 0, 0
-	mut scanner := MarkdownHeadingScanner{text: c.get_text()}
+	mut scanner := MarkdownHeadingScanner{text: c.text()}
 	for {
 		heading := scanner.next() or { break }
 		if heading.offset <= c.md.section_at {
@@ -203,7 +209,7 @@ fn (c &Ctl) markdown_section_range() (int, int) {
 			return start, heading.offset
 		}
 	}
-	return start, c.get_text().len
+	return start, c.text().len
 }
 
 fn line_glyphs(text string, offset int, attr int, task int) []Glyph {

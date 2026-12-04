@@ -83,7 +83,7 @@ fn (mut deck Deck) select(index int, mut app vtk.App) {
 	deck.editor.cursor = 0
 	deck.editor.anchor = -1
 	deck.editor.top = 0
-	deck.editor.markdown_mode(if deck.source { .source } else { .edit })
+	deck.editor.set_markdown_mode(if deck.source { .source } else { .edit })
 	deck.notes.set_text(deck.slides[deck.current].notes)
 	deck.notes.cursor = 0
 	deck.notes.anchor = -1
@@ -179,7 +179,7 @@ fn thumbnail_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 fn notes_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut deck := c.context[Deck]() or { return }
 	if deck.current >= 0 && deck.current < deck.slides.len {
-		deck.slides[deck.current].notes = c.get_text()
+		deck.slides[deck.current].notes = c.text()
 		deck.dirty = true
 		deck.refresh()
 	}
@@ -189,7 +189,7 @@ fn notes_changed(mut c vtk.Ctl, mut app vtk.App) {
 fn editor_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut deck := c.context[Deck]() or { return }
 	if deck.current >= 0 && deck.current < deck.slides.len {
-		deck.slides[deck.current].body = c.get_text()
+		deck.slides[deck.current].body = c.text()
 		deck.dirty = true
 		deck.refresh()
 		for thumb in deck.thumbnails {
@@ -268,7 +268,7 @@ fn (mut deck Deck) move(delta int, mut app vtk.App) {
 }
 
 fn insert_text(mut deck Deck, text string, mut app vtk.App) {
-	if deck.editor.readonly {
+	if deck.editor.is_readonly() {
 		app.notify('Switch to an editable mode first', 1800)
 		return
 	}
@@ -280,7 +280,7 @@ fn insert_text(mut deck Deck, text string, mut app vtk.App) {
 
 fn insert_block(mut deck Deck, text string, mut app vtk.App) {
 	a, _ := deck.editor.selection()
-	before := if a == 0 { '' } else { deck.editor.get_text()[a - 1..a] }
+	before := if a == 0 { '' } else { deck.editor.text()[a - 1..a] }
 	prefix := if before == '' || before == '\n' { '' } else { '\n' }
 	insert_text(mut deck, prefix + text + '\n', mut app)
 }
@@ -292,7 +292,7 @@ fn wrap_selection(mut deck Deck, prefix string, suffix string, mut app vtk.App) 
 		app.set_focus(deck.editor)
 		return
 	}
-	text := deck.editor.get_text()[a..b]
+	text := deck.editor.text()[a..b]
 	deck.editor.replace_range(a, b, prefix + text + suffix)
 	deck.editor.cursor = a + prefix.len + text.len
 	app.set_focus(deck.editor)
@@ -312,7 +312,7 @@ fn choose_font(mut deck Deck, mut app vtk.App) {
 	} else if style == .strikethrough {
 		wrap_selection(mut deck, '~~', '~~', mut app)
 	} else {
-		text := deck.editor.get_text()[a..b]
+		text := deck.editor.text()[a..b]
 		deck.editor.replace_range(a, b, vtk.font_convert(text, style))
 		deck.editor.cursor = a + vtk.font_convert(text, style).len
 		app.set_focus(deck.editor)
@@ -487,7 +487,7 @@ fn (mut deck Deck) toggle_notes(mut app vtk.App) {
 
 fn (mut deck Deck) toggle_source(mut app vtk.App) {
 	deck.source = !deck.source
-	deck.editor.markdown_mode(if deck.source { .source } else { .edit })
+	deck.editor.set_markdown_mode(if deck.source { .source } else { .edit })
 	deck.refresh()
 	app.set_focus(deck.editor)
 	app.invalidate()
@@ -714,7 +714,7 @@ fn new_deck(mut app vtk.App, path string) {
 	deck.editor.line_numbers = true
 	deck.editor.md.hide_status = true
 	deck.editor.set_wrap_mode(.word)
-	deck.editor.markdown_mode(.edit)
+	deck.editor.set_markdown_mode(.edit)
 	mut editor_pane := vtk.box(true)
 	editor_pane.add(mut deck.editor)
 	editor_pane.add(mut deck.notes_sep)
