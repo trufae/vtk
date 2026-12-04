@@ -199,7 +199,7 @@ fn paint_display(mut c vtk.Ctl, mut screen vtk.Screen) {
 
 fn button_press(mut c vtk.Ctl, mut app vtk.App) {
 	mut calc := c.context[Calculator]() or { return }
-	calc.input(c.text)
+	calc.input(c.get_text())
 	app.invalidate()
 }
 

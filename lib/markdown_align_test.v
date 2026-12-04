@@ -96,21 +96,21 @@ fn test_markdown_align_wraps_and_replaces_paragraph_fences() {
 	fence_right := '::: {.htk-align-right style="text-align:right"}'
 	mut md := markdown('alpha beta\n\ngamma')
 	assert md.markdown_align(.center)
-	assert md.text == '${fence_center}\nalpha beta\n:::\n\ngamma'
+	assert md.get_text() == '${fence_center}\nalpha beta\n:::\n\ngamma'
 	assert md.markdown_align_at(md.cursor) == .center
 	md.anchor = 0
-	md.cursor = md.text.len
+	md.cursor = md.get_text().len
 	assert md.markdown_align(.right)
-	assert md.text == '${fence_right}\nalpha beta\n:::\n\n${fence_right}\ngamma\n:::\n'
+	assert md.get_text() == '${fence_right}\nalpha beta\n:::\n\n${fence_right}\ngamma\n:::\n'
 	assert md.markdown_align_at(0) == .right
-	assert md.markdown_align_at(md.text.len - 1) == .right
+	assert md.markdown_align_at(md.get_text().len - 1) == .right
 }
 
 fn test_markdown_align_skips_code_blocks_and_tables() {
 	source := '```\nalpha\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |'
 	mut md := markdown(source)
 	md.anchor = 0
-	md.cursor = md.text.len
+	md.cursor = md.get_text().len
 	assert !md.markdown_align(.left)
-	assert md.text == source
+	assert md.get_text() == source
 }

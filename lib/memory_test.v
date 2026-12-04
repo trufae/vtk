@@ -44,46 +44,67 @@ fn test_edit_reset_releases_old_group_and_history_storage() {
 	c.begin_edit_group()
 	assert c.replace_range(0, 6, 'after')
 	c.end_edit_group()
-	history := c.edit.undo_changes()
+	edit := c.edit_state() or { panic('missing edit buffer') }
+	history := edit.undo_changes()
 	assert c.undo() && c.redo()
 	c.set_text('loaded')
-	assert c.edit.undo.cap == 0 && c.edit.redo.cap == 0 && c.edit.group_text == ''
-	assert !c.undo() && !c.redo() && c.text == 'loaded'
+	assert edit.undo.cap == 0 && edit.redo.cap == 0 && edit.group_text == ''
+	assert !c.undo() && !c.redo() && c.get_text() == 'loaded'
 	assert history.len == 1 && history[0].before == 'before' && history[0].after == 'after'
 }
 
-fn test_shared_editor_refresh_keeps_text_and_history_together() {
+fn test_shared_editors_read_and_edit_the_same_buffer() {
 	buffer := new_edit('')
 	mut first := multiline('')
 	mut second := multiline('')
 	first.set_edit(buffer)
 	second.set_edit(buffer)
 	assert first.replace_selection('long text')
-	assert !second.undo() && !second.replace_selection('stale')
-	second.set_edit(buffer)
-	assert second.text == 'long text' && second.undo()
-	assert !first.redo()
-	first.set_edit(buffer)
-	assert first.text == '' && first.redo()
+	assert second.get_text() == 'long text' && second.undo()
+	assert first.get_text() == '' && first.redo()
 	other := new_edit('é')
 	first.set_edit(other)
-	assert first.text == 'é' && first.cursor == 'é'.len && !first.undo()
+	assert first.get_text() == 'é' && first.cursor == 'é'.len && !first.undo()
 	first.set_edit(buffer)
-	assert first.text == 'long text' && first.undo()
+	assert first.get_text() == 'long text' && first.undo()
+	assert second.get_text() == ''
 }
 
-fn test_direct_editor_text_assignment_rejects_stale_undo_and_redo() {
-	mut field := entry('', 0)
-	assert field.replace_selection('long text')
-	field.text = 'short'
-	assert !field.undo() && field.text == 'short'
-	field.set_edit(field.edit_state())
-	assert field.undo()
-	field.text = 'other'
-	assert !field.redo() && field.text == 'other'
-	field.set_text('new')
-	assert field.replace_range(0, 3, 'ok') && field.undo()
-	assert field.text == 'new'
+fn test_shared_editor_load_updates_another_app_without_callbacks() {
+	mut app := new_app()
+	mut other := new_app()
+	defer {
+		app.fini()
+		other.fini()
+	}
+	mut window := app.window('Source', 32, 12)
+	mut other_window := other.window('Preview', 32, 12)
+	mut source := multiline('old buffer')
+	mut preview := markdown('')
+	edit := source.edit_state() or { panic('missing edit buffer') }
+	preview.set_edit(edit)
+	source.changed = fn (mut c Ctl, mut _ App) { c.data++ }
+	preview.changed = fn (mut c Ctl, mut _ App) { c.data++ }
+	window.add(mut source)
+	other_window.add(mut preview)
+	other.redraw()
+	assert other.snapshot().contains('old buffer')
+	assert source.replace_selection('before ')
+	assert other.step(0) && other.snapshot().contains('before old buffer')
+	preview.cursor = 3
+	preview.anchor = 0
+	source.readonly = true
+	source.set_text('é')
+	assert preview.get_text() == 'é'
+	start, end := preview.selection()
+	assert start == 2 && end == 2
+	assert preview.caret_position() == 2 && !preview.undo()
+	assert source.data == 1 && preview.data == 0
+	assert other.step(0) && other.snapshot().contains('é')
+	assert !other.snapshot().contains('old buffer')
+	other.destroy_ctl(mut preview)
+	source.set_text('new buffer')
+	assert preview.get_text() == 'é' && preview.edit_state() == none
 }
 
 fn test_event_loop_disposes_closed_windows_without_a_second_cleanup_call() {

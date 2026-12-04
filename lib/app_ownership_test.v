@@ -28,12 +28,12 @@ fn test_window_actions_reject_foreign_apps_before_mutation() {
 			w.saved = Rect{5, 6, 20, 8}
 			w.closing = fn (mut c Ctl, mut app App) bool {
 				c.data++
-				app.clipboard_set(c.text)
+				app.clipboard_set(c.get_text())
 				return true
 			}
 			w.destroy = fn (mut c Ctl, mut app App) {
 				c.data++
-				app.clipboard_set(c.text)
+				app.clipboard_set(c.get_text())
 			}
 			mut menu := context_menu()
 			menu.menu_item('Keep', fn (mut _ Ctl, mut _ App) {})
@@ -85,7 +85,8 @@ fn test_control_actions_resolve_ownership_after_reparenting() {
 	second.history_for(w1, mut local_editor)
 	second.destroy_ctl(mut editor)
 	assert !editor.closed && same_ctl(editor.parent, w1) && editor.data == 0
-	assert editor.edit.undo.len == 0 && second.focus == none
+	edit := editor.edit_state() or { panic('missing edit buffer') }
+	assert edit.undo_changes().len == 0 && second.focus == none
 	assert !first.dirty && !second.dirty
 	w2.add(mut editor)
 	first.dirty, second.dirty = false, false
@@ -128,11 +129,11 @@ fn test_reparenting_clears_hover_and_stale_input_ownership() {
 	editor.anchor, editor.cursor = 0, 3
 	assert !first.copy_focus() && first.clipboard_text() == 'leave'
 	first.dispatch(Event{ key: int(`x`) })
-	assert editor.text == 'initial' && editor.data == 1
+	assert editor.get_text() == 'initial' && editor.data == 1
 	assert first.focus == none && first.drag == none && first.scroll_drag == none
 	second.set_focus(editor)
 	second.dispatch(Event{ key: int(`x`) })
-	assert editor.text != 'initial' && editor.data == 2
+	assert editor.get_text() != 'initial' && editor.data == 2
 	assert second.clipboard_text() == 'key'
 }
 

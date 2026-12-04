@@ -212,7 +212,7 @@ fn table_editor_accept(mut button Ctl, mut app App) {
 		editor.message.set_text('Column was removed')
 		return
 	}
-	editor.table.table_apply([TableCellEdit{row: editor.row, column: column, value: editor.entry.text}]) or {
+	editor.table.table_apply([TableCellEdit{row: editor.row, column: column, value: editor.entry.get_text()}]) or {
 		editor.message.set_text(err.msg()); return
 	}
 	if button.destroyed { return }

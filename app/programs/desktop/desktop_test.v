@@ -33,7 +33,7 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
 	assert grid.kind == .table && grid.table_select(1, 1, 1, 1)
 	app.redraw()
 	sheet_body := sheets.children().filter(it.kind == .box)[0]
-	sort := sheet_body.children()[0].children().filter(it.text == 'Sort ↑')[0].rect()
+	sort := sheet_body.children()[0].children().filter(it.get_text() == 'Sort ↑')[0].rect()
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: sort.x, y: sort.y})
 	assert grid.table_row_at(0) != 0
 	app.app_menu(0, 39)
@@ -44,16 +44,16 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
 	mode := editor.md.mode
 	app.redraw()
 	slides_body := slides.children().filter(it.kind == .box)[0]
-	source := slides_body.children()[0].children().filter(it.text == 'Source')[0].rect()
+	source := slides_body.children()[0].children().filter(it.get_text() == 'Source')[0].rect()
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: source.x, y: source.y})
 	assert editor.md.mode != mode
 	notes := slides_body.children()[1].children()[1].children().filter(it.kind == .multiline)[0]
 	notes_hidden := notes.hidden
-	notes_button := slides_body.children()[0].children().filter(it.text == 'Notes')[0].rect()
+	notes_button := slides_body.children()[0].children().filter(it.get_text() == 'Notes')[0].rect()
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: notes_button.x, y: notes_button.y})
 	assert notes.hidden != notes_hidden
-	file_menu := slides.children().filter(it.kind == .menu && it.text == 'File')[0]
-	mut present := file_menu.children().filter(it.text == 'Present')[0]
+	file_menu := slides.children().filter(it.kind == .menu && it.get_text() == 'File')[0]
+	mut present := file_menu.children().filter(it.get_text() == 'Present')[0]
 	present.fire()
 	assert app.window_list().len == 3
 }
@@ -74,7 +74,7 @@ fn test_program_windows_open_and_quit_on_shared_desktop() ! {
 			app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 			mut window := app.window_list().last()
 			assert window != keeper
-			assert window.text.contains(title)
+			assert window.get_text().contains(title)
 			assert !contains_terminal(window)
 			app.redraw()
 			app.dispatch(vtk.Event{key: int(`q`), ctrl: true})
@@ -121,7 +121,7 @@ fn test_launch_request_opens_relative_file_on_the_existing_desktop() ! {
 	})
 	window := app.top_window() or { panic('missing Word window') }
 	assert app.window_list().len == 2
-	assert window.text.contains('client file.md')
+	assert window.get_text().contains('client file.md')
 	assert !keeper.is_closed()
 	app.redraw()
 	assert app.snapshot().contains('Opened from another directory')

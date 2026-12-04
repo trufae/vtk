@@ -250,7 +250,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				app.screen.text(c.x + c.w - 1, c.y, '►', fg, bg, 0)
 			} else {
 				if c.value >= 0 && c.value < c.kids.len {
-					app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].text, c.text_align, fg, bg, 0)
+					app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].get_text(), c.text_align, fg, bg, 0)
 				}
 				app.screen.text(c.x + c.w - 1, c.y, '▼', fg, bg, 0)
 			}
@@ -267,7 +267,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				hovered := c.hovered && app.mouse_y == y
 				row_bg := hover_background(if selected { t.focus_bg } else { bg }, row_fg, hovered)
 				if hovered { app.screen.fill(Rect{c.x, y, c.w, 1}, ` `, row_fg, row_bg) }
-				app.screen.text(c.x, y, (if i == c.value { '(•) ' } else { '( ) ' }) + child.text, row_fg, row_bg, 0)
+				app.screen.text(c.x, y, (if i == c.value { '(•) ' } else { '( ) ' }) + child.get_text(), row_fg, row_bg, 0)
 			}
 		}
 		.table { app.draw_table(mut c, fg, bg) }

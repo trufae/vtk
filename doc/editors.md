@@ -9,18 +9,23 @@ controls support undo/redo, line numbers, wrapping, and scrollbars.
 
 Editor positions and selection anchors are UTF-8 byte offsets. Navigation
 and editing preserve character boundaries. Read offsets with `selection()`
-or `caret_position()`. Make undoable edits with `replace_range(from, to, text)`
-or `replace_selection(text)`. Use `begin_edit_group()` and `end_edit_group()`
+or `caret_position()`, and read text with `get_text()`. Make undoable edits
+with `replace_range(from, to, text)` or `replace_selection(text)`.
+Use `begin_edit_group()` and `end_edit_group()`
 to make several changes one undo step. Use `set_text(text)` to load new
 contents and reset selection and undo history. It can load read-only controls
 and skips edit validation and the `changed` callback.
 
-Use `edit_state()` to inspect a control's undo history. To share text and undo
-history, create a buffer with `vtk.new_edit(text)` and attach it with
-`control.set_edit(buffer)`. In a `changed` callback, call `set_edit` on the other
-views to refresh their text and selection while preserving history. An editor
-whose text differs from its buffer rejects edits and undo/redo. Use `set_text`
-to load replacement text, including when migrating direct text assignments.
+Use `edit_state()` to get an editor's buffer as `?&vtk.Edit`. You can also create
+a buffer with `vtk.new_edit(text)`. Pass the same buffer to multiple editors
+with `control.set_edit(buffer)` to share text and undo history. Each view reads
+the current text immediately and refreshes on its app's next step. A change
+from another view clamps the caret and clears the old selection. Only the
+editor that made an undoable edit fires `changed`.
+
+Calling `set_text(text)` on a shared editor replaces the buffer contents and
+clears its undo and redo history for all views. To load separate contents
+in one view, attach a new buffer with `set_edit(vtk.new_edit(text))`.
 
 Multiline and Markdown controls expose three wrapping modes:
 

@@ -542,16 +542,16 @@ fn settings_apply(mut c Ctl, mut app App) {
 		s.resize.set_text(app.resize_key.str())
 		return
 	}
-	lines := strconv.atoi(s.wheel_lines.text.trim_space()) or { 0 }
+	lines := strconv.atoi(s.wheel_lines.get_text().trim_space()) or { 0 }
 	if lines < 1 {
 		app.notify('Enter a positive mouse wheel step', 2500)
 		return
 	}
-	move := parse_binding(s.move.text) or {
+	move := parse_binding(s.move.get_text()) or {
 		app.notify(err.msg(), 2500)
 		return
 	}
-	resize := parse_binding(s.resize.text) or {
+	resize := parse_binding(s.resize.get_text()) or {
 		app.notify(err.msg(), 2500)
 		return
 	}

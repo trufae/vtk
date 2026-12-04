@@ -36,7 +36,7 @@ fn test_focused_control_can_override_repeats_and_observe_release() {
 		app.dispatch(event)
 	}
 	assert app.key_releases_available()
-	assert field.text == 'w'
+	assert field.get_text() == 'w'
 	assert log.events.map(it.kind) == [EventKind.focus_in, .key, .key, .key, .focus_out]
 	assert log.events[2].key_action == .repeat && log.events[3].key_action == .release
 }
@@ -58,7 +58,7 @@ fn test_key_and_paste_stop_after_a_hook_transfers_the_editor() {
 		origin.add(mut field)
 		app.set_focus(field)
 		app.dispatch(event)
-		assert field.owner_window() == ?&Ctl(target) && field.text == ''
+		assert field.owner_window() == ?&Ctl(target) && field.get_text() == ''
 	}
 }
 
@@ -79,9 +79,9 @@ fn test_keyboard_hook_cannot_redirect_the_current_key_to_new_focus() {
 	window.add(mut second)
 	app.set_focus(first)
 	app.dispatch(Event{key: `x`})
-	assert second.has_focus() && first.text == '' && second.text == ''
+	assert second.has_focus() && first.get_text() == '' && second.get_text() == ''
 	app.dispatch(Event{key: `y`})
-	assert second.text == 'y'
+	assert second.get_text() == 'y'
 }
 
 fn test_embedded_terminal_forwards_both_keys_and_releases_on_blur() {

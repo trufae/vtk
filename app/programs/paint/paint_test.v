@@ -198,7 +198,7 @@ fn test_pencil_paint_modes_keep_the_region_selected_for_recoloring() {
 	send_pointer(mut app, drawing, Point{1, 1}, true, false)
 	send_pointer(mut app, drawing, Point{2, 1}, false, false)
 	assert drawing.selection() == vtk.Rect{1, 1, 2, 1}
-	pencil := drawing.window.children().filter(it.kind == .menu && it.text == 'Pencil')[0]
+	pencil := drawing.window.children().filter(it.kind == .menu && it.get_text() == 'Pencil')[0]
 	mut paint_fg := pencil.children()[0]
 	paint_fg.fire()
 	pick_swatch(mut app, drawing, 4)
@@ -281,7 +281,7 @@ fn test_palette_edges_grid_and_ruler_use_canvas_coordinates() {
 	app.redraw()
 	click_cell(mut app, drawing, Point{11, 13})
 	assert drawing.strokes.last().points == [Point{11, 13}]
-	assert drawing.status.text.contains('Col 12 Row 14')
+	assert drawing.status.get_text().contains('Col 12 Row 14')
 }
 
 fn test_legacy_drawing_loads_and_exports_escaped_html_ansi_and_ascii() ! {
@@ -325,40 +325,40 @@ fn test_paint_menus() {
 	assert !snapshot.contains('[Save]')
 	assert !snapshot.contains('[Quit]')
 	menus := drawing.window.children().filter(it.kind == .menu)
-	file := menus.filter(it.text == 'File')[0]
-	edit := menus.filter(it.text == 'Edit')[0]
-	assert drawing.window.text == '[Untitled] - Paint'
-	new_menu := file.children().filter(it.kind == .menu && it.text == 'New')[0]
-	assert new_menu.children().map(it.text) == ['Drawing']
-	assert file.children().any(it.kind == .menu && it.text == 'Open Recent')
-	export_menu := file.children().filter(it.kind == .menu && it.text == 'Export')[0]
-	assert export_menu.children().map(it.text) == ['Canvas...', 'Layer...', 'Selection...']
-	assert !file.children().any(it.text == 'Page Settings...')
-	assert edit.children().any(it.text == 'Page Settings...' && it.data == i64(PaintAction.page))
-	color := menus.filter(it.text == 'Color')[0]
-	assert color.children().map(it.text) == ['Palette...']
-	pencil := menus.filter(it.text == 'Pencil')[0]
+	file := menus.filter(it.get_text() == 'File')[0]
+	edit := menus.filter(it.get_text() == 'Edit')[0]
+	assert drawing.window.get_text() == '[Untitled] - Paint'
+	new_menu := file.children().filter(it.kind == .menu && it.get_text() == 'New')[0]
+	assert new_menu.children().map(it.get_text()) == ['Drawing']
+	assert file.children().any(it.kind == .menu && it.get_text() == 'Open Recent')
+	export_menu := file.children().filter(it.kind == .menu && it.get_text() == 'Export')[0]
+	assert export_menu.children().map(it.get_text()) == ['Canvas...', 'Layer...', 'Selection...']
+	assert !file.children().any(it.get_text() == 'Page Settings...')
+	assert edit.children().any(it.get_text() == 'Page Settings...' && it.data == i64(PaintAction.page))
+	color := menus.filter(it.get_text() == 'Color')[0]
+	assert color.children().map(it.get_text()) == ['Palette...']
+	pencil := menus.filter(it.get_text() == 'Pencil')[0]
 	items := pencil.children()
 	assert items[3].kind == .separator
 	assert items[4..].map(it.data) == [i64(PaintAction.draw), i64(PaintAction.erase),
 		i64(PaintAction.select), i64(PaintAction.insert)]
 	mut draw_item := items[4]
 	mut erase_item := items[5]
-	assert draw_item.text.starts_with('[x]')
+	assert draw_item.get_text().starts_with('[x]')
 	erase_item.fire()
 	assert drawing.mode == .erase
-	assert erase_item.text.starts_with('[x]') && draw_item.text.starts_with('[ ]')
-	mut select_item := pencil.children().filter(it.text.contains('Select'))[0]
+	assert erase_item.get_text().starts_with('[x]') && draw_item.get_text().starts_with('[ ]')
+	mut select_item := pencil.children().filter(it.get_text().contains('Select'))[0]
 	select_item.fire()
 	assert drawing.interaction == .select
-	assert select_item.text.starts_with('[x]') && erase_item.text.starts_with('[ ]')
+	assert select_item.get_text().starts_with('[x]') && erase_item.get_text().starts_with('[ ]')
 	select_item.fire()
 	assert drawing.interaction == .brush
-	assert erase_item.text.starts_with('[x]')
+	assert erase_item.get_text().starts_with('[x]')
 	draw_item.fire()
-	assert draw_item.text.starts_with('[x]') && erase_item.text.starts_with('[ ]')
-	help := menus.filter(it.text == 'Help')[0]
-	mut about := help.children().filter(it.text == 'About')[0]
+	assert draw_item.get_text().starts_with('[x]') && erase_item.get_text().starts_with('[ ]')
+	help := menus.filter(it.get_text() == 'Help')[0]
+	mut about := help.children().filter(it.get_text() == 'About')[0]
 	app.after(0, fn (mut app vtk.App) {
 		app.redraw()
 		text := app.snapshot()
@@ -391,7 +391,7 @@ fn test_open_reuses_blank_window_and_new_keeps_open_drawings() ! {
 	defer { app.fini() }
 	app.settings_file(os.join_path(directory, 'vtk.ini'))
 	mut first := new_drawing(mut app)
-	file := first.window.children().filter(it.kind == .menu && it.text == 'File')[0]
+	file := first.window.children().filter(it.kind == .menu && it.get_text() == 'File')[0]
 	mut open := file.children().filter(it.data == i64(PaintAction.open) && it.kind == .menuitem)[0]
 	submit_file_path(first_path, mut app)
 	open.fire()
@@ -410,11 +410,11 @@ fn test_open_reuses_blank_window_and_new_keeps_open_drawings() ! {
 	app.dispatch(vtk.Event{key: int(`i`)})
 	assert second.interaction == .insert
 	assert first.interaction == .brush
-	mut create := file.children().filter(it.kind == .menu && it.text == 'New')[0].children()[0]
+	mut create := file.children().filter(it.kind == .menu && it.get_text() == 'New')[0].children()[0]
 	create.fire()
 	assert app.window_list().len == 3
 	new_window := app.top_window() or { panic('missing new drawing') }
-	assert new_window.text == '[Untitled] - Paint'
+	assert new_window.get_text() == '[Untitled] - Paint'
 	assert first.dirty() && second.path == second_path
 }
 
@@ -435,7 +435,7 @@ fn test_export_selection_crops_visible_layers_and_writes_cropped_page_header() !
 	send_pointer(mut app, drawing, Point{2, 3}, false, false)
 	app.after(0, fn [path] (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing export dialog') }
-		assert dialog.text == 'Export selection'
+		assert dialog.get_text() == 'Export selection'
 		body := dialog.children()[0].children()
 		mut ansi := body[2]
 		mut header := body[4]
@@ -445,8 +445,8 @@ fn test_export_selection_crops_visible_layers_and_writes_cropped_page_header() !
 		mut apply := dialog.get_default_button() or { panic('missing export button') }
 		apply.fire()
 	})
-	file := drawing.window.children().filter(it.kind == .menu && it.text == 'File')[0]
-	mut selection := file.children().filter(it.kind == .menu && it.text == 'Export')[0].children()[2]
+	file := drawing.window.children().filter(it.kind == .menu && it.get_text() == 'File')[0]
+	mut selection := file.children().filter(it.kind == .menu && it.get_text() == 'Export')[0].children()[2]
 	selection.fire()
 	exported := decode_text_art(os.read_file(path)!)!
 	assert exported.page == Page{width: 2, height: 2}
@@ -616,7 +616,7 @@ fn test_escape_from_insert_always_enters_normal_and_grid_apply_stays_open() {
 
 	app.after(0, fn [drawing] (mut app vtk.App) {
 		dialog := app.top_window() or { panic('missing grid dialog') }
-		assert dialog.text == 'Grid settings'
+		assert dialog.get_text() == 'Grid settings'
 		body := dialog.children()[0].children()
 		mut columns := body[1]
 		columns.set_value(11)
@@ -626,7 +626,7 @@ fn test_escape_from_insert_always_enters_normal_and_grid_apply_stays_open() {
 		assert drawing.grid_options.columns == 11
 		assert !dialog.is_closed()
 		mut close := commands[1]
-		assert close.text == 'Close'
+		assert close.get_text() == 'Close'
 		close.fire()
 	})
 	grid_settings(mut drawing, mut app)
@@ -640,8 +640,8 @@ fn test_layers_sidebar_selects_and_operates_on_the_active_layer() {
 	app.redraw()
 	wide := drawing.canvas.rect().w
 	assert drawing.layer_panel.panel.hidden
-	view := drawing.window.children().filter(it.kind == .menu && it.text == 'View')[0]
-	mut toggle := view.children().filter(it.text == 'Layers')[0]
+	view := drawing.window.children().filter(it.kind == .menu && it.get_text() == 'View')[0]
+	mut toggle := view.children().filter(it.get_text() == 'Layers')[0]
 	toggle.fire()
 	app.redraw()
 	canvas := drawing.canvas.rect()
@@ -770,7 +770,7 @@ fn test_rename_all_layers_validates_and_keeps_stacking_order() {
 		dialog := app.top_window() or { panic('missing rename dialog') }
 		body := dialog.children()[0].children()
 		mut editor := body[1]
-		assert editor.text == 'Top\nLayer 1'
+		assert editor.get_text() == 'Top\nLayer 1'
 		mut apply := dialog.get_default_button() or { panic('missing Apply button') }
 		editor.set_text('One name')
 		apply.fire()

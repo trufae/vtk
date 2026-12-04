@@ -38,7 +38,7 @@ mut:
 
 // vml: {"tag":"Markdown","defaults":{"text":"''"}}
 pub fn markdown(text string) &Ctl {
-	return &Ctl{ kind: .markdown, text: text, edit: new_edit(text), expand: true, focusable: true }
+	return &Ctl{ kind: .markdown, edit: new_edit(text), expand: true, focusable: true }
 }
 
 pub fn (mut c Ctl) markdown_mode(mode MarkdownMode) {
@@ -63,7 +63,7 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 	mut align_depth := resume.align_depth
 	section_a, section_b := c.markdown_section_range()
 	source := c.md.mode in [.source, .source_read]
-	lines := c.text[offset..].split('\n')
+	lines := c.get_text()[offset..].split('\n')
 	mut index := 0
 	for index < lines.len {
 		line := lines[index]
@@ -92,7 +92,7 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 		if !source && !row.code && !is_fence {
 			fence_align := markdown_align_open(line)
 			if fence_align != .none
-				&& (align_depth > 0 || markdown_align_closes(c.text, offset + line.len + 1)) {
+				&& (align_depth > 0 || markdown_align_closes(c.get_text(), offset + line.len + 1)) {
 				if align_depth == 0 { align = fence_align }
 				align_depth++
 				offset += line.len + 1
@@ -191,9 +191,9 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 }
 
 fn (c &Ctl) markdown_section_range() (int, int) {
-	if c.md.layout != .section { return 0, c.text.len }
+	if c.md.layout != .section { return 0, c.get_text().len }
 	mut start, mut depth := 0, 0
-	mut scanner := MarkdownHeadingScanner{text: c.text}
+	mut scanner := MarkdownHeadingScanner{text: c.get_text()}
 	for {
 		heading := scanner.next() or { break }
 		if heading.offset <= c.md.section_at {
@@ -203,7 +203,7 @@ fn (c &Ctl) markdown_section_range() (int, int) {
 			return start, heading.offset
 		}
 	}
-	return start, c.text.len
+	return start, c.get_text().len
 }
 
 fn line_glyphs(text string, offset int, attr int, task int) []Glyph {
@@ -307,12 +307,15 @@ fn task_offset(line string) int {
 }
 
 pub fn (mut c Ctl) toggle_task(at int) bool {
-	if !c.md.task_interactive || c.text != c.edit.text { return false }
+	if c.destroyed || c.kind != .markdown || !c.md.task_interactive { return false }
+	c.sync_edit_view()
+	mut edit := c.edit or { return false }
+	text := edit.text
 	rows := c.markdown_rows()
 	mut task := -1
 	for row in rows {
 		if at >= row.start && at <= row.end && !row.code {
-			rel := task_offset(c.text[row.start..row.end])
+			rel := task_offset(text[row.start..row.end])
 			if rel >= 0 { task = row.start + rel }
 			break
 		}
@@ -321,10 +324,10 @@ pub fn (mut c Ctl) toggle_task(at int) bool {
 	// Task interaction is the sole permitted mutation in a read-only view.
 	// Keep that state and the selection intact while notifying observers.
 	c.end_edit_group()
-	after := if c.text[task] == ` ` { 'x' } else { ' ' }
-	c.edit.undo << Change{task, c.text[task..task + 1], after, c.cursor, c.anchor, c.cursor}
-	c.edit.redo = []
-	c.update_edit_text(c.text[..task] + after + c.text[task + 1..])
+	after := if text[task] == ` ` { 'x' } else { ' ' }
+	edit.undo << Change{task, text[task..task + 1], after, c.cursor, c.anchor, c.cursor}
+	edit.redo = []
+	c.update_edit_text(mut edit, text[..task] + after + text[task + 1..])
 	c.fire()
 	return true
 }

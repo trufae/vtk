@@ -9,7 +9,7 @@ fn table_cell(_ &vtk.Ctl, row int, col int) string {
 
 fn changed(mut c vtk.Ctl, mut app vtk.App) { app.notify('${c.kind}: ${c.get_value()}', 1200) }
 
-fn selected_date(mut c vtk.Ctl, mut app vtk.App) { app.notify('Selected ${c.text}', 1500) }
+fn selected_date(mut c vtk.Ctl, mut app vtk.App) { app.notify('Selected ${c.get_text()}', 1500) }
 
 fn show_calendar(mut app vtk.App) {
 	if date := app.date_pick(app.top_window(), 'Calendar', time.now()) {

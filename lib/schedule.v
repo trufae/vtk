@@ -10,7 +10,7 @@ fn (c &Ctl) sources_changed() {
 fn (mut app App) update_sources() {
 	if !app.sources_dirty { return }
 	app.sources_dirty = false
-	app.terminals, app.spinners = [], []
+	app.terminals, app.spinners, app.editors = [], [], []
 	for window in app.windows { app.collect_sources(window) }
 }
 
@@ -20,6 +20,7 @@ fn (mut app App) collect_sources(c &Ctl) {
 		if !term.exited { app.terminals << c }
 	}
 	if c.kind == .spinner { app.spinners << c }
+	if c.edit != none { app.editors << c }
 	for child in c.kids { app.collect_sources(child) }
 }
 

@@ -191,6 +191,10 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.table_header = none
 	c.chart = Chart{}
 	c.editor_cache = none
+	if edit := c.edit {
+		c.text = edit.text
+		c.edit = none
+	}
 	c.reordered = none
 	c.paint = none
 	c.md.linkfn = none

@@ -91,7 +91,7 @@ fn test_padded_textareas_wrap_draw_and_hit_test_in_the_same_content_box() {
 		app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: inner.x + inner.w - 1, y: inner.y + 2})
 		assert same_ctl(app.scroll_drag, text)
 		app.dispatch(Event{kind: .mouse, button: .left, x: inner.x + inner.w - 1, y: inner.y + 2})
-		assert app.scroll_drag == none && text.text == source
+		assert app.scroll_drag == none && text.get_text() == source
 	}
 }
 
@@ -212,7 +212,7 @@ fn test_padding_clips_descendant_carets_and_scroll_content() {
 	mut body := box(true)
 	body.padding = Insets{top: 1, bottom: 1, left: 1, right: 1}
 	mut text := multiline('0\n1\n2\n3\n4\n5\n6\n7')
-	text.cursor = text.text.len
+	text.cursor = text.get_text().len
 	body.add(mut text)
 	window.add(mut body)
 	app.set_focus(text)

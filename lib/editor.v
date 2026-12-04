@@ -62,81 +62,122 @@ pub fn new_edit(text string) &Edit {
 
 pub fn (edit &Edit) text() string { return edit.text }
 
-pub fn (c &Ctl) edit_state() &Edit { return c.edit }
+pub fn (c &Ctl) edit_state() ?&Edit { return c.edit }
 
 fn (mut edit Edit) reset(text string) {
 	edit = Edit{text: text, revision: edit.revision + 1}
 }
 
-// set_edit attaches or refreshes a shared buffer without resetting its history.
+// set_edit attaches an editor to a shared buffer and preserves its history.
 pub fn (mut c Ctl) set_edit(edit &Edit) {
-	if c.destroyed || c.kind !in [.entry, .multiline, .markdown] { return }
+	if c.destroyed || c.edit == none { return }
 	c.edit = edit
-	c.load_text(edit.text)
+	c.refresh_edit_view(edit)
+	c.invalidate_paint()
+}
+
+fn text_offset(text string, at int) int {
+	return boundary(text, clamp(at, 0, text.len))
+}
+
+fn (mut c Ctl) refresh_edit_view(edit &Edit) {
+	c.edit_revision = edit.revision
+	c.cursor = text_offset(edit.text, c.cursor)
+	c.anchor = -1
+	c.vim.pending = 0
+	if c.vim.mode in [.visual, .visual_line] {
+		c.vim.mode = .normal
+		c.vim.visual_start = -1
+	}
+	if cache := c.editor_cache {
+		if !edit.text.starts_with(cache.key.text) { c.editor_cache = none }
+	}
+}
+
+fn (mut c Ctl) sync_edit_view() {
+	edit := c.edit or { return }
+	if c.edit_revision == edit.revision { return }
+	c.refresh_edit_view(edit)
+	c.invalidate_paint()
 }
 
 // vml: {"tag":"Entry","defaults":{"text":"''","byte_limit":"0"}}
 pub fn entry(text string, byte_limit int) &Ctl {
-	return &Ctl{ kind: .entry, text: text, edit: new_edit(text), byte_limit: max(0, byte_limit), cursor: text.len, expand: true, focusable: true }
+	return &Ctl{ kind: .entry, edit: new_edit(text), byte_limit: max(0, byte_limit), cursor: text.len, expand: true, focusable: true }
 }
 
 // vml: {"tag":"Multiline","defaults":{"text":"''"}}
 pub fn multiline(text string) &Ctl {
-	return &Ctl{ kind: .multiline, text: text, edit: new_edit(text), expand: true, focusable: true }
+	return &Ctl{ kind: .multiline, edit: new_edit(text), expand: true, focusable: true }
 }
 
 pub fn (c &Ctl) selection() (int, int) {
+	if edit := c.edit {
+		if c.edit_revision != edit.revision {
+			cursor := text_offset(edit.text, c.cursor)
+			return cursor, cursor
+		}
+	}
 	if c.anchor < 0 { return c.cursor, c.cursor }
 	return min(c.anchor, c.cursor), max(c.anchor, c.cursor)
 }
 
 pub fn (mut c Ctl) begin_edit_group() {
-	if c.edit.grouping || c.text != c.edit.text { return }
-	c.edit.grouping = true
-	c.edit.group_text = c.text
-	c.edit.group_cursor = c.cursor
-	c.edit.group_anchor = c.anchor
+	if c.destroyed { return }
+	c.sync_edit_view()
+	mut edit := c.edit or { return }
+	if edit.grouping { return }
+	edit.grouping = true
+	edit.group_text = edit.text
+	edit.group_cursor = c.cursor
+	edit.group_anchor = c.anchor
 }
 
 pub fn (mut c Ctl) end_edit_group() {
-	if !c.edit.grouping || c.text != c.edit.text { return }
-	c.edit.grouping = false
-	if c.text != c.edit.group_text {
-		c.edit.undo << Change{0, c.edit.group_text, c.text, c.edit.group_cursor, c.edit.group_anchor, c.cursor}
+	c.sync_edit_view()
+	mut edit := c.edit or { return }
+	if !edit.grouping { return }
+	edit.grouping = false
+	if edit.text != edit.group_text {
+		edit.undo << Change{0, edit.group_text, edit.text, edit.group_cursor, edit.group_anchor, c.cursor}
 	}
-	c.edit.group_text = ''
+	edit.group_text = ''
 }
 
-fn (mut c Ctl) update_edit_text(text string) {
-	c.text = text
-	c.edit.text = text
-	c.edit.revision++
+fn (mut c Ctl) update_edit_text(mut edit Edit, text string) {
+	edit.text = text
+	edit.revision++
+	c.edit_revision = edit.revision
 }
 
 // replace_range validates byte boundaries and byte limits before mutation.
 // The result reports whether an edit occurred; read-only editors are inert.
 pub fn (mut c Ctl) replace_range(from int, to int, text string) bool {
-	if c.readonly || c.text != c.edit.text || from < 0 || to < from || to > c.text.len || boundary(c.text, from) != from || boundary(c.text, to) != to {
+	if c.readonly || c.destroyed { return false }
+	c.sync_edit_view()
+	mut edit := c.edit or { return false }
+	before_text := edit.text
+	if from < 0 || to < from || to > before_text.len || boundary(before_text, from) != from || boundary(before_text, to) != to {
 		return false
 	}
 	mut insertion := text
 	if c.kind == .entry { insertion = insertion.replace('\r', '').replace('\n', '') }
 	if !utf8.validate_str(insertion) { return false }
-	if c.kind == .entry && c.byte_limit > 0 && c.text.len - (to - from) + insertion.len > c.byte_limit {
+	if c.kind == .entry && c.byte_limit > 0 && before_text.len - (to - from) + insertion.len > c.byte_limit {
 		return false
 	}
-	before := c.text[from..to]
+	before := before_text[from..to]
 	if before == insertion {
 		c.cursor = from + insertion.len
 		c.anchor = -1
 		c.invalidate()
 		return false
 	}
-	if !c.edit.grouping {
-		c.edit.undo << Change{from, before, insertion, c.cursor, c.anchor, from + insertion.len}
+	if !edit.grouping {
+		edit.undo << Change{from, before, insertion, c.cursor, c.anchor, from + insertion.len}
 	}
-	c.edit.redo = []
-	c.update_edit_text(c.text[..from] + insertion + c.text[to..])
+	edit.redo = []
+	c.update_edit_text(mut edit, before_text[..from] + insertion + before_text[to..])
 	c.cursor = from + insertion.len
 	c.anchor = -1
 	c.scroll_hold = false
@@ -150,27 +191,33 @@ pub fn (mut c Ctl) replace_selection(text string) bool {
 }
 
 pub fn (mut c Ctl) undo() bool {
+	if c.destroyed { return false }
 	c.end_edit_group()
-	if c.readonly || c.text != c.edit.text || c.edit.undo.len == 0 { return false }
-	change := c.edit.undo.last()
-	c.edit.undo.delete_last()
-	c.update_edit_text(c.text[..change.at] + change.before + c.text[change.at + change.after.len..])
-	c.cursor = boundary(c.text, clamp(change.cursor, 0, c.text.len))
-	c.anchor = if change.anchor < 0 { -1 } else { boundary(c.text, clamp(change.anchor, 0, c.text.len)) }
-	c.edit.redo << change
+	mut edit := c.edit or { return false }
+	if c.readonly || edit.undo.len == 0 { return false }
+	change := edit.undo.last()
+	edit.undo.delete_last()
+	text := edit.text[..change.at] + change.before + edit.text[change.at + change.after.len..]
+	c.update_edit_text(mut edit, text)
+	c.cursor = text_offset(text, change.cursor)
+	c.anchor = if change.anchor < 0 { -1 } else { text_offset(text, change.anchor) }
+	edit.redo << change
 	c.scroll_hold = false
 	c.fire()
 	return true
 }
 
 pub fn (mut c Ctl) redo() bool {
-	if c.readonly || c.text != c.edit.text || c.edit.redo.len == 0 { return false }
-	change := c.edit.redo.last()
-	c.edit.redo.delete_last()
-	c.update_edit_text(c.text[..change.at] + change.after + c.text[change.at + change.before.len..])
+	if c.readonly || c.destroyed { return false }
+	c.sync_edit_view()
+	mut edit := c.edit or { return false }
+	if edit.redo.len == 0 { return false }
+	change := edit.redo.last()
+	edit.redo.delete_last()
+	c.update_edit_text(mut edit, edit.text[..change.at] + change.after + edit.text[change.at + change.before.len..])
 	c.cursor = change.after_cursor
 	c.anchor = -1
-	c.edit.undo << change
+	edit.undo << change
 	c.scroll_hold = false
 	c.fire()
 	return true
@@ -327,10 +374,12 @@ struct EditorRowsCache {
 }
 
 fn (mut c Ctl) editor_rows() []TextRow {
+	c.sync_edit_view()
 	mode := c.wrap_mode()
 	width := c.editor_view_width()
+	text := c.get_text()
 	key := EditorRowsKey{
-		text: c.text
+		text: text
 		syntax: c.syntax
 		wrap: mode
 		width: width
@@ -350,7 +399,7 @@ fn (mut c Ctl) editor_rows() []TextRow {
 		if cache.key == key { return cache.rows }
 		if !(c.kind == .markdown && c.md.layout == .section)
 			&& cache.key == EditorRowsKey{...key, text: cache.key.text}
-			&& c.text.starts_with(cache.key.text) {
+			&& text.starts_with(cache.key.text) {
 			resume = cache.resume
 			mut count := cache.rows.len
 			for count > 0 && cache.rows[count - 1].line >= resume.line { count-- }
@@ -361,9 +410,9 @@ fn (mut c Ctl) editor_rows() []TextRow {
 	if c.kind == .markdown {
 		lines, resume = c.markdown_rows_from(resume)
 	} else if is_diff {
-		lines, resume = diff_rows_from(c.text, resume)
+		lines, resume = diff_rows_from(text, resume)
 	} else {
-		lines = plain_rows(c.text, resume.offset, resume.line)
+		lines = plain_rows(text, resume.offset, resume.line)
 		resume = TextCheckpoint{offset: lines.last().start, line: lines.last().line}
 	}
 	mut rows := if mode == .none { lines } else { wrap_rows(lines, key) }
@@ -511,6 +560,9 @@ fn (c &Ctl) caret_row(rows []TextRow) int {
 }
 
 pub fn (c &Ctl) caret_position() int {
+	if edit := c.edit {
+		if c.edit_revision != edit.revision { return text_offset(edit.text, c.cursor) }
+	}
 	return if c.vim.enabled && c.vim.mode in [.visual, .visual_line] {
 		c.vim.visual_head
 	} else {
@@ -521,7 +573,8 @@ pub fn (c &Ctl) caret_position() int {
 // Put the visual row containing `at` at the top of the editor. Wrapped rows
 // are resolved through the editor layout, so this also works in word wrap.
 pub fn (mut c Ctl) scroll_to_offset(at int) {
-	pos := boundary(c.text, clamp(at, 0, c.text.len))
+	c.sync_edit_view()
+	pos := text_offset(c.get_text(), at)
 	c.cursor = pos
 	c.anchor = -1
 	rows := c.editor_rows()
@@ -675,7 +728,7 @@ fn (mut app App) draw_editor(mut c Ctl) {
 		if !c.md.hide_status {
 			mode := if c.md.mode in [.read, .source_read] { 'View' } else { 'Edit' }
 			app.screen.fill(Rect{c.x, c.y + c.h - 1, c.w, 1}, ` `, t.bar_fg, t.bar_bg)
-			app.screen.text(c.x, c.y + c.h - 1, '${mode} | ${caret + 1}:${caret_col + 1} | ${c.text.len} bytes' + if c.vim.enabled {
+			app.screen.text(c.x, c.y + c.h - 1, '${mode} | ${caret + 1}:${caret_col + 1} | ${c.get_text().len} bytes' + if c.vim.enabled {
 				' | ${c.vim.mode}'
 			} else {
 				''
@@ -703,7 +756,7 @@ fn (mut c Ctl) move_cursor(at int, selecting bool) {
 	} else {
 		c.anchor = -1
 	}
-	c.cursor = boundary(c.text, clamp(at, 0, c.text.len))
+	c.cursor = text_offset(c.get_text(), at)
 	c.scroll_hold = false
 }
 
@@ -717,6 +770,7 @@ fn (mut c Ctl) vertical_move(direction int, selecting bool) {
 }
 
 fn (mut c Ctl) editor_key(e Event, mut app App) bool {
+	c.sync_edit_view()
 	if c.vim.enabled && c.kind != .entry {
 		if c.vim_key(e, mut app) { return true }
 	}
@@ -725,8 +779,8 @@ fn (mut c Ctl) editor_key(e Event, mut app App) bool {
 	}
 	if e.ctrl {
 		match lower_key(e.key) {
-			`a` { c.move_cursor(line_start(c.text, c.cursor), e.shift) }
-			`e` { c.move_cursor(line_end(c.text, c.cursor), e.shift) }
+			`a` { c.move_cursor(line_start(c.get_text(), c.cursor), e.shift) }
+			`e` { c.move_cursor(line_end(c.get_text(), c.cursor), e.shift) }
 			`z` {
 				if e.shift { c.redo() } else { c.undo() }
 			}
@@ -735,44 +789,44 @@ fn (mut c Ctl) editor_key(e Event, mut app App) bool {
 			`x` {
 				a, b := c.selection()
 				if b > a && !c.secret {
-					app.clipboard_set(c.text[a..b])
+					app.clipboard_set(c.get_text()[a..b])
 					c.replace_selection('')
 				}
 			}
 			int(Key.backspace) {
 				if c.anchor < 0 || c.anchor == c.cursor {
-					c.anchor = word_back(c.text, c.cursor, false)
+					c.anchor = word_back(c.get_text(), c.cursor, false)
 				}
 				c.replace_selection('')
 			}
 			`k` {
-				c.replace_range(c.cursor, if c.cursor == line_end(c.text, c.cursor) {
-					min(c.text.len, c.cursor + 1)
+				c.replace_range(c.cursor, if c.cursor == line_end(c.get_text(), c.cursor) {
+					min(c.get_text().len, c.cursor + 1)
 				} else {
-					line_end(c.text, c.cursor)
+					line_end(c.get_text(), c.cursor)
 				}, '')
 			}
-			`u` { c.replace_range(line_start(c.text, c.cursor), c.cursor, '') }
+			`u` { c.replace_range(line_start(c.get_text(), c.cursor), c.cursor, '') }
 			else { return false }
 		}
 		return true
 	}
 	match e.key {
-		int(Key.left) { c.move_cursor(prev_char(c.text, c.cursor), e.shift) }
-		int(Key.right) { c.move_cursor(next_char(c.text, c.cursor), e.shift) }
-		int(Key.home) { c.move_cursor(line_start(c.text, c.cursor), e.shift) }
-		int(Key.end) { c.move_cursor(line_end(c.text, c.cursor), e.shift) }
+		int(Key.left) { c.move_cursor(prev_char(c.get_text(), c.cursor), e.shift) }
+		int(Key.right) { c.move_cursor(next_char(c.get_text(), c.cursor), e.shift) }
+		int(Key.home) { c.move_cursor(line_start(c.get_text(), c.cursor), e.shift) }
+		int(Key.end) { c.move_cursor(line_end(c.get_text(), c.cursor), e.shift) }
 		int(Key.up) { c.vertical_move(-1, e.shift) }
 		int(Key.down) { c.vertical_move(1, e.shift) }
 		int(Key.page_up) { c.vertical_move(-max(1, c.editor_height() - 2), e.shift) }
 		int(Key.page_down) { c.vertical_move(max(1, c.editor_height() - 2), e.shift) }
 		int(Key.backspace) {
 			a, b := c.selection()
-			c.replace_range(if a == b { prev_char(c.text, c.cursor) } else { a }, b, '')
+			c.replace_range(if a == b { prev_char(c.get_text(), c.cursor) } else { a }, b, '')
 		}
 		int(Key.delete) {
 			a, b := c.selection()
-			c.replace_range(a, if a == b { next_char(c.text, c.cursor) } else { b }, '')
+			c.replace_range(a, if a == b { next_char(c.get_text(), c.cursor) } else { b }, '')
 		}
 		int(Key.enter) {
 			if c.kind == .entry {
@@ -831,11 +885,11 @@ fn (mut c Ctl) editor_mouse(e Event, mut app App) {
 		if e.pressed && e.button == .left { c.count_click(e, app.now()) }
 		match c.click_count {
 			2 {
-				start, end := word_bounds(c.text, at)
+				start, end := word_bounds(c.get_text(), at)
 				c.select_bounds(start, end)
 			}
 			3 {
-				start, end := line_bounds(c.text, at)
+				start, end := line_bounds(c.get_text(), at)
 				c.select_bounds(start, end)
 			}
 			else {

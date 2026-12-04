@@ -294,7 +294,7 @@ fn paint_palette(mut c vtk.Ctl, mut screen vtk.Screen) {
 
 fn update(mut drawing Drawing) {
 	name := if drawing.path == '' { '[Untitled]' } else { os.file_name(drawing.path) }
-	drawing.window.text = name + (if drawing.dirty() { ' *' } else { '' }) + ' - ${app_info.name}'
+	drawing.window.set_text(name + (if drawing.dirty() { ' *' } else { '' }) + ' - ${app_info.name}')
 	drawing.mode_picker.set_value(int(drawing.mode), notify: false)
 	drawing.tool_picker.set_value(int(drawing.tool), notify: false)
 	drawing.fill_toggle.hidden = !drawing.tool.closed_shape()
@@ -305,12 +305,12 @@ fn update(mut drawing Drawing) {
 	custom := drawing.tool in [.polygon, .star]
 	drawing.corner_label.hidden = !custom
 	drawing.corners.hidden = !custom
-	drawing.corner_label.text = if drawing.tool == .star { 'Points' } else { 'Sides' }
+	drawing.corner_label.set_text(if drawing.tool == .star { 'Points' } else { 'Sides' })
 	drawing.corners.set_value(if drawing.tool == .star { drawing.tips } else { drawing.sides }, notify: false)
 	glyph := if drawing.ink.glyph == ` ` { 'Space' } else { drawing.ink.glyph_text() }
-	drawing.glyph_button.text = 'Char ${glyph}'
-	drawing.fg_button.text = 'FG #${drawing.ink.fg:06x}'
-	drawing.bg_button.text = 'BG #${drawing.ink.bg:06x}'
+	drawing.glyph_button.set_text('Char ${glyph}')
+	drawing.fg_button.set_text('FG #${drawing.ink.fg:06x}')
+	drawing.bg_button.set_text('BG #${drawing.ink.bg:06x}')
 	drawing.fg_button.set_value(int(!drawing.edit_bg), notify: false)
 	drawing.bg_button.set_value(int(drawing.edit_bg), notify: false)
 	for i, mut item in drawing.pencil_mode_items {
@@ -323,7 +323,7 @@ fn update(mut drawing Drawing) {
 			else { false }
 		}
 		mark := if checked { 'x' } else { ' ' }
-		item.text = '[${mark}] ${command.label}'
+		item.set_text('[${mark}] ${command.label}')
 	}
 	drawing.sync_layer_panel()
 	update_status(mut drawing)
@@ -346,7 +346,7 @@ fn update_status(mut drawing Drawing) {
 	layer := drawing.layers[drawing.active_layer_index()]
 	visibility := if layer.visible { '' } else { ' (hidden)' }
 	scope := if drawing.active_layer_only { ' (solo)' } else { '' }
-	drawing.status.text = '${mode} | ${drawing.page.width}x${drawing.page.height}${position}${coordinates} | ${layer.name}${visibility}${scope} | Palette ${target}'
+	drawing.status.set_text('${mode} | ${drawing.page.width}x${drawing.page.height}${position}${coordinates} | ${layer.name}${visibility}${scope} | Palette ${target}')
 }
 
 fn ruler_leave(mut c vtk.Ctl, mut _ vtk.App) {

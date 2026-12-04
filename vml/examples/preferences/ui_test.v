@@ -32,12 +32,12 @@ fn test_preferences_show_current_settings_and_apply_each_theme() {
 	}
 	assert app.get_desktop_count() == 4
 	assert !app.mouse_cursor.enabled && !app.title_gradient
-	assert status.text == 'Preferences applied to this session.'
+	assert status.get_text() == 'Preferences applied to this session.'
 	defaults.fire()
 	assert theme.get_value() == 0 && desktops.get_value() == 1
 	assert cursor.get_value() == 0 && gradient.get_value() == 0
 	assert app.theme == vtk.theme_preset(.wineight) && app.get_desktop_count() == 4
-	assert status.text == 'Defaults selected; press Apply.'
+	assert status.get_text() == 'Defaults selected; press Apply.'
 	apply.fire()
 	assert app.theme == vtk.theme_default() && app.get_desktop_count() == 1
 }

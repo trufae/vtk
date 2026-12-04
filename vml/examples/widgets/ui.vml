@@ -38,7 +38,7 @@ Window title="VML widgets" width=76 height=23 dismissable {
 			Split title=Data share=300 {
 				Tree $topics expand scrollbar
 					changed={fn [mut status] (mut tree vtk.Ctl, mut _ vtk.App) {
-						if node := tree.tree_selection() { status.set_text('Tree: ${node.text}') }
+						if node := tree.tree_selection() { status.set_text('Tree: ${node.get_text()}') }
 					}} {
 					-{
 						root := topics.tree_add(none, 'VTK') or { panic('could not add the VTK root') }
@@ -67,7 +67,7 @@ Window title="VML widgets" width=76 height=23 dismissable {
 				}
 				DatePicker $calendar initial={today()}
 					changed={fn [mut status] (mut picker vtk.Ctl, mut _ vtk.App) {
-						status.set_text('Selected date: ${picker.text}')
+						status.set_text('Selected date: ${picker.get_text()}')
 					}};
 				Label text="Arrows select a date; Page Up/Down change the month.";
 			}

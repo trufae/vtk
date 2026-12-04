@@ -32,7 +32,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 				blocked := i == 0 || desktop_locked || (i == 1 && scope == .application)
 				app.set_focus(w.kids[0])
 				app.dispatch(Event{key: int(`x`)})
-				assert (w.kids[0].text == '') == blocked
+				assert (w.kids[0].get_text() == '') == blocked
 			}
 			for trigger in [
 				Event{kind: .mouse, button: .left, pressed: true, x: 1, y: app.bar_y()},
@@ -53,7 +53,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 			if !desktop_locked {
 				assert app.get_active_desktop() == 2
 				app.dispatch(Event{kind: .paste, text: 'remote input'})
-				assert (remote.kids[0].text == '') == (scope == .application)
+				assert (remote.kids[0].get_text() == '') == (scope == .application)
 				app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: remote.x, y: remote.y})
 				assert app.get_active_desktop() == if scope == .application { 1 } else { 2 }
 			}
@@ -68,7 +68,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 		assert app.switch_desktop(1)
 		app.set_focus(owner_field)
 		app.dispatch(Event{key: int(`x`)})
-		assert owner_field.text == 'x'
+		assert owner_field.get_text() == 'x'
 	}
 }
 
@@ -146,7 +146,7 @@ fn check_settings_modality(mut app App) {
 		app.dispatch(Event{ key: int(`x`) })
 		app.focus = w.kids[0]
 		app.dispatch(Event{ kind: .paste, text: 'paste' })
-		assert w.kids[0].text == 'unchanged'
+		assert w.kids[0].get_text() == 'unchanged'
 		app.drag = w.kids[0]
 		app.dispatch(Event{ kind: .mouse, x: w.x, y: w.y, button: .left, pressed: true, motion: true })
 		assert app.drag == none && same_ctl((app.focus or { panic('expected focus') }).owner_window(), settings)
@@ -198,7 +198,7 @@ fn test_settings_blocks_existing_new_windows_and_stale_input() {
 	assert same_ctl(app.focus, second)
 	app.set_focus(first)
 	app.dispatch(Event{ key: int(`x`) })
-	assert first.text == 'unchangedx'
+	assert first.get_text() == 'unchangedx'
 }
 
 fn check_settings_bar_position(mut app App) {
@@ -280,7 +280,7 @@ fn check_settings_wheel_lines(mut app App) {
 	fields := form.kids.filter(it.kind == .grid)[0]
 	mut option := fields.kids.filter(it.kind == .entry && it.row == 2)[0]
 	buttons := body.kids.last().kids
-	assert option.text == '1'
+	assert option.get_text() == '1'
 	option.set_text('4')
 	buttons[0].fire() // Apply
 	assert app.wheel_lines == 4
@@ -294,7 +294,7 @@ fn check_settings_wheel_lines(mut app App) {
 	loaded.settings_load() or { panic(err) }
 	assert loaded.wheel_lines == 4
 	buttons[2].fire() // Reset
-	assert app.wheel_lines == 1 && option.text == '1' && !app.settings_saved()
+	assert app.wheel_lines == 1 && option.get_text() == '1' && !app.settings_saved()
 	app.close(mut settings)
 }
 

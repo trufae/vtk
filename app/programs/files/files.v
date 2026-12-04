@@ -805,7 +805,7 @@ fn choose_sort(mut c vtk.Ctl, mut _ vtk.App) {
 
 fn path_submitted(mut c vtk.Ctl, mut app vtk.App) {
 	mut p := pane_from(c) or { return }
-	text := os.expand_tilde_to_home(p.path_field.text)
+	text := os.expand_tilde_to_home(p.path_field.get_text())
 	if text == '' {
 		app.set_focus(p.path_field)
 		return

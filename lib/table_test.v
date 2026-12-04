@@ -325,7 +325,7 @@ fn test_table_editor_rejects_without_losing_the_draft_then_cancel_restores_focus
 		assert input.kind == .entry
 		input.set_text('reject')
 		app.dispatch(Event{key: int(Key.enter)})
-		assert input.text == 'reject' && !(app.top_window() or { panic('expected a window') }).closed
+		assert input.get_text() == 'reject' && !(app.top_window() or { panic('expected a window') }).closed
 		app.dispatch(Event{key: int(Key.escape)})
 	})
 	grid.table_begin_edit()
@@ -347,7 +347,7 @@ fn test_table_editor_rejects_a_draft_when_its_header_is_removed() {
 		input.set_text('draft')
 		app.dispatch(Event{key: int(Key.enter)})
 		draft := input.context[TableEditor]() or { panic('expected an open draft') }
-		assert draft.message.text == 'Column was removed'
+		assert draft.message.get_text() == 'Column was removed'
 		app.dispatch(Event{key: int(Key.escape)})
 	})
 	grid.table_begin_edit()

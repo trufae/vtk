@@ -39,7 +39,7 @@ fn swatch_color(mut c vtk.Ctl, mut app vtk.App) {
 	i := int(c.data)
 	if rgb := app.color_pick(window, 'Swatch ${i + 1}', form.colors[i]) {
 		form.colors[i] = rgb
-		c.text = '#${rgb:06x}'
+		c.set_text('#${rgb:06x}')
 		app.invalidate()
 	}
 }
@@ -55,7 +55,7 @@ fn choose_palette(mut c vtk.Ctl, mut app vtk.App) {
 	}
 	form.colors = colors.clone()
 	for i, mut tile in form.tiles {
-		tile.text = '#${form.colors[i]:06x}'
+		tile.set_text('#${form.colors[i]:06x}')
 	}
 	app.invalidate()
 }

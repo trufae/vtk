@@ -232,7 +232,7 @@ pub fn (mut app App) prompt_for(owner ?&Ctl, title string, text string, initial 
 	app.set_default_button(mut w, ok)
 	app.set_focus(field)
 	accepted := app.modal_for(mut w, owner) == 1
-	result := field.text
+	result := field.get_text()
 	app.destroy_ctl(mut w)
 	if !accepted { return none }
 	return result
@@ -282,7 +282,7 @@ fn list_accept(mut c Ctl, mut app App) {
 
 fn list_filter(mut c Ctl, mut _ App) {
 	mut list := c.link or { return }
-	words := c.text.to_lower().fields()
+	words := c.get_text().to_lower().fields()
 	mut selection := ?&Ctl(none)
 	for mut node in list.kids {
 		text := node.text.to_lower()
@@ -356,16 +356,20 @@ pub fn (mut app App) emoji_pick(owner ?&Ctl) ?string {
 pub fn (mut app App) history_for(owner ?&Ctl, mut editor Ctl) {
 	if !app.can_own_dialog(owner) || !app.can_access(&editor) { return }
 	editor.end_edit_group()
+	edit := editor.edit or {
+		app.notify('No edit history', 1500)
+		return
+	}
 	mut labels := []string{}
 	mut steps := []int{}
-	for i := editor.edit.undo.len - 1; i >= 0 && labels.len < 128; i-- {
-		change := editor.edit.undo[i]
-		steps << -(editor.edit.undo.len - i)
+	for i := edit.undo.len - 1; i >= 0 && labels.len < 128; i-- {
+		change := edit.undo[i]
+		steps << -(edit.undo.len - i)
 		labels << 'Undo ${-steps.last()}: ' + history_label(change)
 	}
-	for i := editor.edit.redo.len - 1; i >= 0 && labels.len < 256; i-- {
-		change := editor.edit.redo[i]
-		steps << editor.edit.redo.len - i
+	for i := edit.redo.len - 1; i >= 0 && labels.len < 256; i-- {
+		change := edit.redo[i]
+		steps << edit.redo.len - i
 		labels << 'Redo ${steps.last()}: ' + history_label(change)
 	}
 	if labels.len == 0 {

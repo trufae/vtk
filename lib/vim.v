@@ -45,16 +45,16 @@ fn apply_vim(mut c Ctl, enabled bool) {
 fn (mut c Ctl) vim_select() {
 	if c.vim.visual_start < 0 { return }
 	if c.vim.mode == .visual_line {
-		c.anchor = line_start(c.text, min(c.vim.visual_start, c.vim.visual_head))
-		c.cursor = min(c.text.len, line_end(c.text, max(c.vim.visual_start, c.vim.visual_head)) + 1)
+		c.anchor = line_start(c.get_text(), min(c.vim.visual_start, c.vim.visual_head))
+		c.cursor = min(c.get_text().len, line_end(c.get_text(), max(c.vim.visual_start, c.vim.visual_head)) + 1)
 	} else {
 		c.anchor = min(c.vim.visual_start, c.vim.visual_head)
-		c.cursor = next_char(c.text, max(c.vim.visual_start, c.vim.visual_head))
+		c.cursor = next_char(c.get_text(), max(c.vim.visual_start, c.vim.visual_head))
 	}
 }
 
 fn (mut c Ctl) vim_insert(at int) {
-	c.cursor = clamp(at, 0, c.text.len)
+	c.cursor = clamp(at, 0, c.get_text().len)
 	c.anchor = -1
 	c.vim.mode = .insert
 	c.vim.pending = 0
@@ -63,7 +63,7 @@ fn (mut c Ctl) vim_insert(at int) {
 
 fn (mut c Ctl) vim_copy_range(a int, b int, linewise bool, mut app App) {
 	if c.secret { return }
-	text := c.text[a..b]
+	text := c.get_text()[a..b]
 	app.clipboard_set(if linewise && !text.ends_with('\n') { text + '\n' } else { text })
 	c.vim.line_clipboard = linewise
 }
@@ -96,35 +96,35 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 			int(`u`), int(Key.backspace), int(`y`), int(`t`)] {
 			c.end_edit_group()
 			match e.key {
-				`a` { c.move_cursor(line_start(c.text, c.cursor), false) }
-				`e` { c.move_cursor(line_end(c.text, c.cursor), false) }
+				`a` { c.move_cursor(line_start(c.get_text(), c.cursor), false) }
+				`e` { c.move_cursor(line_end(c.get_text(), c.cursor), false) }
 				`p` { c.vertical_move(-1, false) }
 				`n` { c.vertical_move(1, false) }
-				`d` { c.replace_range(c.cursor, next_char(c.text, c.cursor), '') }
-				`h` { c.replace_range(prev_char(c.text, c.cursor), c.cursor, '') }
+				`d` { c.replace_range(c.cursor, next_char(c.get_text(), c.cursor), '') }
+				`h` { c.replace_range(prev_char(c.get_text(), c.cursor), c.cursor, '') }
 				`y` {
 					c.replace_selection(app.clipboard)
 					c.vim.kill = false
 				}
 				`t` {
-					b := if c.cursor == c.text.len { prev_char(c.text, c.cursor) } else { c.cursor }
-					a, end := prev_char(c.text, b), next_char(c.text, b)
-					if a < b && b < c.text.len && c.text[a] != `\n` && c.text[b] != `\n` {
-						c.replace_range(a, end, c.text[b..end] + c.text[a..b])
+					b := if c.cursor == c.get_text().len { prev_char(c.get_text(), c.cursor) } else { c.cursor }
+					a, end := prev_char(c.get_text(), b), next_char(c.get_text(), b)
+					if a < b && b < c.get_text().len && c.get_text()[a] != `\n` && c.get_text()[b] != `\n` {
+						c.replace_range(a, end, c.get_text()[b..end] + c.get_text()[a..b])
 					}
 				}
 				else {
 					mut a, mut b := c.cursor, c.cursor
 					if e.key == `k` {
-						b = line_end(c.text, c.cursor)
-						if b == a { b = min(c.text.len, b + 1) }
+						b = line_end(c.get_text(), c.cursor)
+						if b == a { b = min(c.get_text().len, b + 1) }
 					} else if e.key == `u` {
-						a = line_start(c.text, c.cursor)
+						a = line_start(c.get_text(), c.cursor)
 					} else {
-						a = word_back(c.text, c.cursor, false)
+						a = word_back(c.get_text(), c.cursor, false)
 					}
 					if !c.readonly && b > a {
-						cut := c.text[a..b]
+						cut := c.get_text()[a..b]
 						app.clipboard_set(if c.vim.kill {
 							if a < c.cursor { cut + app.clipboard } else { app.clipboard + cut }
 						} else {
@@ -140,7 +140,7 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 		}
 		if e.key >= 0x110000 || e.key == int(Key.tab) {
 			c.end_edit_group()
-		} else if !c.edit.grouping {
+		} else {
 			c.begin_edit_group()
 		}
 		return false
@@ -184,19 +184,19 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 	}
 	mut moved := true
 	match e.key {
-		`h`, int(Key.left) { c.cursor = prev_char(c.text, c.cursor) }
-		`l`, int(Key.right) { c.cursor = next_char(c.text, c.cursor) }
+		`h`, int(Key.left) { c.cursor = prev_char(c.get_text(), c.cursor) }
+		`l`, int(Key.right) { c.cursor = next_char(c.get_text(), c.cursor) }
 		`j`, int(Key.down) { c.vertical_move(1, false) }
 		`k`, int(Key.up) { c.vertical_move(-1, false) }
-		`w`, `W` { c.cursor = word_forward(c.text, c.cursor, e.key == `W`) }
-		`b`, `B` { c.cursor = word_back(c.text, c.cursor, e.key == `B`) }
-		`0`, int(Key.home) { c.cursor = line_start(c.text, c.cursor) }
+		`w`, `W` { c.cursor = word_forward(c.get_text(), c.cursor, e.key == `W`) }
+		`b`, `B` { c.cursor = word_back(c.get_text(), c.cursor, e.key == `B`) }
+		`0`, int(Key.home) { c.cursor = line_start(c.get_text(), c.cursor) }
 		`^` {
-			c.cursor = line_start(c.text, c.cursor)
-			for c.cursor < c.text.len && c.text[c.cursor] in [u8(` `), u8(`\t`)] { c.cursor++ }
+			c.cursor = line_start(c.get_text(), c.cursor)
+			for c.cursor < c.get_text().len && c.get_text()[c.cursor] in [u8(` `), u8(`\t`)] { c.cursor++ }
 		}
-		`$`, int(Key.end) { c.cursor = line_end(c.text, c.cursor) }
-		`G` { c.cursor = line_start(c.text, c.text.len) }
+		`$`, int(Key.end) { c.cursor = line_end(c.get_text(), c.cursor) }
+		`G` { c.cursor = line_start(c.get_text(), c.get_text().len) }
 		`g` {
 			if c.vim.pending == `g` {
 				c.cursor = 0
@@ -210,11 +210,11 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 	}
 	if moved {
 		if c.vim.pending in [int(`d`), int(`c`), int(`y`)] {
-			if c.vim.pending == `c` && e.key in [int(`w`), int(`W`)] && word_class(c.text, c.vim.visual_head, e.key == `W`) != 0 {
+			if c.vim.pending == `c` && e.key in [int(`w`), int(`W`)] && word_class(c.get_text(), c.vim.visual_head, e.key == `W`) != 0 {
 				c.cursor = c.vim.visual_head
-				class := word_class(c.text, c.cursor, e.key == `W`)
-				for c.cursor < c.text.len && word_class(c.text, c.cursor, e.key == `W`) == class {
-					c.cursor = next_char(c.text, c.cursor)
+				class := word_class(c.get_text(), c.cursor, e.key == `W`)
+				for c.cursor < c.get_text().len && word_class(c.get_text(), c.cursor, e.key == `W`) == class {
+					c.cursor = next_char(c.get_text(), c.cursor)
 				}
 			}
 			end, start := max(c.cursor, c.vim.visual_head), min(c.cursor, c.vim.visual_head)
@@ -237,15 +237,15 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 	}
 	match e.key {
 		`i` { c.vim_insert(c.cursor) }
-		`a` { c.vim_insert(next_char(c.text, c.cursor)) }
-		`I` { c.vim_insert(line_start(c.text, c.cursor)) }
-		`A` { c.vim_insert(line_end(c.text, c.cursor)) }
+		`a` { c.vim_insert(next_char(c.get_text(), c.cursor)) }
+		`I` { c.vim_insert(line_start(c.get_text(), c.cursor)) }
+		`A` { c.vim_insert(line_end(c.get_text(), c.cursor)) }
 		`o`, `O` {
 			c.begin_edit_group()
 			at := if e.key == `O` {
-				line_start(c.text, c.cursor)
+				line_start(c.get_text(), c.cursor)
 			} else {
-				line_end(c.text, c.cursor)
+				line_end(c.get_text(), c.cursor)
 			}
 			if c.replace_range(at, at, '\n') {
 				c.vim.mode = .insert
@@ -254,16 +254,16 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 		}
 		`u` { c.undo() }
 		`x` {
-			end := next_char(c.text, c.cursor)
+			end := next_char(c.get_text(), c.cursor)
 			if !c.readonly && end > c.cursor { c.vim_copy_range(c.cursor, end, false, mut app) }
 			c.replace_range(c.cursor, end, '')
 		}
 		`J` {
-			a := line_end(c.text, c.cursor)
-			if a < c.text.len {
+			a := line_end(c.get_text(), c.cursor)
+			if a < c.get_text().len {
 				mut b := a + 1
-				for b < c.text.len && c.text[b] in [u8(` `), u8(`\t`)] { b++ }
-				c.replace_range(a, b, if a > 0 && c.text[a - 1] !in [u8(` `), u8(`\t`)] && b < c.text.len && c.text[b] != `\n` {
+				for b < c.get_text().len && c.get_text()[b] in [u8(` `), u8(`\t`)] { b++ }
+				c.replace_range(a, b, if a > 0 && c.get_text()[a - 1] !in [u8(` `), u8(`\t`)] && b < c.get_text().len && c.get_text()[b] != `\n` {
 					' '
 				} else {
 					''
@@ -272,7 +272,7 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 		}
 		`d`, `y`, `c` {
 			if c.vim.pending == e.key {
-				a, b := line_start(c.text, c.cursor), min(c.text.len, line_end(c.text, c.cursor) + 1)
+				a, b := line_start(c.get_text(), c.cursor), min(c.get_text().len, line_end(c.get_text(), c.cursor) + 1)
 				c.vim_copy_range(a, b, true, mut app)
 				if e.key != `y` {
 					if e.key == `c` { c.begin_edit_group() }
@@ -286,15 +286,15 @@ fn (mut c Ctl) vim_key(e Event, mut app App) bool {
 			}
 		}
 		`p`, `P` {
-			mut at := if e.key == `P` { c.cursor } else { next_char(c.text, c.cursor) }
+			mut at := if e.key == `P` { c.cursor } else { next_char(c.get_text(), c.cursor) }
 			mut text := app.clipboard
 			if c.vim.line_clipboard {
 				at = if e.key == `P` {
-					line_start(c.text, c.cursor)
+					line_start(c.get_text(), c.cursor)
 				} else {
-					min(c.text.len, line_end(c.text, c.cursor) + 1)
+					min(c.get_text().len, line_end(c.get_text(), c.cursor) + 1)
 				}
-				if e.key == `p` && c.text.len > 0 && at == c.text.len && !c.text.ends_with('\n') {
+				if e.key == `p` && c.get_text().len > 0 && at == c.get_text().len && !c.get_text().ends_with('\n') {
 					text = '\n' + text
 				}
 			}

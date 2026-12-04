@@ -93,7 +93,6 @@ pub:
 	kind          Kind
 pub mut:
 	link          ?&Ctl
-	text          string
 	text_align    TextAlign
 	padding       Insets
 	changed       ?Callback
@@ -155,7 +154,9 @@ pub mut:
 	chart         Chart
 mut:
 	value         int
-	edit          &Edit = &Edit{}
+	text          string
+	edit          ?&Edit
+	edit_revision u64
 	callback_context ?ControlContext
 	prepare_submenu ?Callback
 	menu_shortcut string
@@ -231,7 +232,7 @@ fn new_ctl(kind Kind) &Ctl {
 
 // Format the control without following its parent, children or owning app.
 pub fn (c &Ctl) str() string {
-	return 'Ctl{kind: ${c.kind}, text: ${c.text}}'
+	return 'Ctl{kind: ${c.kind}, text: ${c.get_text()}}'
 }
 
 // set_context attaches shared callback state by reference.
@@ -363,28 +364,33 @@ pub fn (c &Ctl) owner_window() ?&Ctl {
 	return node
 }
 
-pub fn (mut c Ctl) set_text(text string) {
-	c.edit.reset(text)
-	c.load_text(text)
+@[inline]
+pub fn (c &Ctl) get_text() string {
+	if edit := c.edit { return edit.text }
+	return c.text
 }
 
-fn (mut c Ctl) load_text(text string) {
-	cursor := boundary(text, clamp(c.cursor, 0, text.len))
-	changed := c.text != text || cursor != c.cursor || (c.anchor >= 0 && c.anchor != c.cursor)
-	mut paint_only := c.kind in [.entry, .multiline, .markdown]
-	if changed && c.kind == .label {
-		old_width, old_height := label_size(c.text)
-		new_width, new_height := label_size(text)
-		paint_only = old_width == new_width && old_height == new_height
+// set_text loads text without firing changed. For an editor this resets the
+// buffer's undo history. Use replace_range or replace_selection for an edit.
+pub fn (mut c Ctl) set_text(text string) {
+	if c.destroyed { return }
+	if mut edit := c.edit {
+		edit.reset(text)
+		c.sync_edit_view()
+		return
 	}
-	if cache := c.editor_cache {
-		if !text.starts_with(cache.key.text) { c.editor_cache = none }
-	}
+	old := c.text
+	if old == text { return }
 	c.text = text
-	c.cursor = cursor
-	c.anchor = -1
-	if !changed { return }
-	if paint_only { c.invalidate_paint() } else { c.invalidate() }
+	if c.kind == .label {
+		old_width, old_height := label_size(old)
+		new_width, new_height := label_size(text)
+		if old_width == new_width && old_height == new_height {
+			c.invalidate_paint()
+			return
+		}
+	}
+	c.invalidate()
 }
 
 // root resolves ownership dynamically so entire subtrees can be reparented.
@@ -513,6 +519,8 @@ mut:
 	event_index      int
 	terminals        []&Ctl
 	spinners         []&Ctl
+	// Apps track editor views so shared buffers never retain windows.
+	editors          []&Ctl
 	sources_dirty    bool = true
 	last_clock       i64
 	last_animation   i64

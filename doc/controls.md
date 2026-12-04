@@ -180,8 +180,9 @@ window.add(mut progress)
 progress.set_value(42, notify: false)
 ```
 
-`set_text`, `markdown_mode`, `vim_mode`, item and page additions, scrolling,
-size limits, and tree changes schedule a redraw without firing `changed`.
+`get_text()` reads a control's text. `set_text`, `markdown_mode`, `vim_mode`,
+item and page additions, scrolling, size limits, and tree changes schedule
+a redraw without firing `changed`.
 After assigning public fields on an attached control, call
 `control.invalidate()` to schedule a redraw.
 

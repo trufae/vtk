@@ -51,26 +51,20 @@ fn buffer_open(mut editor Editor, path string, mut app vtk.App) ?&Buffer {
 	return buffer
 }
 
-fn pane_changed(mut c vtk.Ctl, mut app vtk.App) {
+fn pane_changed(mut c vtk.Ctl, mut _ vtk.App) {
 	mut pane := c.context[Pane]() or { return }
-	for mut other in pane.editor.panes {
-		p := other.context[Pane]() or { continue }
-		if other != &c && p.buffer == pane.buffer {
-			other.set_edit(pane.buffer.edit)
-		}
-	}
 	status(mut pane.editor, &c)
-	app.invalidate()
 }
 
 fn status(mut editor Editor, c &vtk.Ctl) {
 	pane := c.context[Pane]() or { return }
-	line := c.text[..vtk.clamp(c.cursor, 0, c.text.len)].count('\n') + 1
-	editor.status.text = '${c.vim.mode} | ${line} | ${if pane.buffer.path == '' {
+	text := c.get_text()
+	line := text[..vtk.clamp(c.caret_position(), 0, text.len)].count('\n') + 1
+	editor.status.set_text('${c.vim.mode} | ${line} | ${if pane.buffer.path == '' {
 		'[No Name]'
 	} else {
 		pane.buffer.path
-	}}${if c.text != pane.buffer.saved { ' [+]' } else { '' }} | :help'
+	}}${if text != pane.buffer.saved { ' [+]' } else { '' }} | :help')
 }
 
 fn write_buffer(mut c vtk.Ctl, path string, force bool, mut app vtk.App) bool {
@@ -85,12 +79,12 @@ fn write_buffer(mut c vtk.Ctl, path string, force bool, mut app vtk.App) bool {
 		return false
 	}
 	c.end_edit_group()
-	vtk.save_atomic(name, c.text) or {
+	vtk.save_atomic(name, c.get_text()) or {
 		app.notify(err.msg(), 3000)
 		return false
 	}
 	pane.buffer.path = name
-	pane.buffer.saved = c.text
+	pane.buffer.saved = c.get_text()
 	status(mut pane.editor, &c)
 	app.notify('Written ${name}', 1500)
 	return true
@@ -137,7 +131,7 @@ fn close_pane(mut c vtk.Ctl, force bool, mut app vtk.App) bool {
 		other := ctl.context[Pane]() or { continue }
 		if other.buffer == pane.buffer { refs++ }
 	}
-	if !force && refs == 1 && c.text != pane.buffer.saved {
+	if !force && refs == 1 && c.get_text() != pane.buffer.saved {
 		app.notify('Unsaved changes; use :w or :q!', 2500)
 		return false
 	}
@@ -161,13 +155,14 @@ fn search(mut c vtk.Ctl, backward bool, mut app vtk.App) {
 	mut pane := c.context[Pane]() or { return }
 	query := pane.editor.search
 	if query == '' { return }
+	text, cursor := c.get_text(), c.caret_position()
 	mut hit := -1
 	if backward {
-		hit = c.text[..c.cursor].last_index(query) or { c.text.last_index(query) or { -1 } }
+		hit = text[..cursor].last_index(query) or { text.last_index(query) or { -1 } }
 	} else {
-		start := vtk.clamp(c.cursor + 1, 0, c.text.len)
-		rel := c.text[start..].index(query) or { -1 }
-		hit = if rel >= 0 { start + rel } else { c.text.index(query) or { -1 } }
+		start := vtk.clamp(cursor + 1, 0, text.len)
+		rel := text[start..].index(query) or { -1 }
+		hit = if rel >= 0 { start + rel } else { text.index(query) or { -1 } }
 	}
 	if hit >= 0 {
 		c.cursor = hit
@@ -200,7 +195,7 @@ fn command(mut c vtk.Ctl, source string, mut app vtk.App) {
 			split_pane(mut c, name in ['vs', 'vsplit', 'vnew'], arg, name in ['new', 'vnew'], mut app)
 		}
 		'e', 'edit', 'o', 'open', 'b', 'buffer', 'bn', 'bnext', 'bp', 'bprevious' {
-			if !force && c.text != pane.buffer.saved {
+			if !force && c.get_text() != pane.buffer.saved {
 				app.notify('Unsaved changes; use :w or :e!', 2500)
 				return
 			}
@@ -264,8 +259,8 @@ fn command(mut c vtk.Ctl, source string, mut app vtk.App) {
 		else {
 			if name.int() > 0 {
 				mut line, mut at := 1, 0
-				for at < c.text.len && line < name.int() {
-					if c.text[at] == `\n` { line++ }
+				for at < c.get_text().len && line < name.int() {
+					if c.get_text()[at] == `\n` { line++ }
 					at++
 				}
 				c.cursor = at

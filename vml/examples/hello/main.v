@@ -4,7 +4,7 @@ import vtk
 
 fn say_hello(mut button vtk.Ctl, mut app vtk.App) {
 	name := button.link or { return }
-	app.notify('Hello, ${name.text}!', 2000)
+	app.notify('Hello, ${name.get_text()}!', 2000)
 }
 
 fn run_progress(mut button vtk.Ctl, mut app vtk.App) {

@@ -150,7 +150,7 @@ fn export_format_changed(mut c vtk.Ctl, mut _ vtk.App) {
 	form.ansi.disabled = format != .text
 	form.header.disabled = format != .text
 	form.utf8.disabled = format == .dos
-	form.hint.text = if format == .dos { 'Raw CP437 + VGA color byte per cell.' } else { '' }
+	form.hint.set_text(if format == .dos { 'Raw CP437 + VGA color byte per cell.' } else { '' })
 }
 
 fn export_options(drawing &Drawing, title string, mut app vtk.App) ?ExportOptions {

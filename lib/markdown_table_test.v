@@ -31,7 +31,7 @@ fn test_markdown_tables_render_alignment_inline_styles_and_source_spans() {
 		}
 	}
 	assert markdown_row_text(rows[3]).ends_with(' 42 │')
-	assert c.text == source
+	assert c.get_text() == source
 	c.markdown_mode(.source_read)
 	assert !c.markdown_rows().any(markdown_row_text(it).contains('┌'))
 }
@@ -65,13 +65,13 @@ fn test_tables_wrap_cells_on_resize_and_keep_mouse_selection_on_source() {
 	}
 	assert target_row >= 0
 	c.editor_mouse(Event{ kind: .mouse, button: .left, pressed: true, x: c.x + target_col, y: c.y + target_row }, mut app)
-	assert c.text[c.cursor..].starts_with('é')
+	assert c.get_text()[c.cursor..].starts_with('é')
 	assert c.caret_row(rows) == target_row
 	c.anchor = 0
-	c.cursor = c.text.len
+	c.cursor = c.get_text().len
 	app.set_focus(c)
 	assert app.copy_focus()
-	assert app.clipboard_text() == c.text
+	assert app.clipboard_text() == c.get_text()
 }
 
 fn test_fences_indentation_streaming_and_invalid_tables_stay_literal() {
@@ -87,7 +87,7 @@ fn test_fences_indentation_streaming_and_invalid_tables_stay_literal() {
 	assert markdown_row_text(c.markdown_rows().last()) == 'After'
 	c.set_text('| A | B |\n| --- | --- |\n| 1 |')
 	assert c.markdown_rows().any(markdown_row_text(it).contains('1'))
-	assert c.text.ends_with('| 1 |')
+	assert c.get_text().ends_with('| 1 |')
 }
 
 fn test_inline_code_handles_multiple_backticks_and_unfinished_streams() {

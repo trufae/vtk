@@ -66,7 +66,7 @@ fn test_split_drag_is_opt_in_and_resizes_both_orientations_live() {
 						if ascii { '|' } else { '│' }
 					}
 					assert probe.changes == if enabled { delta } else { 0 }
-					assert first.text == 'unsaved draft' && first.cursor == 4 && first.anchor == 1
+					assert first.get_text() == 'unsaved draft' && first.cursor == 4 && first.anchor == 1
 					assert same_ctl(app.focus, first)
 				}
 				split_test_move(mut app, panes, initial + 3, false, false)

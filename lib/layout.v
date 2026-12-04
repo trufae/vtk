@@ -137,7 +137,7 @@ pub fn (mut c Ctl) measure() {
 			mut headers := 2
 			h = 3
 			for page in c.kids {
-				headers += text_width(page.text) + 5
+				headers += text_width(page.get_text()) + 5
 				w = max(w, page.pw + 2)
 				h = max(h, page.ph + 3)
 			}
@@ -170,7 +170,7 @@ pub fn (mut c Ctl) measure() {
 		.slider, .progress { w = 12 }
 		.spin { w = 10 }
 		.combo, .radio {
-			for child in kids { w = max(w, text_width(child.text) + 4) }
+			for child in kids { w = max(w, text_width(child.get_text()) + 4) }
 			w = max(w, 8)
 			if c.kind == .radio { h = kids.len }
 		}
@@ -351,7 +351,7 @@ fn (mut c Ctl) layout(r Rect) {
 				for i, mut page in c.kids {
 					page.hidden = i != c.value
 					page.tab_x = x
-					page.tab_w = min(text_width(page.text) + 4, max(0, c.w - 3))
+					page.tab_w = min(text_width(page.get_text()) + 4, max(0, c.w - 3))
 					x += page.tab_w + 1
 					if !page.hidden { page.layout(Rect{c.x + 1, c.y + 2, c.w - 2, c.h - 3}) }
 				}

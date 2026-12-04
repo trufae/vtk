@@ -88,8 +88,8 @@ fn (mut form FavoritesForm) select(node ?&vtk.Ctl) {
 	form.path.disabled = node == none
 	form.name.set_text(favorite.name)
 	form.path.set_text(favorite.path)
-	form.name.cursor = form.name.text.len
-	form.path.cursor = form.path.text.len
+	form.name.cursor = form.name.get_text().len
+	form.path.cursor = form.path.get_text().len
 }
 
 fn (mut form FavoritesForm) fill(selected int) {
@@ -113,7 +113,7 @@ fn favorite_selected(mut c vtk.Ctl, mut _ vtk.App) {
 fn favorite_edited(mut c vtk.Ctl, mut _ vtk.App) {
 	mut form := c.context[FavoritesForm]() or { return }
 	mut node := form.list.tree_selection() or { return }
-	favorite := vtk.FileFavorite{name: form.name.text.trim_space(), path: form.path.text}
+	favorite := vtk.FileFavorite{name: form.name.get_text().trim_space(), path: form.path.get_text()}
 	form.favorites[node.data] = favorite
 	node.set_text(favorite_label(favorite))
 }

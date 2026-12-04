@@ -193,7 +193,7 @@ fn test_open_and_save_picker_navigate_favorites() ! {
 	file_pick_click(mut app, sidebar, 0)
 	assert save.directory == destination
 	path := os.join_path(destination, 'draft.txt ')
-	assert save.field.text == path
+	assert save.field.get_text() == path
 	app.set_focus(save.field)
 	app.dispatch(Event{kind: .key, key: int(Key.enter)})
 	assert save.result == path

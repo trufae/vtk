@@ -2,7 +2,7 @@ module vtk
 
 fn ownership_changed(mut c Ctl, mut app App) {
 	c.data++
-	app.clipboard_set('${c.value}:${c.text}')
+	app.clipboard_set('${c.value}:${c.get_text()}')
 }
 
 fn test_value_controls_inherit_app_and_notify_only_on_change() {
@@ -107,11 +107,10 @@ fn test_programmatic_text_update_is_drawn_by_the_next_step() {
 	app.step(0)
 	assert !app.dirty
 	assert app.screen.cells[text.y * app.width + text.x].glyph == 'A'
-	text.text = 'Direct'
-	text.invalidate()
-	assert app.dirty
+	text.set_text('Two\nlines')
+	assert app.dirty && text.data == 0
 	app.step(0)
-	assert app.screen.cells[text.y * app.width + text.x].glyph == 'D'
+	assert app.snapshot().contains('lines')
 }
 
 fn test_structural_and_presentation_mutations_invalidate_without_callbacks() {
@@ -161,18 +160,18 @@ fn test_editor_and_markdown_mutations_use_the_owning_app() {
 	w.add(mut text)
 	app.dirty = false
 	assert text.replace_range(0, 1, 'x')
-	assert app.dirty && text.data == 1 && text.text == 'xbc'
+	assert app.dirty && text.data == 1 && text.get_text() == 'xbc'
 	text.anchor = 0
 	text.cursor = 1
 	app.dirty = false
 	assert text.replace_selection('y')
-	assert app.dirty && text.data == 2 && text.text == 'ybc'
+	assert app.dirty && text.data == 2 && text.get_text() == 'ybc'
 	app.dirty = false
 	assert text.undo()
-	assert app.dirty && text.data == 3 && text.text == 'xbc'
+	assert app.dirty && text.data == 3 && text.get_text() == 'xbc'
 	app.dirty = false
 	assert text.redo()
-	assert app.dirty && text.data == 4 && text.text == 'ybc'
+	assert app.dirty && text.data == 4 && text.get_text() == 'ybc'
 	text.detach()
 	app.dirty = false
 	assert text.replace_selection('z')
@@ -185,11 +184,11 @@ fn test_editor_and_markdown_mutations_use_the_owning_app() {
 	w.add(mut task)
 	app.dirty = false
 	assert task.toggle_task(4)
-	assert app.dirty && task.data == 1 && task.text == '- [x] task'
+	assert app.dirty && task.data == 1 && task.get_text() == '- [x] task'
 	task.detach()
 	app.dirty = false
 	assert task.toggle_task(4)
-	assert !app.dirty && task.data == 1 && task.text == '- [ ] task'
+	assert !app.dirty && task.data == 1 && task.get_text() == '- [ ] task'
 }
 
 fn test_context_menus_and_standalone_menus_receive_the_correct_app() {

@@ -193,13 +193,15 @@ fn markdown_align_hit(p MarkdownParagraph, start int, end int, selected bool, le
 // an existing alignment fence. Code blocks and tables are never rewritten.
 pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 	if c.kind != .markdown || c.readonly || align == .none { return false }
+	c.sync_edit_view()
 	start, end := c.selection()
 	selected := start != end
+	text := c.get_text()
 	mut a, mut b := -1, -1
 	mut at := 0
-	for at < c.text.len {
-		p := markdown_paragraph(c.text, at)
-		if markdown_align_eligible(p, selected) && markdown_align_hit(p, start, end, selected, c.text.len) {
+	for at < text.len {
+		p := markdown_paragraph(text, at)
+		if markdown_align_eligible(p, selected) && markdown_align_hit(p, start, end, selected, text.len) {
 			if a < 0 { a = p.start }
 			b = p.end
 		}
@@ -211,12 +213,12 @@ pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 	mut mapped_cursor, mut mapped_anchor := c.cursor, c.anchor
 	at = a
 	for at < b {
-		p := markdown_paragraph(c.text, at)
-		wrap := markdown_align_eligible(p, selected) && (markdown_align_hit(p, start, end, selected, c.text.len)
+		p := markdown_paragraph(text, at)
+		wrap := markdown_align_eligible(p, selected) && (markdown_align_hit(p, start, end, selected, text.len)
 			|| (!selected && p.blank))
 		base := out.len
 		if wrap {
-			content := c.text[p.body_start..p.body_end]
+			content := text[p.body_start..p.body_end]
 			content_end := if content.ends_with('\n') { content.len - 1 } else { content.len }
 			out += fence + '\n'
 			body := out.len
@@ -230,7 +232,7 @@ pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 				mapped_anchor = body + clamp(c.anchor - p.body_start, 0, content_end)
 			}
 		} else {
-			out += c.text[p.start..p.end]
+			out += text[p.start..p.end]
 			if c.cursor >= p.start && c.cursor <= p.end {
 				mapped_cursor = base + c.cursor - p.start
 			}
@@ -244,8 +246,8 @@ pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 	if c.cursor > b { mapped_cursor = c.cursor + delta }
 	if c.anchor > b { mapped_anchor = c.anchor + delta }
 	changed := c.replace_range(a, b, out)
-	c.cursor = clamp(mapped_cursor, 0, c.text.len)
-	c.anchor = if c.anchor < 0 { -1 } else { clamp(mapped_anchor, 0, c.text.len) }
+	c.cursor = clamp(mapped_cursor, 0, c.get_text().len)
+	c.anchor = if c.anchor < 0 { -1 } else { clamp(mapped_anchor, 0, c.get_text().len) }
 	c.scroll_hold = false
 	return changed
 }
@@ -253,10 +255,10 @@ pub fn (mut c Ctl) markdown_align(align MarkdownAlign) bool {
 // markdown_align_at reports the fence that contains a source offset.
 pub fn (c &Ctl) markdown_align_at(at int) MarkdownAlign {
 	mut p := 0
-	for p < c.text.len {
-		paragraph := markdown_paragraph(c.text, p)
+	for p < c.get_text().len {
+		paragraph := markdown_paragraph(c.get_text(), p)
 		if at >= paragraph.start
-			&& (at < paragraph.end || (at == c.text.len && paragraph.end == c.text.len)) {
+			&& (at < paragraph.end || (at == c.get_text().len && paragraph.end == c.get_text().len)) {
 			return paragraph.align
 		}
 		p = paragraph.end

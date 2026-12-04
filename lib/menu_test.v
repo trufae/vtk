@@ -313,14 +313,14 @@ fn test_control_zero_toggles_desktop_start_from_a_focused_control() {
 	app.set_focus(field)
 	mut input := Input{}
 	for e in input.feed('0\x1b[48;6u\x1b[48;5:3u') { app.dispatch(e) }
-	assert field.text == '0' && app.popups.len == 0
+	assert field.get_text() == '0' && app.popups.len == 0
 	app.dispatch(input.feed('\x1b[48;5u')[0])
 	assert app.app_popup != none && app.popup_at_bar
 	app.dispatch(input.feed('\x1b[27;5;48~')[0])
 	assert app.popups.len == 0 && same_ctl(app.focus, field)
 	app.desktop = false
 	app.dispatch(input.feed('\x1b[48;5u')[0])
-	assert app.popups.len == 0 && field.text == '0'
+	assert app.popups.len == 0 && field.get_text() == '0'
 }
 
 fn menu_test_launcher_action(mut _ Ctl, mut app App) { menu_test_launcher(mut app) }
@@ -462,13 +462,13 @@ fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	mut field := entry('two words', 0)
 	window.add(mut field)
 	app.set_focus(field)
-	field.cursor = field.text.len
+	field.cursor = field.get_text().len
 	mut input := Input{}
 	app.dispatch(input.feed('\x07')[0])
 	assert app.popups.len == 0
 	app.dispatch(input.feed('\x17')[0])
 	assert app.popups.len == 1
-	assert field.text == 'two words'
+	assert field.get_text() == 'two words'
 	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
 	menu := app.popups[0]
 	assert popup_source(menu).kids[menu.value].text == 'Move'
@@ -479,7 +479,7 @@ fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	app.dispatch(Event{key: int(Key.enter)})
 	assert app.placement == none && window.rect().x == x + 1
 	app.dispatch(input.feed('\x1b[127;5u')[0])
-	assert field.text == 'two '
+	assert field.get_text() == 'two '
 }
 
 fn test_top_bar_window_menu_and_window_dropdowns_open_below_their_controls() {

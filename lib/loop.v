@@ -49,7 +49,7 @@ pub fn (mut app App) fini() {
 	app.keyboard_flags = 0
 	app.desktop_focus = [4]?&Ctl{}
 	app.hooks = []
-	app.terminals, app.spinners = [], []
+	app.terminals, app.spinners, app.editors = [], [], []
 	app.events = []
 	for mut notice in app.notices { notice.closed = true }
 	app.notices = []
@@ -156,6 +156,7 @@ fn (mut app App) advance(timeout_ms int) bool {
 		for mut w in app.windows.filter(it.closed) { app.dispose_ctl(mut w) }
 	}
 	app.update_sources()
+	for mut editor in app.editors { editor.sync_edit_view() }
 	if !app.keep_running_without_windows && app.launchers.len == 0 && !app.windows.any(!it.closed) { app.running = false }
 	if !app.running && app.driver.active { return false }
 	if app.needs_frame() && (!app.driver.active || (!app.driver.output_busy() && time.ticks() >= app.next_frame)) {
@@ -460,6 +461,7 @@ pub fn (mut app App) dispatch(e Event) {
 // A callback may transfer its target, change focus, or start a new input mode.
 fn (mut app App) stop_after_keyfn(mut c Ctl, e Event) bool {
 	callback := c.keyfn or { return false }
+	c.sync_edit_view()
 	window, focus := c.owner_window(), app.focus
 	popup := app.popups.len
 	placement := app.placement
@@ -882,6 +884,7 @@ fn (mut app App) mouse(e Event) {
 		}
 	}
 	if f := c.mousefn {
+		c.sync_edit_view()
 		handled := f(mut c, e, mut app)
 		eligible := app.accepts_input_from(c, w) && app.popups.len == 0 && app.placement == none
 		if handled {

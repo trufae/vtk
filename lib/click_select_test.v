@@ -23,10 +23,10 @@ fn test_double_and_triple_clicks_select_words_and_lines() {
 	assert a == b && field.cursor == 2
 	text_box_click(mut app, x, field.y)
 	a, b = field.selection()
-	assert field.text[a..b] == 'alpha'
+	assert field.get_text()[a..b] == 'alpha'
 	text_box_click(mut app, x, field.y)
 	a, b = field.selection()
-	assert field.text[a..b] == 'alpha beta gamma\n'
+	assert field.get_text()[a..b] == 'alpha beta gamma\n'
 	// A fourth press starts over with a collapsed caret.
 	text_box_click(mut app, x, field.y)
 	a, b = field.selection()
@@ -37,10 +37,10 @@ fn test_double_and_triple_clicks_select_words_and_lines() {
 	text_box_click(mut app, second, y)
 	text_box_click(mut app, second, y)
 	a, b = field.selection()
-	assert field.text[a..b] == 'line'
+	assert field.get_text()[a..b] == 'line'
 	text_box_click(mut app, second, y)
 	a, b = field.selection()
-	assert field.text[a..b] == 'second line'
+	assert field.get_text()[a..b] == 'second line'
 }
 
 fn test_entry_double_click_selects_its_only_line() {
@@ -54,8 +54,8 @@ fn test_entry_double_click_selects_its_only_line() {
 	text_box_click(mut app, x, field.y)
 	text_box_click(mut app, x, field.y)
 	mut a, mut b := field.selection()
-	assert field.text[a..b] == 'hello'
+	assert field.get_text()[a..b] == 'hello'
 	text_box_click(mut app, x, field.y)
 	a, b = field.selection()
-	assert field.text[a..b] == 'hello world'
+	assert field.get_text()[a..b] == 'hello world'
 }

@@ -50,7 +50,7 @@ fn test_desktop_buttons_switch_visible_windows_and_restore_focus() {
 		// Stale focus cannot route paste to an inactive desktop.
 		app.focus = field2
 		app.dispatch(Event{ kind: .paste, text: '!' })
-		assert field1.text == 'first!' && field2.text == 'second'
+		assert field1.get_text() == 'first!' && field2.get_text() == 'second'
 		desktop_click(mut app, 2)
 		assert same_ctl(app.focus, field2) && app.bar_windows() == [second]
 		app.raise(mut first)

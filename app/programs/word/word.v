@@ -87,10 +87,10 @@ mut:
 
 fn update(mut doc Document) {
 	name := if doc.path == '' { '[Untitled]' } else { os.file_name(doc.path) }
-	doc.window.text = name + (if doc.view.text != doc.saved { ' *' } else { '' }) + ' - VTK Word'
+	doc.window.set_text(name + (if doc.view.get_text() != doc.saved { ' *' } else { '' }) + ' - VTK Word')
 	doc.outline.clear()
 	mut levels := [6]?&vtk.Ctl{}
-	for heading in vtk.markdown_headings(doc.view.text) {
+	for heading in vtk.markdown_headings(doc.view.get_text()) {
 		mut parent := ?&vtk.Ctl(none)
 		for i := heading.level - 2; i >= 0; i-- {
 			if ancestor := levels[i] {
@@ -110,15 +110,15 @@ fn status_text(mut doc Document) string {
 	line, col := doc.view.caret_line_column()
 	name := if doc.path == '' { '[Untitled]' } else { os.file_name(doc.path) }
 	mode := if doc.view.md.mode in [.read, .source_read] { 'View' } else { 'Edit' }
-	mut text := '${mode} | ${line}:${col} | ${doc.view.text.len} bytes | ${doc.view.text.fields().len} words | ${doc.view.text.runes().len} chars | ${name}'
+	mut text := '${mode} | ${line}:${col} | ${doc.view.get_text().len} bytes | ${doc.view.get_text().fields().len} words | ${doc.view.get_text().runes().len} chars | ${name}'
 	if doc.view.vim.enabled { text += ' | ${doc.view.vim.mode}' }
 	return text
 }
 
 fn refresh_status(mut doc Document) bool {
 	text := status_text(mut doc)
-	if text == doc.status.text { return false }
-	doc.status.text = text
+	if text == doc.status.get_text() { return false }
+	doc.status.set_text(text)
 	return true
 }
 
@@ -245,21 +245,21 @@ fn sync_view_menu(mut doc Document) {
 	shown := [!doc.outline.hidden, doc.outline.wrap_mode() == .character, !doc.toolbar.hidden,
 		mode in [.source, .source_read], mode in [.read, .source_read], doc.view.vim.enabled]
 	for i, mut item in doc.view_items {
-		item.text = ticked(view_entries[i].label, shown[i])
+		item.set_text(ticked(view_entries[i].label, shown[i]))
 	}
 }
 
 fn sync_wrap_menu(mut doc Document) {
 	mode := int(doc.view.wrap_mode())
 	for i, mut item in doc.wrap_items {
-		item.text = ticked(wrap_entries[i].label, i == mode)
+		item.set_text(ticked(wrap_entries[i].label, i == mode))
 	}
 }
 
 fn sync_page_menu(mut doc Document) {
 	shown := [doc.view.line_numbers, doc.view.md.ruler_top, doc.view.md.ruler_left]
 	for i, mut item in doc.page_items {
-		item.text = ticked(page_entries[i].label, shown[i])
+		item.set_text(ticked(page_entries[i].label, shown[i]))
 	}
 }
 
@@ -267,7 +267,7 @@ fn sync_align_menu(mut doc Document) {
 	start, _ := doc.view.selection()
 	align := doc.view.markdown_align_at(start)
 	for i, mut item in doc.align_items {
-		item.text = ticked(align_entries[i].label, int(align) == i + 1)
+		item.set_text(ticked(align_entries[i].label, int(align) == i + 1))
 	}
 }
 
@@ -289,12 +289,12 @@ fn save(mut doc Document, save_as bool, mut app vtk.App) bool {
 	if path == '' { return false }
 	if os.abs_path(path) != os.abs_path(doc.path) && !common.confirm_replace(mut app, doc.window, path) { return false }
 	doc.view.end_edit_group()
-	vtk.save_atomic(path, doc.view.text) or {
+	vtk.save_atomic(path, doc.view.get_text()) or {
 		app.notify(err.msg(), 3000)
 		return false
 	}
 	doc.path = path
-	doc.saved = doc.view.text
+	doc.saved = doc.view.get_text()
 	update(mut doc)
 	app.notify('Saved ${path}', 1500)
 	return true
@@ -302,7 +302,7 @@ fn save(mut doc Document, save_as bool, mut app vtk.App) bool {
 
 fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 	mut doc := w.context[Document]() or { return true }
-	if doc.view.text == doc.saved { return true }
+	if doc.view.get_text() == doc.saved { return true }
 	return match common.ask_unsaved(mut app, w, 'Unsaved changes') {
 		.save { save(mut doc, false, mut app) }
 		.discard { true }
@@ -312,7 +312,7 @@ fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 
 fn wrap(mut doc Document, prefix string, suffix string) {
 	a, b := doc.view.selection()
-	text := doc.view.text[a..b]
+	text := doc.view.get_text()[a..b]
 	if doc.view.replace_range(a, b, prefix + text + suffix) {
 		doc.view.cursor = a + prefix.len + text.len
 	}
@@ -328,7 +328,7 @@ fn decorate(mut doc Document, cmd Cmd) {
 	} else {
 		'~~', '~~'
 	}
-	selected := doc.view.text[a..b]
+	selected := doc.view.get_text()[a..b]
 	if !selected.contains('\n') {
 		wrap(mut doc, prefix, suffix)
 		return
@@ -391,7 +391,7 @@ fn choose_font(mut doc Document, mut app vtk.App) {
 		decorate(mut doc, .strikethrough)
 	} else {
 		a, b := doc.view.selection()
-		if a != b { doc.view.replace_selection(vtk.font_convert(doc.view.text[a..b], style)) }
+		if a != b { doc.view.replace_selection(vtk.font_convert(doc.view.get_text()[a..b], style)) }
 	}
 }
 
@@ -439,7 +439,7 @@ fn insert_table(mut doc Document, mut app vtk.App) {
 	app.destroy_ctl(mut w)
 	if prompt.result == '' { return }
 	a, _ := doc.view.selection()
-	before := if a == 0 { '' } else { doc.view.text[a - 1..a] }
+	before := if a == 0 { '' } else { doc.view.get_text()[a - 1..a] }
 	prefix := if before == '' || before == '\n' { '' } else { '\n' }
 	doc.view.replace_selection(prefix + prompt.result + '\n')
 	doc.view.cursor = a + prefix.len + 1
@@ -478,7 +478,7 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 		.paste { doc.view.replace_selection(app.clipboard_text()) }
 		.select_all {
 			doc.view.anchor = 0
-			doc.view.cursor = doc.view.text.len
+			doc.view.cursor = doc.view.get_text().len
 		}
 		.bold { wrap(mut doc, '**', '**') }
 		.italic { wrap(mut doc, '*', '*') }

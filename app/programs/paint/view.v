@@ -68,7 +68,7 @@ fn grid_slider(mut body vtk.Ctl, text string, value int) &vtk.Ctl {
 	slider.set_value(value)
 	slider.link = label
 	slider.changed = fn [text] (mut c vtk.Ctl, mut _ vtk.App) {
-		if mut caption := c.link { caption.text = '${text} ${c.get_value()}' }
+		if mut caption := c.link { caption.set_text('${text} ${c.get_value()}') }
 	}
 	body.add(mut slider)
 	return slider

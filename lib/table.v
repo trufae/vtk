@@ -357,7 +357,7 @@ pub fn (mut c Ctl) table_set_column_width(column int, width int) bool {
 
 pub fn (mut c Ctl) table_autofit(column int, limit int) bool {
 	if c.kind != .table || column < 0 || column >= c.kids.len { return false }
-	mut width := text_width(c.kids[column].text) + 3
+	mut width := text_width(c.kids[column].get_text()) + 3
 	for row in 0 .. math.max(0, c.row_count) { width = math.max(width, text_width(c.table_cell(row, column)) + 1) }
 	return c.table_set_column_width(column, math.min(width, math.max(1, limit)))
 }

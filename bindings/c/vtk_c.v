@@ -116,7 +116,7 @@ fn control_set_text(mut control vtk.Ctl, text &char) {
 
 @[export: 'vtk_control_copy_text']
 fn control_copy_text(control &vtk.Ctl, buffer &char, capacity uint) uint {
-	return copy_to_c(control.text, buffer, capacity)
+	return copy_to_c(control.get_text(), buffer, capacity)
 }
 
 fn copy_to_c(text string, buffer &char, capacity uint) uint {

@@ -6,9 +6,9 @@ Keep IDs stable when updating statuses. Follow [RULES.md](RULES.md) when address
 |---|---|---|---|
 | API-01 | ✅ Fixed | 🧭 [Misplaced `Ctl.close()`](lib/window.v) | Removed `Ctl.close()`; window closing belongs to `app.close(mut window)`. |
 | API-02 | ✅ Fixed | 🪪 [Inconsistent ownership checks](lib/core.v) | Shared checks reject foreign-app operations. Key, paste, and mouse dispatch recheck the event target after input hooks. |
-| API-03 | 🟡 Partial | 🔓 [Exposed mutable internals](lib/core.v) | Widget values go through `set_value`, with explicit callback suppression. Editor history is private and direct text writes cannot replay stale history. Public `md.mode` can still bypass read-only mode synchronization. |
+| API-03 | 🟡 Partial | 🔓 [Exposed mutable internals](lib/core.v) | Widget text, values, and editor history are private. Public `md.mode` can still bypass read-only mode synchronization. |
 | API-04 | ✅ Fixed | 🧩 [Overloaded fields](lib/core.v) | Explicit fields separate entry limits, row counts, tree state, dialog results and popup ownership; `link` holds callback context. |
-| API-05 | 🔎 Open | ✏️ [Inconsistent text mutation](lib/core.v) | `set_text()` bypasses editing checks, resets history and emits no change callback. |
+| API-05 | ✅ Fixed | ✏️ [Inconsistent text mutation](lib/core.v) | Text loads and undoable edits have distinct contracts. Shared views use one buffer and refresh when their app steps. |
 | API-06 | ✅ Fixed | 🧹 [Fragmented lifecycle](lib/window.v) | Close and quit share veto checks and resource/input cleanup; destroy and fini share disposal with once-only callbacks. |
 | API-07 | 🔎 Open | 🧨 [Unsafe callback state](lib/core.v) | Ordinary callbacks recover application state through unchecked `voidptr` casts. |
 | API-08 | 🔎 Open | 🔔 [Attachment-dependent notifications](lib/core.v) | Mutations deliver callbacks only while controls have an owning app. |
@@ -39,7 +39,7 @@ caches and callbacks determine whether those graphs can be collected.
 | MEM-02 | ✅ Fixed | Disposal clears callback contexts and associations; detachment clears desktop-focus and resize-cache references. Shutdown releases queues, buffers and the native driver's global reference. |
 | MEM-03 | ✅ Fixed | The event loop disposes closed windows on its next step, so desktop sessions do not accumulate closed document trees. |
 | MEM-04 | ✅ Fixed | History reset/branching and popup removal release discarded backing storage; undo/redo clear popped slots. I/O readers reuse owner-held buffers, released on close; closed terminals discard pending input. |
-| MEM-05 | 🔎 Open | Every widget allocates an `Edit` and embeds Markdown state, even for buttons and menus. Revisit editor state ownership together with API-03/API-05; preserve shared buffers. |
+| MEM-05 | 🟡 Partial | Editors alone allocate an `Edit` buffer. Every control still embeds Markdown state. |
 | MEM-06 | 🔎 Open | Large documents rebuild glyph/layout arrays; input, live terminal backlogs and undo history have no explicit memory limits. Profile representative workloads; limits need clear rejection/backpressure contracts. |
 
 The existing Unicode/layout algorithms, native handle cleanup and VML value-tree

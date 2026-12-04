@@ -159,7 +159,7 @@ fn test_control_number_selects_tabs_from_page_content_or_elsewhere_in_the_window
 	app.set_focus(inside)
 	mut input := Input{}
 	for e in input.feed('9\x1b[57;6u\x1b[57;7u') { app.dispatch(e) }
-	assert inside.text == '9' && pages.value == 0 && probe.changes == 0
+	assert inside.get_text() == '9' && pages.value == 0 && probe.changes == 0
 	app.dispatch(input.feed('\x1b[57;5u')[0])
 	assert pages.value == 8 && probe.changes == 1 && pages.kids[8].visible()
 	assert pages.kids[8].tab_x + pages.kids[8].tab_w == pages.x + pages.w - 1
@@ -260,7 +260,7 @@ fn test_tabs_only_reorder_when_enabled_and_preserve_the_page_and_callback_contra
 			tabs_drag(mut app, pages, 0, 2, row)
 			assert pages.kids.map(it.text) == if enabled { ['A much longer second tab', 'Last', 'First'] } else { ['First', 'A much longer second tab', 'Last'] }
 			assert pages.kids[pages.value] == first && first.visible()
-			assert first.kids[0] == draft && draft.text == 'unsaved draft' && draft.cursor == 4
+			assert first.kids[0] == draft && draft.get_text() == 'unsaved draft' && draft.cursor == 4
 			assert same_ctl(app.focus, pages) && app.drag == none
 			assert probe.changes == 1
 			assert probe.moves == if enabled { [[0, 2]] } else { [][]int{} }

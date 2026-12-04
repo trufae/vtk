@@ -34,7 +34,7 @@ pub fn (mut app App) copy_focus() bool {
 	if c.kind in [.entry, .multiline, .markdown] && !c.secret {
 		a, b := c.selection()
 		if b > a {
-			app.clipboard_set(c.text[a..b])
+			app.clipboard_set(c.get_text()[a..b])
 			return true
 		}
 	}

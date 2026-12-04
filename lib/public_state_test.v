@@ -134,9 +134,11 @@ fn test_render_and_history_snapshots_do_not_expose_mutable_storage() {
 	terminal.close()
 	assert terminal.has_exited()
 	mut editor := entry('', 0)
+	assert label('').edit_state() == none
+	edit := editor.edit_state() or { panic('missing edit buffer') }
 	assert editor.replace_selection('A')
-	mut undo := editor.edit_state().undo_changes()
+	mut undo := edit.undo_changes()
 	undo.clear()
-	assert editor.edit_state().undo_changes().len == 1 && editor.edit_state().revision_number() == 1
-	assert editor.undo() && editor.edit_state().redo_changes().len == 1
+	assert edit.undo_changes().len == 1 && edit.revision_number() == 1
+	assert editor.undo() && edit.redo_changes().len == 1
 }
