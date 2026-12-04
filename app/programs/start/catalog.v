@@ -2,23 +2,6 @@ module start
 
 import os
 import vtk
-import vtk.app.programs.calc
-import vtk.app.programs.clock
-import vtk.app.programs.files
-import vtk.app.programs.paint
-import vtk.app.programs.slides
-import vtk.app.spread
-import vtk.app.programs.word
-
-pub const apps = {
-	'calc':        calc.app_info
-	'clock':       clock.app_info
-	'files':       files.app_info
-	'paint':       paint.app_info
-	'slides':      slides.app_info
-	'spreadsheet': spread.app_info
-	'word':        word.app_info
-}
 
 pub struct Program {
 pub:
@@ -41,15 +24,6 @@ fn program_id(filename string) string {
 	return if name.starts_with('vtk-') { name[4..] } else { '' }
 }
 
-fn bundled_id(command string) string {
-	filename := os.file_name(command)
-	if filename != command && os.real_path(os.dir(command)) != os.real_path(os.dir(os.executable())) {
-		return ''
-	}
-	id := program_id(filename)
-	return if id in apps { id } else { '' }
-}
-
 fn parse_programs(text string) ?[]Program {
 	mut found := false
 	mut programs := []Program{}
@@ -65,10 +39,11 @@ fn parse_programs(text string) ?[]Program {
 		if parts.len != 2 || parts[0].trim_space() == '' { continue }
 		command := os.split_args(parts[1]) or { continue }
 		if command.len > 0 && command[0] != '' {
+			bundled := $if vtk_shared_desktop ? { '' } $else { bundled_id(command[0]) }
 			programs << Program{
 				info:    vtk.AppInfo{ name: parts[0].trim_space() }
 				command: command
-				bundled: bundled_id(command[0])
+				bundled: bundled
 			}
 		}
 	}
@@ -83,17 +58,22 @@ pub fn load_home() Catalog {
 
 pub fn load(config_path string, cache_path string, path_list string) Catalog {
 	mut programs := []Program{}
-	if os.exists(config_path) {
+	has_config := os.exists(config_path)
+	if has_config {
 		if text := os.read_file(config_path) {
 			if custom := parse_programs(text) {
 				return Catalog{ programs: custom, custom: true }
 			}
 		}
-	} else {
+	}
+	path_only := $if vtk_shared_desktop ? { true } $else { false }
+	if path_only || !has_config {
 		programs = discover_programs(path_list, cache_path)
 	}
-	for id, info in apps {
-		programs << Program{ info: info, command: ['vtk-${id}'], bundled: id }
+	$if !vtk_shared_desktop ? {
+		for id, info in apps {
+			programs << Program{ info: info, command: ['vtk-${id}'], bundled: id }
+		}
 	}
 	programs.sort_with_compare(compare_programs)
 	return Catalog{ programs: programs }

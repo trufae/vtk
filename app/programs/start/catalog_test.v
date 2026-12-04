@@ -22,7 +22,11 @@ fn test_programs_section_preserves_order_and_literal_arguments() {
 	}
 	assert programs.map(it.info.name) == ['My Word', 'Files']
 	assert programs[0].command == ['vtk-word', 'notes and plans.md']
-	assert programs[0].bundled == 'word'
+	$if vtk_shared_desktop ? {
+		assert programs[0].bundled == ''
+	} $else {
+		assert programs[0].bundled == 'word'
+	}
 	assert programs[1].command == ['vtk-files', '--icons']
 }
 
@@ -45,7 +49,7 @@ fn test_menu_cache_refreshes_metadata_and_tracks_effective_path() ! {
 	os.mkdir(second)!
 	primary := fixture_executable(first, 'vtk-example')!
 	alternate := fixture_executable(second, 'vtk-example')!
-	for name in ['vtk3d', 'vtk-desktop', 'vtk-word', 'vtk-menu', 'vtk-start', 'vtk', 'vtk-', 'vtk--',
+	for name in ['vtk3d', 'vtk-desktop', 'vtk-menu', 'vtk-start', 'vtk', 'vtk-', 'vtk--',
 		'other'] {
 		fixture_executable(first, name)!
 	}
@@ -99,7 +103,7 @@ fn test_menu_cache_refreshes_metadata_and_tracks_effective_path() ! {
 fn test_desktop_configuration_bypasses_the_menu_cache() ! {
 	directory := util.temp_dir(pattern: 'vtk-config-')!
 	defer { os.rmdir_all(directory) or {} }
-	fixture_executable(directory, 'vtk-external')!
+	executable := fixture_executable(directory, 'vtk-word')!
 	config := os.join_path(directory, '.vtk-desktop.ini')
 	cache := os.join_path(directory, '.vtk-menu.ini')
 	os.write_file(config, '[programs]\n# Empty')!
@@ -107,6 +111,17 @@ fn test_desktop_configuration_bypasses_the_menu_cache() ! {
 	assert custom.custom && custom.programs.len == 0
 	assert !os.exists(cache)
 	os.write_file(config, '[other]\nExample = 1')!
-	assert load(config, cache, directory).programs.all(it.bundled != '')
-	assert !os.exists(cache)
+	$if vtk_shared_desktop ? {
+		programs := load(config, cache, directory).programs
+		assert programs.len == 1
+		assert programs[0].command == [executable]
+		assert programs[0].bundled == ''
+		assert os.exists(cache)
+		assert load(config, cache, '').programs.len == 0
+	} $else {
+		assert load(config, cache, directory).programs.all(it.bundled != '')
+		assert !os.exists(cache)
+		os.rm(config)!
+		assert load(config, cache, directory).programs.all(it.bundled != '')
+	}
 }

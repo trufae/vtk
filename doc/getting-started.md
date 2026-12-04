@@ -87,22 +87,30 @@ Run `make` to build the apps, examples, VML compiler, and VML demos in
 `build/`. Launch the desktop with `./build/desktop` or the spreadsheet with
 `./build/spreadsheet`. See the [spreadsheet walkthrough](../app/spread/README.md).
 
-Run `make shared` to build the desktop and bundled apps as launchers linked
-to one VTK shared library. Run `./build/shared/vtk-desktop` for the desktop,
-or run a launcher such as `./build/shared/vtk-word` for one app. Keep the
-library in the same directory as the launchers. On Windows the launchers
-have an `.exe` extension.
+Run `make shared` to build the desktop launcher and its VTK shared library.
+Run `./build/shared/vtk-desktop` with the library in the same directory.
+The shared desktop discovers apps on PATH.
 
-Run `make install PREFIX="$HOME/.local"` to install the shared launchers and
+Run `make apps` to build this repository's apps separately. To try them with
+the shared desktop, add their build directory to PATH.
+
+```sh
+make shared apps
+PATH="$PWD/build/apps:$PATH" ./build/shared/vtk-desktop
+```
+
+On Windows, executables have an `.exe` extension.
+
+Run `make install PREFIX="$HOME/.local"` to install the shared desktop and
 library. The installed desktop command is `vtk` (`vtk.exe` on Windows).
 The install also provides `vtk.h` and a `vtk.pc` file for
 [linking against VTK](c-api.md#link-with-pkg-config). `PREFIX` defaults to
 `/usr/local` and `DESTDIR` can stage the installation.
 
-Run a bundled launcher from a Terminal window inside VTK to open its app
-in the existing desktop. File arguments are resolved from the launching
-shell's working directory. Running a launcher from your regular shell
-starts a standalone app.
+With the desktop built by `make all`, run an included app from its Terminal
+window to open the app on that desktop. File arguments are resolved from the
+launching shell's working directory. Apps run from your regular shell start
+as standalone apps.
 
 Open **Start → Programs** to browse the **Office**, **Graphics**, **Utilities**,
 and **Other** categories. Categories appear when they have entries. Hover over
@@ -124,15 +132,16 @@ System Monitor = /usr/bin/top
 ```
 
 Entries appear in file order. Each value takes an executable followed by
-optional arguments. Quote paths and arguments that contain spaces. Bundled
-launchers open desktop windows. Ordinary commands run in Terminal windows.
+optional arguments. Quote paths and arguments that contain spaces. Apps
+with a companion plugin open desktop windows. Other commands in the shared
+desktop run in Terminal windows.
 An empty `[programs]` section leaves Terminal under **Programs → Utilities**.
 
-When `~/.vtk-desktop.ini` exists, the desktop skips PATH discovery. A file
-without a `[programs]` section uses the bundled applications. With no
-configuration file, the desktop scans PATH for executable names beginning with
-`vtk-` and refreshes the metadata in `~/.vtk-menu.ini` when you start the
-desktop. `./build/start` prints the catalog using the same configuration.
+Without a `[programs]` section, the shared desktop scans PATH for executable
+names beginning with `vtk-` and refreshes `~/.vtk-menu.ini` when it starts.
+The desktop from `make all` includes its bundled applications and also scans
+PATH when there is no configuration file. `./build/start` prints that
+desktop's catalog.
 
 Bundled applications accept `--app-info` to print their metadata without
 starting the interface. Each bundled app declares its own `vtk.AppInfo`

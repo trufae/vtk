@@ -44,9 +44,12 @@ fn candidates(path_list string) []string {
 				if filename.ends_with(plugin_suffix) { continue }
 			}
 			id := program_id(filename)
-			if id == '' || id in seen || id in apps || id in ['desktop', 'menu', 'start']
+			if id == '' || id in seen || id in ['desktop', 'menu', 'start']
 				|| id.replace('-', ' ').trim_space() == '' || id.bytes().any(it < 32 || it == 127) {
 				continue
+			}
+			$if !vtk_shared_desktop ? {
+				if id in apps { continue }
 			}
 			executable := os.join_path(directory, filename)
 			if !os.is_file(executable) || !os.is_executable(executable) { continue }

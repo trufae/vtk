@@ -41,7 +41,7 @@ When adding an entry point, update the V bindings and C header, then run
 the bindings and run the C and V clients.
 See the [V bindings](../bindings/c/vtk_c.v) and [C header](../include/vtk.h).
 
-Run `make shared` to build the bundled launchers and a library in
+Run `make shared` to build the desktop launcher and its library in
 `build/shared`. It supports the same C API as `make lib`. Point
 `VTK_LIB_DIR` at `build/shared` to use that build. Run `make test-shared`
 to run the C and V link tests against it.

@@ -1,0 +1,29 @@
+module start
+
+import os
+import vtk.app.programs.calc
+import vtk.app.programs.clock
+import vtk.app.programs.files
+import vtk.app.programs.paint
+import vtk.app.programs.slides
+import vtk.app.programs.word
+import vtk.app.spread
+
+pub const apps = {
+	'calc':        calc.app_info
+	'clock':       clock.app_info
+	'files':       files.app_info
+	'paint':       paint.app_info
+	'slides':      slides.app_info
+	'spreadsheet': spread.app_info
+	'word':        word.app_info
+}
+
+fn bundled_id(command string) string {
+	filename := os.file_name(command)
+	if filename != command && os.real_path(os.dir(command)) != os.real_path(os.dir(os.executable())) {
+		return ''
+	}
+	id := program_id(filename)
+	return if id in apps { id } else { '' }
+}

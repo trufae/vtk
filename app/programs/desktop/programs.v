@@ -6,7 +6,17 @@ import vtk.app.programs.common
 import vtk.app.programs.start
 
 fn configure_programs(mut app vtk.App, catalog start.Catalog, plugin ?PluginLauncher) {
-	app.clock_clicked = clock_clicked
+	$if vtk_shared_desktop ? {
+		if executable := os.find_abs_path_of_executable('vtk-clock') {
+			app.clock_clicked = fn [executable, plugin] (event vtk.Event, mut app vtk.App) {
+				if event.button == .left {
+					launch_command(mut app, 'VTK Clock', [executable], plugin)
+				}
+			}
+		}
+	} $else {
+		app.clock_clicked = clock_clicked
+	}
 	app.run_command = fn [plugin] (command []string, mut app vtk.App) bool {
 		return open_plugin(mut app, plugin, command)
 	}
@@ -18,20 +28,26 @@ fn configure_programs(mut app vtk.App, catalog start.Catalog, plugin ?PluginLaun
 
 fn register_program(mut app vtk.App, program start.Program, category string, plugin ?PluginLauncher) {
 	app.register(program.info.name, fn [program, plugin] (mut app vtk.App) {
-		if program.bundled != '' {
-			launch_request(mut app, common.LaunchRequest{ program: program.bundled, args: program.command[1..] })
-			return
+		$if !vtk_shared_desktop ? {
+			if program.bundled != '' {
+				launch_request(mut app, common.LaunchRequest{ program: program.bundled, args: program.command[1..] })
+				return
+			}
 		}
-		if open_plugin(mut app, plugin, program.command) { return }
-		app.terminal_window(title: program.info.name, command: program.command, keep_open: true) or {
-			app.notify(err.msg(), 4000)
-			return
-		}
+		launch_command(mut app, program.info.name, program.command, plugin)
 	},
 		category:    category
 		icon:        program.info.icon
 		description: program.info.description
 	)
+}
+
+fn launch_command(mut app vtk.App, name string, command []string, plugin ?PluginLauncher) {
+	if open_plugin(mut app, plugin, command) { return }
+	app.terminal_window(title: name, command: command, keep_open: true) or {
+		app.notify(err.msg(), 4000)
+		return
+	}
 }
 
 fn open_plugin(mut app vtk.App, plugin ?PluginLauncher, command []string) bool {
