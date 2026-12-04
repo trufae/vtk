@@ -325,6 +325,101 @@ fn test_control_zero_toggles_desktop_start_from_a_focused_control() {
 
 fn menu_test_launcher_action(mut _ Ctl, mut app App) { menu_test_launcher(mut app) }
 
+fn test_short_window_menu_shows_scrollbar_and_reaches_clipped_commands() {
+	mut app := new_app()
+	mut w := app.window('Terminal', 30, 8)
+	mut menu := w.add_menu('File')
+	for i in 0 .. 8 {
+		menu.menu_item('Action ${i}', fn (mut item Ctl, mut app App) {
+			app.clipboard = item.text
+		}, shortcut: 'Ctrl+T')
+	}
+	app.redraw()
+	app.dispatch(Event{ kind: .mouse, x: menu.x, y: menu.y, button: .left, pressed: true })
+	p := app.popups.last()
+	app.redraw()
+	x := p.x + p.w - 1
+	assert app.screen.cells[(p.y + 1) * app.width + x].glyph == '│'
+	app.dispatch(Event{ kind: .resize, width: app.width, height: 6 })
+	app.step(0)
+	y := p.y + 1
+	assert p.h == 5 && p.x + p.w - 1 == x
+	assert app.screen.cells[y * app.width + x].glyph == '█'
+	assert app.screen.cells[(y + 2) * app.width + x].glyph == '░'
+	assert app.screen.cells[y * app.width + x - 7..y * app.width + x - 1].map(it.glyph).join('') == 'Ctrl+T'
+	assert app.snapshot().contains('[Start]')
+	app.wheel_lines = 3
+	wheel := Event{ kind: .mouse, x: p.x + 2, y: y, button: .wheel_down, pressed: true }
+	app.dispatch(wheel)
+	app.step(0)
+	assert p.top == 3 && app.snapshot().contains('Action 3')
+	app.dispatch(Event{ key: int(Key.enter) })
+	assert app.clipboard == '' && app.popups.len == 1
+	app.dispatch(Event{ key: int(Key.down) })
+	assert p.value == 3 && p.top == 3
+	app.dispatch(wheel)
+	app.step(0)
+	assert p.top == 5 && app.screen.cells[(y + 2) * app.width + x].glyph == '█'
+	app.dispatch(Event{ ...wheel, y: y + 2, button: .left })
+	assert app.clipboard == 'Action 7' && app.popups.len == 0
+}
+
+fn test_popup_scrollbar_pages_drags_and_steps_on_a_one_row_menu() {
+	mut app := new_app()
+	app.desktop = false
+	app.keep_running_without_windows = true
+	app.height = 8
+	mut menu := context_menu()
+	for i in 0 .. 10 { menu.menu_item('Action ${i}', menu_test_launcher_action) }
+	app.open_menu(menu, 10, 0)
+	p := app.popups.last()
+	x, y := p.x + p.w - 1, p.y + 1
+	press := Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true }
+	app.dispatch(Event{ ...press, y: y + 4 })
+	assert p.top == 4 && app.scroll_drag == none
+	app.dispatch(press)
+	assert p.top == 0 && app.scroll_drag == none
+	app.dispatch(Event{ ...press, y: y + 1 })
+	assert p.top == 0 && same_ctl(app.scroll_drag, p)
+	app.dispatch(Event{ ...press, button: .wheel_down })
+	assert p.top == 0 && same_ctl(app.scroll_drag, p)
+	app.dispatch(Event{ ...press, x: 0, y: y + 2, motion: true })
+	assert p.top == 2 && app.popups.len == 1
+	app.dispatch(Event{ ...press, x: 0, y: y + 2, pressed: false })
+	assert app.scroll_drag == none && app.clipboard == '' && app.popups.len == 1
+	app.dispatch(Event{ kind: .resize, width: app.width, height: 3 })
+	app.step(0)
+	assert app.screen.cells[x].glyph == '▲'
+	assert app.screen.cells[2 * app.width + x].glyph == '▼'
+	app.dispatch(Event{ ...press, y: 0 })
+	assert p.top == 1
+	app.dispatch(Event{ ...press, y: 2 })
+	assert p.top == 2
+	app.dispatch(Event{ kind: .resize, width: app.width, height: 12 })
+	app.step(0)
+	assert p.top == 0 && app.screen.cells[x].glyph == '┐'
+}
+
+fn test_wheel_scrolls_the_addressed_popup_and_dismisses_its_submenus() {
+	mut app := new_app()
+	app.desktop = false
+	app.height = 6
+	mut menu := context_menu()
+	mut more := menu.add_menu('More')
+	for i in 0 .. 8 {
+		menu.menu_item('Action ${i}', menu_test_launcher_action)
+		more.menu_item('Detail ${i}', menu_test_launcher_action)
+	}
+	app.open_menu(menu, 4, 0)
+	app.dispatch(Event{ key: int(Key.right) })
+	assert app.popups.len == 2
+	parent, child := app.popups[0], app.popups[1]
+	app.dispatch(Event{ kind: .mouse, x: child.x + 2, y: child.y + 1, button: .wheel_down, pressed: true })
+	assert parent.top == 0 && child.top == 1 && app.popups.len == 2
+	app.dispatch(Event{ kind: .mouse, x: parent.x + 2, y: parent.y + 1, button: .wheel_down, pressed: true })
+	assert parent.top == 1 && app.popups.len == 1
+}
+
 fn test_menu_shortcuts_share_the_right_edge_with_long_items_and_after_resize() {
 	mut app := new_app()
 	app.desktop = false

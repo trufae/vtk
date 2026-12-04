@@ -1,6 +1,6 @@
 module vtk
 
-import math { max, min }
+import math { clip, max, min }
 
 pub fn context_menu() &Ctl { return new_ctl(.menu) }
 
@@ -145,15 +145,27 @@ fn (mut app App) popup_mouse(e Event) {
 	// Releases belong to the press that opened or selected an item.
 	if !e.pressed && e.button == .left { return }
 	press := e.pressed && !e.motion
+	wheel := e.button.is_wheel()
 	for at := app.popups.len - 1; at >= 0; at-- {
 		mut p := app.popups[at]
 		if !p.rect().contains(e.x, e.y) { continue }
+		if wheel {
+			owner := p.popup_owner or { return }
+			if p.scrollbar && e.button in [.wheel_up, .wheel_down]
+				&& !app.repeats_wheel(e, owner.owner_window()) {
+				app.scroll_popup(at, app.wheel_delta(e))
+			}
+			return
+		}
+		if press && e.button == .left && p.scrollbar && e.x == p.x + p.w - 1 {
+			app.popup_scrollbar_press(at, e.y)
+			return
+		}
 		// Moving across a parent leaves its submenu open.
 		if !press && at < app.popups.len - 1 { return }
 		row, item := p.popup_row_at(e.x, e.y) or { return }
 		if !item.menu_choice() { return }
-		for i := at + 1; i < app.popups.len; i++ { app.invalidate_area(app.popups[i].rect()) }
-		if at + 1 < app.popups.len { app.popups = app.popups[..at + 1] }
+		app.close_submenus(at)
 		if p.value != row {
 			p.value = row
 			app.invalidate_area(p.rect())
@@ -161,10 +173,64 @@ fn (mut app App) popup_mouse(e Event) {
 		if press && e.button == .left { app.choose_popup() }
 		return
 	}
-	if press { app.popup_outside_press(e) }
+	if press && !wheel { app.popup_outside_press(e) }
+}
+
+fn (mut app App) close_submenus(at int) {
+	for i := at + 1; i < app.popups.len; i++ { app.invalidate_area(app.popups[i].rect()) }
+	if at + 1 < app.popups.len { app.popups = app.popups[..at + 1] }
+}
+
+fn (mut app App) scroll_popup(at int, rows int) {
+	mut p := app.popups[at]
+	owner := p.popup_owner or { return }
+	view := p.popup_body().h
+	top := int(clip(i64(p.top) + i64(rows), 0, i64(max(0, owner.kids.len - view))))
+	if top == p.top { return }
+	p.top = top
+	if p.value < top || p.value >= top + view { p.value = -1 }
+	app.close_submenus(at)
+	app.invalidate_area(p.rect())
+}
+
+fn (mut app App) popup_scrollbar_press(at int, y int) {
+	p := app.popups[at]
+	if y == p.y || y == p.y + p.h - 1 {
+		app.scroll_popup(at, if y == p.y { -1 } else { 1 })
+		return
+	}
+	owner := p.popup_owner or { return }
+	body := p.popup_body()
+	thumb, start := scrollbar_thumb(owner.kids.len, body.h, p.top)
+	row := y - body.y
+	if row < start || row >= start + thumb {
+		app.scroll_popup(at, if row < start { -body.h } else { body.h })
+	} else if thumb < body.h {
+		app.scroll_drag = p
+		app.popup_thumb_offset = row - start
+	}
+}
+
+fn (mut app App) drag_popup_scrollbar(p &Ctl, y int) {
+	at := app.popups.index(p)
+	if at < 0 || !p.scrollbar {
+		app.scroll_drag = none
+		return
+	}
+	owner := p.popup_owner or { return }
+	body := p.popup_body()
+	thumb, start := scrollbar_thumb(owner.kids.len, body.h, p.top)
+	travel := body.h - thumb
+	row := y - body.y - app.popup_thumb_offset
+	if travel <= 0 || row == start { return }
+	limit := owner.kids.len - body.h
+	// Round up so the drawn thumb lands on the requested track row.
+	top := int((i64(clamp(row, 0, travel)) * limit + travel - 1) / travel)
+	app.scroll_popup(at, top - p.top)
 }
 
 pub fn (mut app App) close_popups() {
+	if app.scroll_drag != none && app.scroll_drag.kind == .popup { app.scroll_drag = none }
 	app.popups = []
 	app.app_popup = none
 	app.popup_at_bar = false
@@ -221,9 +287,10 @@ fn (mut app App) layout_popups() {
 		p.x = clamp(p.x, 0, app.width - p.w)
 		p.y = clamp(p.y, area.y, area.y + height - p.h)
 		view := p.popup_body().h
-		p.value = clamp(p.value, 0, owner.kids.len - 1)
+		p.scrollbar = owner.kids.len > view
+		p.value = clamp(p.value, -1, owner.kids.len - 1)
 		p.top = clamp(p.top, 0, owner.kids.len - view)
-		p.scroll_into_view(p.value, view)
+		if p.value >= 0 { p.scroll_into_view(p.value, view) }
 	}
 }
 
@@ -255,6 +322,7 @@ fn (mut app App) choose_popup() {
 fn (mut app App) popup_key(e Event) {
 	mut p := app.popups.last()
 	owner := p.popup_owner or { return }
+	if app.scroll_drag != none && app.scroll_drag.kind == .popup { app.scroll_drag = none }
 	if e.key in [int(Key.escape), int(Key.left), int(`h`)] && app.popups.len > 1 {
 		app.popups.delete_last()
 		app.dirty = true
@@ -262,7 +330,14 @@ fn (mut app App) popup_key(e Event) {
 	}
 	if e.key in [int(Key.up), int(`k`), int(Key.down), int(`j`)] {
 		step := if e.key in [int(Key.up), int(`k`)] { -1 } else { 1 }
-		mut at := p.value + step
+		view := p.popup_body().h
+		mut at := if p.value >= 0 {
+			p.value + step
+		} else if step > 0 {
+			p.top
+		} else {
+			min(owner.kids.len, p.top + view) - 1
+		}
 		for at >= 0 && at < owner.kids.len {
 			if owner.kids[at].menu_choice() {
 				p.value = at
@@ -270,10 +345,10 @@ fn (mut app App) popup_key(e Event) {
 			}
 			at += step
 		}
-		p.scroll_into_view(p.value, p.popup_body().h)
+		if p.value >= 0 { p.scroll_into_view(p.value, view) }
 	} else if e.key in [int(Key.enter), int(Key.space)] {
 		app.choose_popup()
-	} else if e.key in [int(Key.right), int(`l`)] && p.value < owner.kids.len && owner.kids[p.value].kind == .menu {
+	} else if e.key in [int(Key.right), int(`l`)] && p.value >= 0 && p.value < owner.kids.len && owner.kids[p.value].kind == .menu {
 		app.choose_popup()
 	} else if e.key in [int(Key.left), int(Key.right), int(`h`), int(`l`)]
 		&& owner.parent != none && owner.parent.kind == .window {
@@ -327,6 +402,13 @@ fn (mut app App) draw_popups() {
 			if item.kind == .menu { app.screen.text(p.x + p.w - 2, y, '▸', fg, bg, 0) }
 		}
 		app.screen.restore_clip(old)
+		if p.scrollbar {
+			// Use the right frame column so labels, shortcuts and submenu arrows keep their space.
+			app.draw_scrollbar(p, owner.kids.len, body.h, 1)
+			x := p.x + p.w - 1
+			app.screen.put(x, p.y, `▲`, t.frame, t.bg, 0)
+			app.screen.put(x, p.y + p.h - 1, `▼`, t.frame, t.bg, 0)
+		}
 	}
 }
 

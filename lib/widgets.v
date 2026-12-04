@@ -317,9 +317,14 @@ fn (mut app App) draw_scrollbar(c &Ctl, total int, viewport int, inset int) {
 	if !c.scrollbar || c.w < 1 || viewport < 1 { return }
 	t := app.theme
 	app.screen.fill(Rect{c.x + c.w - 1, c.y + inset, 1, viewport}, `░`, t.dim, t.bg)
-	thumb := max(1, viewport * viewport / max(viewport, total))
-	at := if total > viewport { c.scroll_position() * (viewport - thumb) / max(1, total - viewport) } else { 0 }
+	thumb, at := scrollbar_thumb(total, viewport, c.scroll_position())
 	app.screen.fill(Rect{c.x + c.w - 1, c.y + inset + at, 1, thumb}, `█`, t.frame, t.bg)
+}
+
+fn scrollbar_thumb(total int, viewport int, top int) (int, int) {
+	thumb := max(1, int(i64(viewport) * viewport / max(viewport, total)))
+	at := if total > viewport { int(i64(top) * (viewport - thumb) / (total - viewport)) } else { 0 }
+	return thumb, at
 }
 
 fn (c &Ctl) scroll_position() int {

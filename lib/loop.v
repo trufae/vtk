@@ -673,6 +673,10 @@ fn (mut app App) mouse(e Event) {
 			app.scroll_drag = none
 			return
 		}
+		if c.kind == .popup {
+			app.drag_popup_scrollbar(c, e.y)
+			return
+		}
 		inset := if c.kind == .table {
 			1
 		} else if c.kind == .markdown {
