@@ -19,7 +19,7 @@ container's dedicated method, such as `add_tab` for tabs.
 | Choices | `vtk.combo()`, `vtk.radio()`, `control.add_item(text)` |
 | [Table](tables.md) | `vtk.table(fetch, row_count)`, `control.table_column(title, options)` |
 | Tree | `vtk.tree()`, `control.tree_add(parent, text)`, `control.tree_selection()`, `control.tree_select(node)` |
-| Tabs and groups | `vtk.tabs()`, `control.add_tab(title, mut child)`, `vtk.group(title)` |
+| Tabs and groups | `vtk.tabs()`, `control.add_tab(title, mut child)`, `control.set_tab_style(style)`, `vtk.group(title)` |
 | Layout containers | `vtk.box(vertical)`, `vtk.grid()`, `vtk.flow()`, `vtk.split(vertical, share)`, `vtk.scroll()` |
 | Bars | `vtk.toolbar()`, `vtk.statusbar(text)` |
 | [Canvas](terminal.md#custom-drawing) | `vtk.canvas(width, height, paint)` |
@@ -118,9 +118,16 @@ current split. Use `separator()` to draw a standalone decorative line.
 
 ### Tabs
 
-Call `pages.add_tab(title, mut child)` to add a page. The two-row header keeps
-the selected tab visible as the strip narrows and uses ASCII outlines in
-Serial mode. Set `pages.reorderable = true` to make both header rows draggable.
+Call `pages.add_tab(title, mut child)` to add a page. Tabs default to
+`.classic`, with a two-row header joined to a framed page. Call
+`pages.set_tab_style(.button)` for a single row of buttons above an unframed
+page. Use `pages.set_tab_style(.combo)` to show the active tab in a dropdown that
+opens on click, Enter, Space, or Down. You can switch styles at runtime without
+changing the selected page.
+
+All styles keep the selected tab visible as the strip narrows and support
+ASCII rendering in Serial mode. Set `pages.reorderable = true` to enable drag
+reordering in the classic and button styles.
 Use `pages.set_value(index)` to select a page from code. It updates visibility
 and moves focus out of the previous page before calling `changed`.
 Reordering retains the selected page and its control state. Use the optional

@@ -78,8 +78,10 @@ fn (app &App) hover_target() ?&Ctl {
 	if app.popups.len > 0 {
 		p := app.popups.last()
 		if !p.rect().contains(x, y) { return none }
+		owner := p.popup_owner or { return p }
+		if owner.kind == .tabs { return p }
 		_, item := p.popup_row_at(x, y) or { return p }
-		return if item.menu_choice() { item } else { none }
+		return if owner.menu_choice(item) { item } else { none }
 	}
 	for n in app.notices {
 		if !n.closed && n.rect.contains(x, y) { return none }
@@ -116,8 +118,8 @@ fn (mut app App) invalidate_pointer() {
 			.radio, .tree, .table, .date_picker { app.invalidate_area(cell) }
 			.window { if y == c.y { app.invalidate_area(cell) } }
 			.tabs {
-				rows := c.tab_header_rows()
-				if y < c.y + rows { app.invalidate_area(Rect{c.x, c.y, c.w, rows}) }
+				headers := c.tab_strip_rect()
+				if headers.contains(x, y) { app.invalidate_area(headers) }
 			}
 			.entry { if app.pointer_in(c.content_rect()) { c.invalidate_paint() } }
 			.split {

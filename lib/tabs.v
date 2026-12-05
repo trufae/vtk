@@ -1,13 +1,38 @@
 module vtk
 
-import math { max }
+import math { max, min }
+
+pub enum TabStyle {
+	classic
+	button
+	combo
+}
+
+// set_tab_style changes the header appearance and schedules layout and redraw.
+pub fn (mut c Ctl) set_tab_style(style TabStyle) {
+	if c.kind != .tabs || c.destroyed || c.tab_style == style { return }
+	c.tab_style = style
+	if mut app := c.root().app {
+		if drag := app.drag {
+			if drag.kind == .tabpage && same_ctl(drag.parent, &c) { app.drag = none }
+		}
+		if app.popups.any(same_ctl(it.popup_owner, &c)) { app.close_popups() }
+	}
+	c.invalidate()
+}
 
 fn (c &Ctl) tab_header_rows() int {
-	return if c.tab_headers_only && c.kids.len < 2 { 0 } else { 2 }
+	if c.tab_headers_only && c.kids.len < 2 { return 0 }
+	return if c.tab_style == .classic { 2 } else { 1 }
+}
+
+fn (c &Ctl) tab_strip_rect() Rect {
+	margin := int(c.tab_style != .combo)
+	return Rect{c.x + margin, c.y, max(0, c.w - 2 * margin), min(c.h, c.tab_header_rows())}
 }
 
 fn (c &Ctl) tab_page_insets() Insets {
-	border := int(!c.tab_headers_only)
+	border := int(!c.tab_headers_only && c.tab_style == .classic)
 	return Insets{left: border, right: border, top: c.tab_header_rows(), bottom: border}
 }
 
@@ -56,20 +81,29 @@ fn (mut strip Ctl) select_tab(index int) bool {
 fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 	padding_clip := app.screen.set_clip(c.content_rect())
 	defer { app.screen.restore_clip(padding_clip) }
-	if c.tab_header_rows() > 0 { app.draw_tab_strip(c, fg, bg) }
+	strip := c.tab_strip_rect()
+	if strip.h > 0 {
+		if c.tab_style == .combo {
+			app.draw_combo_field(c, strip, strip, app.hovers(c, strip))
+		} else {
+			app.draw_tab_strip(c, strip, fg, bg)
+		}
+	}
 	for mut page in c.kids {
 		if !page.hidden { app.draw_ctl(mut page) }
 	}
 }
 
-fn (mut app App) draw_tab_strip(c &Ctl, fg int, bg int) {
+fn (mut app App) draw_tab_strip(c &Ctl, strip Rect, fg int, bg int) {
 	app.screen.fill(Rect{c.x, c.y, c.w, 1}, ` `, fg, bg)
-	if c.tab_headers_only {
-		app.screen.fill(Rect{c.x, c.y + 1, c.w, 1}, `─`, app.theme.dim, bg)
-	} else {
-		app.screen.frame(Rect{c.x, c.y + 1, c.w, c.h - 1}, false, app.theme.dim, bg)
+	if c.tab_style == .classic {
+		if c.tab_headers_only {
+			app.screen.fill(Rect{c.x, c.y + 1, c.w, 1}, `─`, app.theme.dim, bg)
+		} else {
+			app.screen.frame(Rect{c.x, c.y + 1, c.w, c.h - 1}, false, app.theme.dim, bg)
+		}
 	}
-	clip := app.screen.set_clip(Rect{c.x + 1, c.y, max(0, c.w - 2), 2})
+	clip := app.screen.set_clip(strip)
 	dragging := c.reorderable && app.drag != none && app.drag.kind == .tabpage
 		&& same_ctl(app.drag.parent, c) && c.kids.index(app.drag) == c.value
 	for i, page in c.kids {
@@ -80,7 +114,7 @@ fn (mut app App) draw_tab_strip(c &Ctl, fg int, bg int) {
 	// Its logical slot stays in the layout so neighbouring tabs can reflow live.
 	if dragging {
 		if page := app.drag {
-			x := clamp(app.drag_start.x + app.mouse_x - app.drag_x, c.x + 1, c.x + c.w - page.tab_w - 1)
+			x := clamp(app.drag_start.x + app.mouse_x - app.drag_x, strip.x, strip.x + strip.w - page.tab_w)
 			app.draw_tab_header(c, page, x, true, fg, bg)
 		}
 	}
@@ -90,13 +124,20 @@ fn (mut app App) draw_tab_strip(c &Ctl, fg int, bg int) {
 fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int, bg int) {
 	if page.tab_w < 4 { return }
 	t := app.theme
-	tab_fg := if selected && !c.disabled { t.accent } else { t.dim }
-	tab_bg := hover_background(bg, tab_fg, app.hovers(c, Rect{x, c.y, page.tab_w, 2}))
+	is_button := c.tab_style == .button
+	mut tab_fg := if selected && !c.disabled { t.accent } else { t.dim }
+	mut tab_bg := bg
+	if is_button && !c.disabled {
+		tab_fg = if selected { t.focus_fg } else { t.btn_fg }
+		tab_bg = if selected { t.focus_bg } else { t.btn_bg }
+	}
+	tab_bg = hover_background(tab_bg, tab_fg, app.hovers(c, Rect{x, c.y, page.tab_w, c.tab_header_rows()}))
 	attr := if selected { bold } else { 0 }
 	app.screen.fill(Rect{x, c.y, page.tab_w, 1}, ` `, tab_fg, tab_bg)
-	app.screen.put(x, c.y, `╭`, tab_fg, tab_bg, attr)
+	app.screen.put(x, c.y, if is_button { `[` } else { `╭` }, tab_fg, tab_bg, attr)
 	app.screen.aligned_text(x + 2, c.y, page.tab_w - 4, page.text(), .left, tab_fg, tab_bg, attr)
-	app.screen.put(x + page.tab_w - 1, c.y, `╮`, tab_fg, tab_bg, attr)
+	app.screen.put(x + page.tab_w - 1, c.y, if is_button { `]` } else { `╮` }, tab_fg, tab_bg, attr)
+	if is_button { return }
 	if selected {
 		// The open bottom joins the selected tab to its page.
 		app.screen.fill(Rect{x + 1, c.y + 1, page.tab_w - 2, 1}, ` `, fg, bg)
@@ -109,15 +150,16 @@ fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int
 }
 
 fn (mut c Ctl) drag_tab(page &Ctl, e Event) {
-	if e.y < c.y || e.y >= c.y + 2 || e.x <= c.x || e.x >= c.x + c.w - 1 { return }
+	strip := c.tab_strip_rect()
+	if !strip.contains(e.x, e.y) { return }
 	from := c.kids.index(page)
 	if from < 0 || from != c.value { return }
 	mut to := from
 	// At a clipped strip edge, advance into the neighbouring offscreen slot.
-	if e.x == c.x + 1 && from > 0
+	if e.x == strip.x && from > 0
 		&& c.kids[from - 1].tab_x + c.kids[from - 1].tab_w / 2 <= e.x {
 		to--
-	} else if e.x == c.x + c.w - 2 && from < c.kids.len - 1
+	} else if e.x == strip.x + strip.w - 1 && from < c.kids.len - 1
 		&& c.kids[from + 1].tab_x + c.kids[from + 1].tab_w / 2 >= e.x {
 		to++
 	} else {

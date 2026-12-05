@@ -183,6 +183,7 @@ mut:
 	ph            int
 	tab_x         int
 	tab_w         int
+	tab_style     TabStyle
 	tab_headers_only bool
 	wrap_words    bool
 	padding_used  Insets

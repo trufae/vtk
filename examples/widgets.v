@@ -69,6 +69,7 @@ fn main() {
 	mut activity := vtk.spinner('Working')
 	body.add(mut activity)
 	mut tabs := vtk.tabs()
+	tabs.set_tab_style(.button)
 	tabs.reorderable = true
 	mut table := vtk.table(table_cell, 100)
 	table.table_column('Name', min_width: 8)

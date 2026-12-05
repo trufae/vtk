@@ -73,13 +73,13 @@ fn (mut app App) push_menu(owner &Ctl, x int, y int) {
 		popup_owner: owner
 	x:     x
 	y:     y
-		value: if owner.kind == .combo {
+		value: if owner.kind in [.combo, .tabs] {
 			max(0, owner.value)
 		} else {
 			0
 		}
 	}
-	for p.value < owner.kids.len - 1 && !owner.kids[p.value].menu_choice() { p.value++ }
+	for p.value < owner.kids.len - 1 && !owner.menu_choice(owner.kids[p.value]) { p.value++ }
 	app.popups << p
 	app.layout_popups()
 	app.dirty = true
@@ -127,7 +127,13 @@ fn (w &Ctl) menu_at(x int, y int) ?&Ctl {
 	return none
 }
 
-fn (c &Ctl) menu_choice() bool { return c.kind != .separator && c.visible() }
+fn (owner &Ctl) menu_choice(item &Ctl) bool {
+	if owner.kind == .tabs {
+		// Inactive tab pages are hidden from the layout but remain choices.
+		return item.kind == .tabpage && !item.disabled && !item.closed
+	}
+	return item.kind != .separator && item.visible()
+}
 
 fn (p &Ctl) popup_body() Rect {
 	return Rect{p.x + 1, p.y + 1, p.w - 2, p.h - 2}
@@ -164,7 +170,8 @@ fn (mut app App) popup_mouse(e Event) {
 		// Moving across a parent leaves its submenu open.
 		if !press && at < app.popups.len - 1 { return }
 		row, item := p.popup_row_at(e.x, e.y) or { return }
-		if !item.menu_choice() { return }
+		owner := p.popup_owner or { return }
+		if !owner.menu_choice(item) { return }
 		app.close_submenus(at)
 		if p.value != row {
 			p.value = row
@@ -240,6 +247,11 @@ pub fn (mut app App) close_popups() {
 fn (app &App) can_access_popup(popup &Ctl) bool {
 	owner := popup.popup_owner or { return false }
 	if !owner.visible() || !app.can_access(owner) { return false }
+	if owner.kind == .tabs {
+		if owner.tab_style != .combo || owner.kids.len == 0 { return false }
+		header := owner.tab_strip_rect()
+		if header.w == 0 || header.h == 0 { return false }
+	}
 	if w := owner.owner_window() { return app.blocker(w) == none }
 	return true
 }
@@ -283,6 +295,9 @@ fn (mut app App) layout_popups() {
 				parent.x - p.w + 1
 			}
 			p.y = parent.y + parent.value - parent.top
+		} else if owner.kind == .tabs {
+			p.x = owner.x
+			p.y = owner.y + 1
 		}
 		p.x = clamp(p.x, 0, app.width - p.w)
 		p.y = clamp(p.y, area.y, area.y + height - p.h)
@@ -300,7 +315,7 @@ fn (mut app App) choose_popup() {
 	mut owner := p.popup_owner or { return }
 	if p.value < 0 || p.value >= owner.kids.len { return }
 	mut item := owner.kids[p.value]
-	if !item.menu_choice() { return }
+	if !owner.menu_choice(item) { return }
 	if item.kind == .menu {
 		if prepare := item.prepare_submenu {
 			prepare(mut item, mut app)
@@ -311,11 +326,16 @@ fn (mut app App) choose_popup() {
 		return
 	}
 	app.close_popups()
-	if owner.kind == .combo {
-		owner.value = p.value
-		owner.fire()
-	} else {
-		item.fire()
+	match owner.kind {
+		.combo {
+			owner.value = p.value
+			owner.fire()
+		}
+		.tabs {
+			owner.select_tab(p.value)
+			owner.fire()
+		}
+		else { item.fire() }
 	}
 }
 
@@ -339,7 +359,7 @@ fn (mut app App) popup_key(e Event) {
 			min(owner.kids.len, p.top + view) - 1
 		}
 		for at >= 0 && at < owner.kids.len {
-			if owner.kids[at].menu_choice() {
+			if owner.menu_choice(owner.kids[at]) {
 				p.value = at
 				break
 			}
@@ -377,9 +397,9 @@ fn (mut app App) draw_popups() {
 		content_width := p.w - 4
 		for i := p.top; i < owner.kids.len && i < p.top + body.h; i++ {
 			item := owner.kids[i]
-			if item.hidden || item.closed { continue }
+			if item.closed || (item.hidden && owner.kind != .tabs) { continue }
 			y := p.y + 1 + i - p.top
-			selected := i == p.value && item.menu_choice()
+			selected := i == p.value && owner.menu_choice(item)
 			fg := if selected { t.sel_fg } else if item.disabled { t.dim } else { t.fg }
 			bg := if selected { t.sel_bg } else { t.bg }
 			app.screen.fill(Rect{p.x + 1, y, p.w - 2, 1}, if item.kind == .separator {
@@ -388,7 +408,7 @@ fn (mut app App) draw_popups() {
 				` `
 			}, fg, bg)
 			if item.kind == .separator { continue }
-			if owner.kind == .combo {
+			if owner.kind in [.combo, .tabs] {
 				app.screen.aligned_text(label_x, y, content_width, item.text(), owner.text_align, fg, bg, 0)
 				continue
 			}

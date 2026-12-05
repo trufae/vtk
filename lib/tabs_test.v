@@ -43,6 +43,140 @@ fn test_tabs_join_the_selected_header_to_its_page_in_unicode_and_ascii() {
 	}
 }
 
+fn test_tab_style_switch_reflows_the_page_and_preserves_selection_and_focus() {
+	for ascii in [false, true] {
+		mut app := new_app()
+		app.desktop = false
+		app.theme.ascii = ascii
+		mut w := app.window('Tabs', 40, 10)
+		mut pages := tabs()
+		probe := &TabReorderProbe{}
+		pages.set_context(probe)
+		pages.changed = tabs_changed
+		mut first := label('First page')
+		mut second := entry('Second page', 0)
+		pages.add_tab('First', mut first)
+		page := pages.add_tab('Second', mut second)
+		w.add(mut pages)
+		pages.set_value(1, notify: false)
+		app.redraw()
+		app.set_focus(second)
+		height := pages.ph
+		assert page.rect().y == pages.content_rect().y + 2
+		pages.set_tab_style(.button)
+		app.step(0)
+		row := app.snapshot().split('\n')[pages.y]
+		assert row.contains('[ First ] [ Second ]')
+		assert page.rect().y == pages.content_rect().y + 1
+		assert page.rect().w == pages.content_rect().w
+		assert pages.ph == height - 2
+		active := app.screen.cells[pages.y * app.width + page.tab_x + 2]
+		inactive := app.screen.cells[pages.y * app.width + pages.kids[0].tab_x + 2]
+		assert active.bg == app.theme.focus_bg && active.attr & bold != 0
+		assert inactive.bg == app.theme.btn_bg && inactive.attr & bold == 0
+		assert pages.get_value() == 1 && second.has_focus() && probe.changes == 0
+		pages.set_tab_style(.combo)
+		app.step(0)
+		combo_row := app.snapshot().split('\n')[pages.y]
+		assert combo_row.contains('Second') && !combo_row.contains('First')
+		arrow := app.screen.cells[pages.y * app.width + pages.x + pages.w - 1]
+		assert arrow.glyph == if ascii { 'v' } else { '▼' }
+		assert page.rect().y == pages.content_rect().y + 1
+		assert pages.get_value() == 1 && second.has_focus() && probe.changes == 0
+		pages.set_tab_style(.classic)
+		app.step(0)
+		assert page.rect().y == pages.content_rect().y + 2 && pages.ph == height
+		assert pages.get_value() == 1 && second.has_focus() && probe.changes == 0
+	}
+}
+
+fn test_button_tabs_use_only_the_button_row_for_selection_and_reordering() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Tabs', 45, 10)
+	mut pages := tabs()
+	pages.set_tab_style(.button)
+	pages.reorderable = true
+	probe := &TabReorderProbe{}
+	pages.set_context(probe)
+	pages.changed = tabs_changed
+	pages.reordered = tabs_reordered
+	for title in ['First', 'Second', 'Third'] {
+		mut content := label(title + ' page')
+		pages.add_tab(title, mut content)
+	}
+	w.add(mut pages)
+	app.redraw()
+	second := pages.kids[1]
+	tabs_mouse_click(mut app, second.tab_x + 2, pages.y + 1)
+	assert pages.value == 0 && probe.changes == 0
+	tabs_mouse_click(mut app, second.tab_x + 2, pages.y)
+	assert pages.value == 1 && second.visible() && probe.changes == 1
+	app.dispatch(Event{key: int(Key.left)})
+	assert pages.value == 0
+
+	first := pages.kids[0]
+	x, y := first.tab_x + 2, pages.y
+	app.dispatch(Event{kind: .mouse, x: x, y: y, button: .left, pressed: true})
+	target := second.tab_x + second.tab_w / 2
+	app.dispatch(Event{kind: .mouse, x: target, y: y + 1, button: .left, pressed: true, motion: true})
+	assert pages.value == 0 && probe.moves.len == 0
+	app.dispatch(Event{kind: .mouse, x: target, y: y, button: .left, pressed: true, motion: true})
+	assert pages.value == 1 && pages.kids[1] == first && probe.moves == [[0, 1]]
+	app.step(0)
+	assert app.screen.cells[y * app.width + target - 2].glyph == '['
+	app.dispatch(Event{kind: .mouse, x: target, y: y, button: .left})
+	app.step(0)
+	assert app.drag == none && app.screen.cells[y * app.width + first.tab_x].glyph == '['
+
+	app.dispatch(Event{kind: .mouse, x: first.tab_x + 2, y: y, button: .left, pressed: true})
+	assert same_ctl(app.drag, first)
+	pages.set_tab_style(.classic)
+	assert app.drag == none && pages.kids[pages.value] == first
+}
+
+fn test_combo_tabs_select_inactive_pages_with_mouse_and_keyboard() {
+	mut app := new_app()
+	app.desktop = false
+	mut w := app.window('Tabs', 16, 10)
+	mut pages := tabs()
+	pages.set_tab_style(.combo)
+	pages.reorderable = true
+	probe := &TabReorderProbe{}
+	pages.set_context(probe)
+	pages.changed = tabs_changed
+	pages.reordered = tabs_reordered
+	for title in ['First', 'Second', 'Third'] {
+		mut content := label(title)
+		pages.add_tab(title, mut content)
+	}
+	w.add(mut pages)
+	pages.set_value(1, notify: false)
+	app.redraw()
+	assert pages.pw == 10
+	tabs_mouse_click(mut app, pages.x + pages.w - 1, pages.y)
+	assert app.popups.len == 1 && app.drag == none
+	popup := app.popups[0]
+	assert popup.value == 1
+	app.step(0)
+	rows := app.snapshot().split('\n')
+	assert rows[popup.y + 1].contains('First') && rows[popup.y + 3].contains('Third')
+	tabs_mouse_click(mut app, popup.x + 2, popup.y + 1)
+	assert app.popups.len == 0 && pages.value == 0 && pages.kids[0].visible()
+	assert probe.changes == 1 && probe.moves.len == 0
+
+	app.dispatch(Event{key: int(Key.enter)})
+	assert app.popups.len == 1 && app.popups[0].value == 0
+	app.dispatch(Event{key: int(Key.down)})
+	app.dispatch(Event{key: int(Key.enter)})
+	assert app.popups.len == 0 && pages.value == 1 && pages.kids[1].visible()
+	assert probe.changes == 2 && same_ctl(app.focus, pages)
+	app.dispatch(Event{key: int(Key.down)})
+	assert app.popups.len == 1
+	pages.set_tab_style(.button)
+	assert app.popups.len == 0 && pages.value == 1 && probe.changes == 2
+}
+
 fn test_tabs_keep_the_page_background_when_focused_and_preserve_the_frame_when_narrow() {
 	for i in 0 .. theme_names.len {
 		mut app := new_app()

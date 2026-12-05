@@ -534,6 +534,11 @@ fn (mut app App) widget_key(mut c Ctl, event Event) bool {
 		.radio, .tabs {
 			count := c.kids.len
 			if count == 0 { return false }
+			if c.kind == .tabs && c.tab_style == .combo
+				&& e.key in [int(Key.enter), int(Key.space), int(Key.down)] {
+				app.open_menu(&c, c.x, c.y + 1)
+				return true
+			}
 			step := if e.key == int(Key.page_up) {
 				-max(1, c.h - 2)
 			} else if e.key == int(Key.page_down) {
@@ -716,14 +721,16 @@ fn (mut app App) mouse(e Event) {
 			return
 		}
 		if c.kind == .tabpage {
-			if e.button == .none && !e.pressed { app.drag = none; return }
-			if e.button != .left { return }
+			if e.button != .left && (e.button != .none || e.pressed) { return }
 			if !e.pressed { app.drag = none }
 			mut strip := c.parent or {
 				app.drag = none
 				return
 			}
-			if !strip.reorderable || strip.kind != .tabs || strip.tab_header_rows() == 0
+			headers := strip.tab_strip_rect()
+			app.invalidate_area(headers)
+			if e.button == .none { return }
+			if !strip.reorderable || strip.kind != .tabs || headers.h == 0
 				|| strip.kids.index(c) != strip.value || app.popups.len > 0 {
 				app.drag = none
 				return
@@ -946,13 +953,18 @@ fn (mut app App) mouse(e Event) {
 		.combo { app.open_menu(c, c.x, c.y + 1) }
 		.radio { c.set_value(clamp(e.y - c.y, 0, c.kids.len - 1)) }
 		.tabs {
-			if e.y >= c.y + c.tab_header_rows() { return }
+			headers := c.tab_strip_rect()
+			if !headers.contains(e.x, e.y) { return }
+			if c.tab_style == .combo {
+				app.open_menu(c, headers.x, headers.y + 1)
+				return
+			}
 			for i, page in c.kids {
-				if e.x >= page.tab_x && e.x < page.tab_x + page.tab_w {
-						c.select_tab(i)
+				if page.tab_w >= 4 && e.x >= page.tab_x && e.x < page.tab_x + page.tab_w {
+					c.select_tab(i)
 					if c.reorderable {
 						app.drag = page
-						app.drag_start = Rect{page.tab_x, c.y, page.tab_w, 2}
+						app.drag_start = Rect{page.tab_x, headers.y, page.tab_w, headers.h}
 						app.drag_x = e.x
 						app.drag_y = e.y
 						app.tab_drag_last_x, app.tab_drag_last_y = e.x, e.y

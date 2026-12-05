@@ -240,20 +240,14 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				app.screen.fill(Rect{c.x, c.y, fill, 1}, `█`, color, bg)
 			}
 		}
-		.spin, .combo {
+		.combo { app.draw_combo_field(c, c.content_rect(), c.rect(), c.hovered) }
+		.spin {
 			fg = if c.disabled { t.dim } else if focused { t.focus_fg } else { t.field_fg }
 			bg = hover_background(if focused { t.focus_bg } else { t.field_bg }, fg, c.hovered)
 			app.fill_ctl(c, fg, bg)
-			if c.kind == .spin {
-				app.screen.text(c.x, c.y, '◄', fg, bg, 0)
-				app.screen.aligned_text(c.x + 1, c.y, c.w - 2, c.value.str(), .center, fg, bg, 0)
-				app.screen.text(c.x + c.w - 1, c.y, '►', fg, bg, 0)
-			} else {
-				if c.value >= 0 && c.value < c.kids.len {
-					app.screen.aligned_text(c.x, c.y, c.w - 1, c.kids[c.value].text(), c.text_align, fg, bg, 0)
-				}
-				app.screen.text(c.x + c.w - 1, c.y, '▼', fg, bg, 0)
-			}
+			app.screen.text(c.x, c.y, '◄', fg, bg, 0)
+			app.screen.aligned_text(c.x + 1, c.y, c.w - 2, c.value.str(), .center, fg, bg, 0)
+			app.screen.text(c.x + c.w - 1, c.y, '►', fg, bg, 0)
 		}
 		.date_picker { app.draw_date_picker(c) }
 		.chart { app.draw_chart(c, fg, bg) }
@@ -344,6 +338,19 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 	if c.contains_ctl(app.focus) && (!c.content_rect().contains(app.screen.cursor_x, app.screen.cursor_y)
 		|| !old.contains(app.screen.cursor_x, app.screen.cursor_y)) { app.screen.cursor_x = -1 }
 	app.screen.restore_clip(old)
+}
+
+fn (mut app App) draw_combo_field(c &Ctl, field Rect, surface Rect, hovered bool) {
+	t := app.theme
+	focused := same_ctl(app.focus, c) && !c.disabled
+	fg := if c.disabled { t.dim } else if focused { t.focus_fg } else { t.field_fg }
+	bg := hover_background(if focused { t.focus_bg } else { t.field_bg }, fg, hovered)
+	app.screen.fill(surface, ` `, fg, bg)
+	if field.w <= 0 || field.h <= 0 { return }
+	if c.value >= 0 && c.value < c.kids.len {
+		app.screen.aligned_text(field.x, field.y, field.w - 1, c.kids[c.value].text(), c.text_align, fg, bg, 0)
+	}
+	app.screen.put(field.x + field.w - 1, field.y, `▼`, fg, bg, 0)
 }
 
 fn (mut app App) draw_scrollbar(c &Ctl, total int, viewport int, inset int) {
