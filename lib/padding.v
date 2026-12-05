@@ -44,7 +44,7 @@ pub fn (c &Ctl) content_rect() Rect {
 
 fn (c &Ctl) window_interior() Rect {
 	if c.is_fullscreen() { return c.rect() }
-	return Rect{c.x + 1, c.y + 1, max(0, c.w - 2), max(0, c.h - 2)}
+	return c.rect().inset(Insets{left: 1, right: 1, top: 1, bottom: int(!c.hide_bottom_border)})
 }
 
 fn (mut c Ctl) layout_bounds(r Rect) {

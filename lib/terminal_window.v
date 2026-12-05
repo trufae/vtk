@@ -43,6 +43,7 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	mut strip := tabs()
 	strip.reorderable = true
 	strip.focusable = false
+	strip.tab_headers_only = true
 	strip.changed = terminal_tab_changed
 	w.add(mut strip)
 	mut workspace := &TerminalWindow{ strip: strip, options: startup }
@@ -62,6 +63,13 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	panes.terminal_menu_item('Previous Pane', .previous_pane, shortcut: 'Alt+Left')
 	panes.terminal_menu_item('Next Pane', .next_pane, shortcut: 'Alt+Right')
 	panes.terminal_menu_item('Close Pane', .close_pane, shortcut: 'Ctrl+W')
+	mut view := w.add_menu('View')
+	view.menu_item('Hide Bottom Border', fn (mut item Ctl, mut _ App) {
+		mut window := item.owner_window() or { return }
+		window.hide_bottom_border = !window.hide_bottom_border
+		window.layout(window.rect())
+		item.set_text(if window.hide_bottom_border { 'Show Bottom Border' } else { 'Hide Bottom Border' })
+	})
 	mut help := w.add_menu('Help')
 	help.terminal_menu_item('About', .about)
 	workspace.add_terminal_tab(mut w, mut pane)

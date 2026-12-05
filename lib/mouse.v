@@ -115,7 +115,10 @@ fn (mut app App) invalidate_pointer() {
 		match c.kind {
 			.radio, .tree, .table, .date_picker { app.invalidate_area(cell) }
 			.window { if y == c.y { app.invalidate_area(cell) } }
-			.tabs { if y < c.y + 2 { app.invalidate_area(Rect{c.x, c.y, c.w, 2}) } }
+			.tabs {
+				rows := c.tab_header_rows()
+				if y < c.y + rows { app.invalidate_area(Rect{c.x, c.y, c.w, rows}) }
+			}
 			.entry { if app.pointer_in(c.content_rect()) { c.invalidate_paint() } }
 			.split {
 				divider := c.split_divider()

@@ -2,6 +2,15 @@ module vtk
 
 import math { max }
 
+fn (c &Ctl) tab_header_rows() int {
+	return if c.tab_headers_only && c.kids.len < 2 { 0 } else { 2 }
+}
+
+fn (c &Ctl) tab_page_insets() Insets {
+	border := int(!c.tab_headers_only)
+	return Insets{left: border, right: border, top: c.tab_header_rows(), bottom: border}
+}
+
 fn (c &Ctl) first_tab_strip() ?&Ctl {
 	if c.hidden || c.closed || c.minimized || c.disabled || c.kind == .menu { return none }
 	if c.kind == .tabs && c.kids.len > 0 { return c }
@@ -47,11 +56,22 @@ fn (mut strip Ctl) select_tab(index int) bool {
 fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 	padding_clip := app.screen.set_clip(c.content_rect())
 	defer { app.screen.restore_clip(padding_clip) }
+	if c.tab_header_rows() > 0 { app.draw_tab_strip(c, fg, bg) }
+	for mut page in c.kids {
+		if !page.hidden { app.draw_ctl(mut page) }
+	}
+}
+
+fn (mut app App) draw_tab_strip(c &Ctl, fg int, bg int) {
 	app.screen.fill(Rect{c.x, c.y, c.w, 1}, ` `, fg, bg)
-	app.screen.frame(Rect{c.x, c.y + 1, c.w, c.h - 1}, false, app.theme.dim, bg)
+	if c.tab_headers_only {
+		app.screen.fill(Rect{c.x, c.y + 1, c.w, 1}, `─`, app.theme.dim, bg)
+	} else {
+		app.screen.frame(Rect{c.x, c.y + 1, c.w, c.h - 1}, false, app.theme.dim, bg)
+	}
 	clip := app.screen.set_clip(Rect{c.x + 1, c.y, max(0, c.w - 2), 2})
 	dragging := c.reorderable && app.drag != none && app.drag.kind == .tabpage
-		&& same_ctl(app.drag.parent, &c) && c.kids.index(app.drag) == c.value
+		&& same_ctl(app.drag.parent, c) && c.kids.index(app.drag) == c.value
 	for i, page in c.kids {
 		if dragging && same_ctl(app.drag, page) { continue }
 		app.draw_tab_header(c, page, page.tab_x, i == c.value, fg, bg)
@@ -65,9 +85,6 @@ fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 		}
 	}
 	app.screen.restore_clip(clip)
-	for mut page in c.kids {
-		if !page.hidden { app.draw_ctl(mut page) }
-	}
 }
 
 fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int, bg int) {

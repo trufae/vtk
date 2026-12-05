@@ -55,7 +55,8 @@ fn (app &App) window_at(x int, y int) ?&Ctl {
 }
 
 fn (w &Ctl) on_frame(x int, y int) bool {
-	return !w.is_fullscreen() && (x == w.x || x == w.x + w.w - 1 || y == w.y || y == w.y + w.h - 1)
+	return !w.is_fullscreen() && (x == w.x || x == w.x + w.w - 1 || y == w.y
+		|| (!w.hide_bottom_border && y == w.y + w.h - 1))
 }
 
 fn (app &App) input_window() ?&Ctl {
@@ -500,7 +501,13 @@ fn (mut app App) draw_window_frame(w &Ctl) {
 	frame := if active || !app.dim_inactive { t.frame } else { t.dim }
 	title_fg := if active || !app.dim_inactive { t.title } else { t.inactive_title }
 	title_bg := if active || !app.dim_inactive { t.title_bg } else { t.inactive_title_bg }
-	app.screen.frame(w.rect(), true, frame, t.bg)
+	if w.hide_bottom_border {
+		for x in [w.x, w.x + w.w - 1] {
+			app.screen.fill(Rect{x, w.y + 1, 1, w.h - 1}, `║`, frame, t.bg)
+		}
+	} else {
+		app.screen.frame(w.rect(), true, frame, t.bg)
+	}
 	app.screen.fill(Rect{w.x, w.y, w.w, 1}, ` `, title_fg, title_bg)
 	title := app.window_title_layout(w)
 	mut hovered := Rect{}

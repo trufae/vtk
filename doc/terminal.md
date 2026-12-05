@@ -225,11 +225,13 @@ has no scrollback.
 Terminal scrollback uses the shared VTK mouse wheel step. Programs with
 mouse reporting enabled receive wheel reports directly. [Wheel settings](application.md#settings-and-themes)
 
-Use `app.terminal_window()` for a window with tabs, panes, and File, Panes, and
-Help menus. **Help → About** shows the Terminal and VTK versions. Each pane has
-an independent shell and scrollback. Click a tab to switch to it, drag a tab to
-reorder it, or drag a split divider to resize its panes. The terminal window
-supports these shortcuts.
+Use `app.terminal_window()` for a window with tabs and split panes. Each pane
+has an independent shell and scrollback. A single tab fills the client area.
+With two or more tabs, click a tab to switch to it or drag it to reorder it.
+Drag a split divider to resize its panes. Choose **View → Hide Bottom Border**
+to give the terminal one more row in windowed mode. **View → Show Bottom
+Border** restores the border. **Help → About** shows the Terminal and VTK
+versions. The terminal window supports these shortcuts.
 
 | Shortcut | Action |
 |---|---|

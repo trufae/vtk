@@ -308,6 +308,57 @@ fn wait_for_terminal_exit(mut app App, control &Ctl) {
 	assert term.has_exited()
 }
 
+fn test_terminal_tabs_and_bottom_border_release_rows_for_the_shell() ! {
+	mut app := new_app()
+	defer { app.fini() }
+	app.desktop = false
+	app.theme.ascii = true
+	app.dispatch(Event{kind: .resize, width: 100, height: 30})
+	mut window := app.terminal_window(command: ['/bin/sh'])!
+	first := app.focused_ctl() or { panic('expected focus') }
+	mut term := first.term or { panic('expected a shell') }
+	app.redraw()
+	body := window.content_rect()
+	assert first.rect() == body
+	assert !app.snapshot().contains('Shell 1')
+
+	app.dispatch(Event{key: `t`, ctrl: true})
+	app.redraw()
+	second := app.focused_ctl() or { panic('expected focus') }
+	assert second.rect() == Rect{body.x, body.y + 2, body.w, body.h - 2}
+	assert app.snapshot().contains('Shell 1') && app.snapshot().contains('Shell 2')
+	app.dispatch(Event{key: `w`, alt: true})
+	app.redraw()
+	assert same_ctl(app.focused_ctl(), first) && first.rect() == body
+	assert !app.snapshot().contains('Shell 1')
+
+	last_y := window.y + window.h - 1
+	last_cell := last_y * app.width + body.x
+	assert app.screen.cells[last_cell].glyph == '-'
+	for hide in [true, false] {
+		app.dispatch(Event{key: int(Key.f10)})
+		app.dispatch(Event{key: int(Key.right)})
+		app.dispatch(Event{key: int(Key.right)})
+		app.redraw()
+		assert app.snapshot().contains(if hide { 'Hide Bottom Border' } else { 'Show Bottom Border' })
+		app.dispatch(Event{key: int(Key.enter)})
+		assert same_ctl(app.focused_ctl(), first)
+		assert first.h == body.h + int(hide) && term.rows == first.h
+		assert window.on_frame(body.x, last_y) == !hide
+		if hide { term.feed('\x1b[${term.rows};1HX') }
+		app.redraw()
+		assert app.screen.cells[last_cell].glyph == if hide { 'X' } else { '-' }
+	}
+
+	assert app.set_fullscreen(mut window, true)
+	app.redraw()
+	assert first.rect() == Rect{0, 0, app.width, app.height}
+	app.dispatch(Event{key: `t`, ctrl: true})
+	app.redraw()
+	fullscreen_tab := app.focused_ctl() or { panic('expected focus') }
+	assert fullscreen_tab.rect() == Rect{0, 2, app.width, app.height - 2}
+}
+
 fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
 	previous_shell := os.getenv_opt('SHELL')
 	os.setenv('SHELL', '/bin/sh', true)
@@ -366,6 +417,7 @@ fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
 	assert new_window != w && app.window_list().len == 2
 	new_pane := app.focused_ctl() or { panic('expected the new shell to have focus') }
 	app.dispatch(Event{key: int(Key.f10)})
+	app.dispatch(Event{key: int(Key.right)})
 	app.dispatch(Event{key: int(Key.right)})
 	app.dispatch(Event{key: int(Key.right)})
 	app.redraw()

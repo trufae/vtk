@@ -183,6 +183,7 @@ mut:
 	ph            int
 	tab_x         int
 	tab_w         int
+	tab_headers_only bool
 	wrap_words    bool
 	padding_used  Insets
 	editor_cache  ?&EditorRowsCache
@@ -193,6 +194,7 @@ mut:
 	destroyed     bool
 	minimized     bool
 	maximized     bool
+	hide_bottom_border bool
 	fullscreen_saved ?Rect
 	always_on_top bool
 	saved         Rect
