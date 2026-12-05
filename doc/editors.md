@@ -107,6 +107,7 @@ that leaves tasks read-only. Set `md.linkfn` to a
 in read-only views or with Ctrl-click. Rulers, column width, page separators,
 and current-section layout are configurable through `md`.
 `md.column_width` caps wrapped rows and the top ruler. Use `0` for the whole view.
+`md.scrollbar_gap` reserves blank columns between the text and the scrollbar.
 `markdown_align` wraps the selected paragraphs in htk's Pandoc fenced divs
 (`::: {.htk-align-center style="text-align:center"}` ... `:::`), and rendering
 shifts or justifies the rows inside them. `markdown_align_at` reports the fence

@@ -72,6 +72,16 @@ fn test_browser_starts_with_one_tab_and_keyboard_can_open_and_close_tabs() {
 	address := body[0].children()[3]
 	assert strip.children().len == 1 && address.has_focus()
 	assert app.snapshot().contains('Project Gemini')
+	mut page := strip.children()[0].children()[0]
+	area := page.content_rect()
+	page.set_text('${'a'.repeat(area.w - 5)} boundaryword')
+	app.redraw()
+	assert app.snapshot().split_into_lines()[area.y + 1].contains('boundaryword')
+	page.set_text('x'.repeat(area.w))
+	app.redraw()
+	line := app.snapshot().split_into_lines()[area.y].runes()
+	assert line[area.x - 1] == ` ` && line[area.x] == `x`
+	assert line[area.x + area.w - 3..area.x + area.w] == [`x`, ` `, `█`]
 	app.dispatch(vtk.Event{ key: `t`, ctrl: true })
 	assert strip.children().len == 2 && strip.get_value() == 1
 	app.dispatch(vtk.Event{ key: `1`, ctrl: true })

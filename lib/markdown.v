@@ -26,6 +26,7 @@ pub mut:
 	tab_width        int = 4
 	page_lines       int = 40
 	column_width     int
+	scrollbar_gap    int // Blank columns between the text and a visible scrollbar.
 	section_at       int
 	task_interactive bool = true
 	linkfn           ?fn (mut Ctl, string, mut App)

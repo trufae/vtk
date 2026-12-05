@@ -328,7 +328,10 @@ fn (c &Ctl) editor_gutter() int {
 // tables and other no-wrap rows cannot paint past the page.
 fn (c &Ctl) editor_view_width() int {
 	mut width := max(1, c.w - c.editor_gutter() - int(c.scrollbar))
-	if c.kind == .markdown && c.md.column_width > 0 { width = min(width, c.md.column_width) }
+	if c.kind == .markdown {
+		if c.scrollbar { width = max(1, width - max(0, c.md.scrollbar_gap)) }
+		if c.md.column_width > 0 { width = min(width, c.md.column_width) }
+	}
 	return width
 }
 
@@ -764,7 +767,7 @@ fn (mut c Ctl) vertical_move(direction int, selecting bool) {
 	rows := c.editor_rows()
 	at := c.caret_row(rows)
 	mut col := row_column(rows[at], c.cursor, max(1, c.md.tab_width), c.secret)
-	if c.wrap_mode() != .none && !rows[at].no_wrap { col = min(col, max(0, c.w - c.editor_gutter() - int(c.scrollbar) - 1)) }
+	if c.wrap_mode() != .none && !rows[at].no_wrap { col = min(col, c.editor_view_width() - 1) }
 	target := clamp(at + direction, 0, rows.len - 1)
 	c.move_cursor(row_hit(rows[target], col, max(1, c.md.tab_width), c.secret), selecting)
 }

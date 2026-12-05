@@ -119,8 +119,11 @@ fn (mut b Browser) add_button(mut bar vtk.Ctl, title string, action Action) {
 fn (mut b Browser) new_tab(mut app vtk.App) {
 	mut view := vtk.markdown('')
 	view.set_markdown_mode(.read)
+	view.set_wrap_mode(.word)
+	view.set_padding(vtk.Insets{left: 1})
 	view.md.hide_status = true
 	view.md.task_interactive = false
+	view.md.scrollbar_gap = 1
 	view.scrollbar = true
 	page := b.tabs.add_tab('New Tab', mut view)
 	mut tab := &Tab{ page: page, view: view, history: [''] }
