@@ -345,7 +345,7 @@ pub fn (mut app App) dispatch(e Event) {
 		}
 	}
 	ctrl_start := ctrl_only && key == `s`
-	if app.desktop && ((ctrl_only && key in [int(`0`), int(Key.f10)])
+	if app.desktop && ((ctrl_only && key in [int(Key.escape), int(Key.f10)])
 		|| (ctrl_start && app.popups.len > 0)) {
 		app.app_menu(0, app.bar_y())
 		return

@@ -36,7 +36,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 			}
 			for trigger in [
 				Event{kind: .mouse, button: .left, pressed: true, x: 1, y: app.bar_y()},
-				Event{key: int(`0`), ctrl: true},
+				Event{key: int(Key.escape), ctrl: true},
 				Event{key: int(Key.f10), ctrl: true},
 				Event{key: int(`a`), alt: true},
 			] {
@@ -62,7 +62,7 @@ fn test_explicit_modal_scopes_control_window_and_desktop_input() {
 		})
 		assert app.modal_for(mut dialog, owner, scope: scope) == 1
 		assert dialog.get_modal_scope() == none && dialog.get_modal_owner() == none
-		app.dispatch(Event{key: int(`0`), ctrl: true})
+		app.dispatch(Event{key: int(Key.escape), ctrl: true})
 		assert app.app_popup != none
 		app.close_popups()
 		assert app.switch_desktop(1)
@@ -124,7 +124,7 @@ fn close_nested_modal(mut app App) {
 	assert child.is_modal() && child.modal_parent != none
 	assert same_ctl(app.blocker(child.modal_parent), child)
 	assert same_ctl(app.blocker(app.windows[0]), child)
-	app.dispatch(Event{key: int(`0`), ctrl: true})
+	app.dispatch(Event{key: int(Key.escape), ctrl: true})
 	assert app.app_popup == none
 	app.close(mut child)
 }

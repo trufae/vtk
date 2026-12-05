@@ -37,5 +37,5 @@ pub fn run(mut app vtk.App, options RunOptions) {
 
 fn start_desktop(mut app vtk.App, plugin ?PluginLauncher) {
 	configure_programs(mut app, start.load_home(), plugin)
-	app.notify('Click Start or press Ctrl+0 to begin', 5000)
+	app.notify('Click Start or press Ctrl+Esc to begin', 5000)
 }

@@ -28,12 +28,16 @@ fn test_fullscreen_fills_the_terminal_and_restores_window_chrome() {
 		app.dispatch(Event{kind: .resize, width: 96, height: 30})
 		app.redraw()
 		assert body.content_rect() == Rect{0, 0, 96, 30}
+		app.dispatch(Event{key: int(Key.escape), ctrl: true})
+		assert app.popups.len > 0 && window.is_fullscreen()
+		app.dispatch(Event{key: int(Key.escape)})
+		assert app.popups.len == 0 && window.is_fullscreen()
 		app.dispatch(Event{key: `0`, ctrl: true})
 		app.redraw()
 		assert !window.is_fullscreen() && window.rect() == original
 		assert app.snapshot().contains('Game window') && app.snapshot().contains('Game menu')
 		assert app.snapshot().contains('[Start]') && body.has_focus()
-		app.dispatch(Event{key: `0`, ctrl: true})
+		app.dispatch(Event{key: int(Key.escape), ctrl: true})
 		assert app.popups.len > 0 && !window.is_fullscreen()
 	}
 }

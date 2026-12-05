@@ -64,11 +64,11 @@ F10 opens the window menubar. Ctrl-W closes the focused pane in a
 the active window's hamburger menu. Use the arrow keys and Enter to choose Move, Resize, or
 another window action.
 Ctrl-S opens Start when the active app leaves it available. Apps can use
-Ctrl-S for Save, and a focused terminal receives it as shell input. Use
-Ctrl+0 to toggle Start on the windowed desktop, or Ctrl-F10 to open Start
-while a window is fullscreen. Ctrl-number
-shortcuts require a terminal that reports modified digits. Ctrl-O also opens
-Start when unused by the active app or when a terminal has focus.
+Ctrl-S for Save, and a focused terminal receives it as shell input.
+Ctrl+Esc toggles Start on the desktop and opens it over a fullscreen window.
+If your terminal sends Ctrl+Esc as plain Escape, use Ctrl-F10 to open Start.
+Ctrl-number shortcuts require a terminal that reports modified digits.
+Ctrl-O also opens Start when unused by the active app or when a terminal has focus.
 Menus also accept h/j/k/l. Escape closes dismissable windows.
 In text fields, Ctrl-Backspace deletes the previous word when the terminal
 reports that chord.
