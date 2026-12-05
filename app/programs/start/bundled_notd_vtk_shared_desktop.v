@@ -4,6 +4,7 @@ import os
 import vtk.app.programs.calc
 import vtk.app.programs.clock
 import vtk.app.programs.files
+import vtk.app.programs.gemini
 import vtk.app.programs.paint
 import vtk.app.programs.slides
 import vtk.app.programs.word
@@ -13,6 +14,7 @@ pub const apps = {
 	'calc':        calc.app_info
 	'clock':       clock.app_info
 	'files':       files.app_info
+	'gemini':      gemini.app_info
 	'paint':       paint.app_info
 	'slides':      slides.app_info
 	'spreadsheet': spread.app_info

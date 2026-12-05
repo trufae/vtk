@@ -5,6 +5,7 @@ import vtk.app.programs.calc
 import vtk.app.programs.clock
 import vtk.app.programs.common
 import vtk.app.programs.files
+import vtk.app.programs.gemini
 import vtk.app.programs.paint
 import vtk.app.programs.slides
 import vtk.app.programs.word
@@ -15,6 +16,7 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 		'calc' { calc.launch(mut app) }
 		'clock' { clock.open_or_raise(mut app) }
 		'files' { files.launch_request(mut app, request) }
+		'gemini' { gemini.launch(mut app, request.args) }
 		'paint' {
 			if request.args.len > 0 {
 				paint.open_file(mut app, request.resolve(request.args[0]))

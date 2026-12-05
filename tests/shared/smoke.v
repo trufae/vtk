@@ -50,6 +50,7 @@ fn main() {
 			'vtk-calc':        'VTK Calc'
 			'vtk-clock':       'VTK Clock'
 			'vtk-files':       'Files'
+			'vtk-gemini':      'Gemini'
 			'vtk-paint':       'Paint'
 			'vtk-slides':      'VTK Slides'
 			'vtk-spreadsheet': 'VTK Sheets'
