@@ -1,6 +1,7 @@
 module gemini
 
 import os
+import io.util
 import vtk
 
 fn test_gemtext_renders_links_and_keeps_preformatted_content_literal() {
@@ -32,6 +33,31 @@ fn test_gemini_request_and_response_validation() ! {
 			assert false, invalid
 		}
 	}
+}
+
+fn test_first_visit_persists_a_pin_and_detects_changes_until_it_expires() ! {
+	directory := util.temp_dir(pattern: 'vtk-gemini-pins-')!
+	defer { os.rmdir_all(directory) or {} }
+	path := os.join_path(directory, 'certificates.json')
+	origin := capsule_origin(parse_address('gemini://Example.org:1965/subdir')!)
+	assert origin == 'example.org:1965'
+	assert origin == capsule_origin(parse_address('gemini://example.org/')!)
+	first := CertificatePin{'a'.repeat(64), 100}
+	second := CertificatePin{'b'.repeat(64), 200}
+	remember_certificate(path, origin, first, 20)!
+	remember_certificate(path, origin, first, 80)!
+	if _ := remember_certificate(path, origin, second, 90) {
+		assert false, 'a changed certificate was accepted before expiry'
+	}
+	remember_certificate(path, 'example.org:1958', second, 90)!
+	pins := read_certificates(path)!
+	assert pins[origin] == first
+	assert pins['example.org:1958'] == second
+	remember_certificate(path, origin, second, 101)!
+	assert read_certificates(path)![origin] == second
+	forget_certificate(path, origin)!
+	assert origin !in read_certificates(path)!
+	assert read_certificates(path)!['example.org:1958'] == second
 }
 
 fn test_browser_starts_with_one_tab_and_keyboard_can_open_and_close_tabs() {
@@ -73,14 +99,14 @@ fn test_ca_button_opens_a_modal_and_rejects_an_invalid_bundle() ! {
 		assert dialog.is_modal() && dialog.get_modal_owner() == ?&vtk.Ctl(window)
 		body := dialog.children()[0].children()
 		mut path := body[1].children()[0]
-		mut system := body[3].children()[0]
-		mut cancel := body[3].children()[1]
-		mut apply := body[3].children()[2]
+		mut automatic := body[4].children()[0]
+		mut cancel := body[4].children()[1]
+		mut apply := body[4].children()[2]
 		path.set_text(os.temp_dir())
 		apply.fire()
 		assert !dialog.is_closed()
 		assert body[2].text() == 'Select a certificate or CA bundle file.'
-		system.fire()
+		automatic.fire()
 		assert path.text() == '' && body[2].text() == ''
 		cancel.fire()
 	})

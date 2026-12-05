@@ -126,11 +126,16 @@ Run `build/apps/vtk-gemini gemini://geminiprotocol.net/` to open the Gemini
 browser from the shared build. Pass multiple URLs to open them in separate
 tabs. Press **Ctrl+L** for the address bar, **Ctrl+T** for a new tab, **Alt+W** to
 close the active tab, or **F5** to reload. Click links in rendered Gemtext to
-follow them. Open **CA** in the navigation bar to choose a trusted PEM
-certificate or CA bundle for the browser window. **Apply** reloads the active
-page when the trust setting changes. Clear the path with **System CAs**, then
-apply to restore the default trust bundle. Set `VTK_GEMINI_CA` to a PEM file to
-set the initial bundle when launching the browser.
+follow them. On the first visit, Gemini saves the server's certificate
+fingerprint and expiry for its hostname and port in `vtk/gemini-certificates.json`
+in the user configuration directory. A different certificate is rejected until
+the saved one expires. Open **CA** to see the current site's fingerprint or
+choose **Forget Site** after verifying a replacement certificate.
+
+The **CA** modal also accepts a trusted PEM certificate or CA bundle for the
+browser window. Choose **Automatic Trust** and apply to restore first-visit
+trust. **Apply** reloads the active page when the trust setting changes. Set
+`VTK_GEMINI_CA` to a PEM file to set the initial bundle when launching.
 
 To supply your own **Start → Programs** list, add a `[programs]` section to
 `~/.vtk-desktop.ini` and restart the desktop.

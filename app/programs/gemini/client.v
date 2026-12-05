@@ -2,7 +2,7 @@ module gemini
 
 import encoding.utf8
 import io
-import net.ssl
+import net.mbedtls
 import net.urllib
 import time
 
@@ -12,7 +12,6 @@ const max_header = 1029 // status, space, up to 1024 bytes of metadata, and CRLF
 const max_body = 1024 * 1024
 const max_redirects = 5
 const request_timeout = 10 * time.second
-const mbedtls_certificate_verify_failed = -0x2700
 
 struct Response {
 	address string
@@ -63,11 +62,11 @@ fn parse_header(line string) !(int, string) {
 	return status, meta
 }
 
-fn fetch(address string, ca_file string) !Response {
+fn fetch(address string, ca_file string, pins_file string) !Response {
 	mut location := address
 	for i in 0 .. max_redirects + 1 {
 		url := parse_address(location)!
-		response := request(url, ca_file)!
+		response := request(url, ca_file, pins_file)!
 		if response.status / 10 != 3 { return response }
 		if i == max_redirects { return error('Too many Gemini redirects') }
 		location = resolve_address(response.address, response.meta)!
@@ -75,19 +74,10 @@ fn fetch(address string, ca_file string) !Response {
 	return error('Too many Gemini redirects')
 }
 
-fn request(url urllib.URL, ca_file string) !Response {
+fn request(url urllib.URL, ca_file string, pins_file string) !Response {
 	address := url.str()
-	port := if url.port() == '' { gemini_port } else { url.port().int() }
-	mut conn := ssl.new_ssl_conn(validate: true, verify: ca_file, read_timeout: request_timeout) or {
-		return error('Could not load the TLS trust store. Use CA to choose a PEM file.\n\n${err.msg()}')
-	}
+	mut conn := dial_capsule(url, ca_file, pins_file)!
 	defer { conn.close() or {} }
-	conn.dial(url.hostname(), port) or {
-		if err.code() == mbedtls_certificate_verify_failed {
-			return error('Certificate verification failed for ${url.hostname()}. Use CA to select a trusted PEM certificate or CA bundle for this capsule.')
-		}
-		return err
-	}
 	conn.set_read_deadline(time.now().add(request_timeout))
 	conn.write_string(address + '\r\n')!
 	mut buffer := []u8{len: 4096}
@@ -111,7 +101,7 @@ fn request(url urllib.URL, ca_file string) !Response {
 	return error('Missing or oversized Gemini response header')
 }
 
-fn read_body(mut conn ssl.SSLConn, initial []u8) !string {
+fn read_body(mut conn mbedtls.SSLConn, initial []u8) !string {
 	mut body := initial.clone()
 	mut buffer := []u8{len: 4096}
 	for {

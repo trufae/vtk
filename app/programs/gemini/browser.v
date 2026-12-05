@@ -248,7 +248,15 @@ fn (mut b Browser) load(mut app vtk.App, mut tab Tab, address string) {
 }
 
 fn load_page(address string, ca_file string, ready chan LoadResult) {
-	response := fetch(address, ca_file) or {
+	pins_file := if ca_file == '' {
+		certificate_store_path() or {
+			ready <- LoadResult{ problem: err.msg() }
+			return
+		}
+	} else {
+		''
+	}
+	response := fetch(address, ca_file, pins_file) or {
 		ready <- LoadResult{ problem: err.msg() }
 		return
 	}
