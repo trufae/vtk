@@ -38,6 +38,7 @@ pub fn (mut app App) fini() {
 	app.running = false
 	app.set_manage_mode(.off)
 	app.clear_mouse()
+	app.tiles = [4]DesktopTiles{}
 	for app.windows.len > 0 {
 		mut w := app.windows.pop()
 		app.dispose_ctl(mut w)
@@ -173,6 +174,7 @@ fn (mut app App) advance(timeout_ms int) bool {
 
 pub fn (mut app App) layout() {
 	area := app.work_area()
+	app.reflow_tiles(app.active_desktop)
 	for mut w in app.windows {
 		if w.closed { continue }
 		app.keep_window_reachable(mut w, area)
@@ -283,6 +285,7 @@ pub fn (mut app App) dispatch(e Event) {
 	}
 	if e.kind == .resize {
 		app.release_virtual_pointer()
+		app.end_tile_edit(false)
 		if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
 		old_area := app.work_area()
 		app.width = max(1, e.width)
@@ -300,6 +303,7 @@ pub fn (mut app App) dispatch(e Event) {
 	app.enforce_modal_input()
 	if e.kind == .mouse {
 		app.release_virtual_pointer()
+		if app.drag == none && e.pressed && !e.motion { app.end_tile_edit(false) }
 		app.dispatch_mouse(e)
 		return
 	}
@@ -742,6 +746,7 @@ fn (mut app App) mouse(e Event) {
 			return
 		}
 		if !e.pressed {
+			if c.kind == .window && c.tile_restore != none { app.end_tile_edit(true) }
 			app.drag = none
 			return
 		}
@@ -755,6 +760,11 @@ fn (mut app App) mouse(e Event) {
 		}
 		if e.motion {
 			dx, dy := e.x - app.drag_x, e.y - app.drag_y
+			if c.tile_restore != none {
+				app.drag_x, app.drag_y = e.x, e.y
+				app.adjust_tile_divider(dx, dy)
+				return
+			}
 			if c.maximized && dx == 0 && dy == 0 { return }
 			if app.drag_mode == 0 {
 				app.move(mut c, app.drag_start.x + dx, app.drag_start.y + dy)
@@ -841,6 +851,16 @@ fn (mut app App) mouse(e Event) {
 			4 | int(e.x == w.x) | (int(e.y == w.y) << 1)
 		}
 		if w.maximized && app.drag_mode == 0 { return }
+		if w.tile_restore != none {
+			if w.maximized { return }
+			side := if e.x == w.x { TileSide.left } else if e.x == w.x + w.w - 1 { TileSide.right }
+				else if e.y == w.y { TileSide.top } else { TileSide.bottom }
+			if divider := app.tile_divider(w, side) {
+				app.begin_tile_edit(divider)
+				app.drag = w
+			}
+			return
+		}
 		if app.drag_mode != 0 {
 			if e.x > w.x && e.x < w.x + w.w - 1 {
 				app.drag_mode |= 16

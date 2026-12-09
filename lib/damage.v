@@ -79,7 +79,9 @@ fn (c &Ctl) is_drawable() bool {
 }
 
 fn (app &App) paints_window(w &Ctl) bool {
+	tiles := &app.tiles[app.active_desktop - 1]
 	return app.on_desktop(w) && !w.closed && !w.minimized && !w.hidden
+		&& (w.tile_restore == none || !tiles.fallback || same_ctl(tiles.front, w))
 }
 
 fn (app &App) covered_by_window(first int, visible Rect) bool {

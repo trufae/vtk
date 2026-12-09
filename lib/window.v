@@ -18,6 +18,7 @@ pub struct WindowOptions {
 pub:
 	// Windows with the same ID in this App form one application.
 	application_id string
+	floating       bool
 }
 
 // vml: {"tag":"Window","add":"add","defaults":{"title":"'VML'","width":"40","height":"12"}}
@@ -26,7 +27,9 @@ pub fn (mut app App) window(title string, width int, height int, options WindowO
 	app.next_window_order++
 	mut w := &Ctl{ kind: .window, app: app, application_id: options.application_id, desktop_id: app.active_desktop, caption: title, x: 2 + offset, y: 1 + offset / 2, w: max(minimum_window_width, width), h: max(minimum_window_height, height), min_w: minimum_window_width, min_h: minimum_window_height, window_order: app.next_window_order }
 	w.fit_window(app.work_area())
+	previous := if !options.floating && app.tiling_enabled() { app.input_window() } else { none }
 	app.windows << w
+	if !options.floating { app.auto_tile(mut w, previous) }
 	if mut modal := app.blocker(w) {
 		if app.on_desktop(modal) { app.raise(mut modal) }
 	} else {
@@ -61,17 +64,17 @@ fn (w &Ctl) on_frame(x int, y int) bool {
 
 fn (app &App) input_window() ?&Ctl {
 	if w := app.active_window {
-		if app.accepts_window_input(w) { return w }
+		if app.paints_window(w) && app.accepts_window_input(w) { return w }
 	}
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
-		if app.accepts_window_input(w) { return w }
+		if app.paints_window(w) && app.accepts_window_input(w) { return w }
 	}
 	return none
 }
 
 fn (app &App) accepts_window_input(w &Ctl) bool {
-	return app.paints_window(w) && !w.disabled && app.blocker(w) == none
+	return w.visible() && app.blocker(w) == none
 }
 
 fn (app &App) can_manage(w &Ctl) bool {
@@ -94,6 +97,7 @@ pub fn (mut app App) raise(mut w Ctl) {
 	}
 	previous := app.windows.index(&w)
 	if previous >= 0 { app.windows.delete(previous) }
+	was_minimized := w.minimized
 	w.minimized = false
 	mut at := app.windows.len
 	if !w.always_on_top && !w.is_fullscreen() {
@@ -106,6 +110,10 @@ pub fn (mut app App) raise(mut w Ctl) {
 	}
 	app.windows.insert(at, &w)
 	app.active_window = &w
+	if w.tile_restore != none {
+		app.tiles[w.desktop_id - 1].front = &w
+		if was_minimized || app.tiles[w.desktop_id - 1].fallback { app.reflow_tiles(w.desktop_id) }
+	}
 	if previous < 0 { app.sources_dirty = true }
 	app.keep_window_reachable(mut w, app.work_area())
 	focus_window := if focus := app.focus { focus.owner_window() } else { ?&Ctl(none) }
@@ -150,6 +158,7 @@ fn (mut app App) close_windows(windows []&Ctl, all_windows bool) bool {
 	}
 	for mut w in approved {
 		if !same_app(w.app, &app) { continue }
+		app.remove_tile(mut w, false)
 		app.release_ctl(w)
 		if same_app(w.app, &app) { app.close_terminals(mut w) }
 	}
@@ -173,6 +182,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.destroyed = true
 	c.closed = true
 	c.leave_fullscreen()
+	if c.kind == .window { app.remove_tile(mut c, false) }
 	app.release_ctl(&c)
 	for mut child in c.kids.clone() {
 		if same_ctl(child.parent, &c) { app.dispose_ctl(mut child) }
@@ -222,6 +232,7 @@ pub fn (mut app App) set_default_button(mut w Ctl, button ?&Ctl) bool {
 
 pub fn (mut app App) move(mut w Ctl, x int, y int) {
 	if !app.can_manage(&w) || w.is_fullscreen() { return }
+	app.remove_tile(mut w, true)
 	old := w.rect()
 	w.x, w.y = x, y
 	app.keep_window_reachable(mut w, app.work_area())
@@ -239,6 +250,7 @@ pub fn (mut app App) minimize(mut w Ctl) {
 	if !app.can_manage(&w) || w.is_modal() || app.blocker(&w) != none { return }
 	w.leave_fullscreen()
 	w.minimized = true
+	if w.tile_restore != none { app.reflow_tiles(w.desktop_id) }
 	app.clear_hover_within(&w)
 	if app.focus != none && same_ctl(app.focus.owner_window(), &w) { app.focus = none }
 	if app.focus == none { app.focus_first(app.input_window()) }
@@ -271,6 +283,7 @@ pub fn (mut app App) restore(mut w Ctl) {
 	w.minimized = false
 	app.keep_window_reachable(mut w, app.work_area())
 	app.raise(mut w)
+	if w.tile_restore != none { app.reflow_tiles(w.desktop_id) }
 }
 
 fn (app &App) fullscreen_window() ?&Ctl {
@@ -303,6 +316,7 @@ pub fn (mut app App) set_fullscreen(mut w Ctl, enabled bool) bool {
 		w.leave_fullscreen()
 	}
 	app.raise(mut w)
+	if w.tile_restore != none { app.reflow_tiles(w.desktop_id) }
 	w.measure()
 	w.layout(w.rect())
 	return true
@@ -310,6 +324,7 @@ pub fn (mut app App) set_fullscreen(mut w Ctl, enabled bool) bool {
 
 pub fn (mut app App) always_on_top(mut w Ctl, enabled bool) {
 	if !app.can_manage(&w) { return }
+	if enabled { app.remove_tile(mut w, true) }
 	w.always_on_top = enabled
 	app.raise(mut w)
 }
@@ -321,6 +336,7 @@ pub fn (mut app App) set_size_limits(mut w Ctl, min_w int, min_h int, max_w int,
 	w.max_w = if max_w > 0 { max(w.min_w, max_w) } else { 0 }
 	w.max_h = if max_h > 0 { max(w.min_h, max_h) } else { 0 }
 	if !w.is_fullscreen() { w.bound_size() }
+	if w.tile_restore != none { app.reflow_tiles(w.desktop_id) }
 	app.invalidate()
 	return true
 }
@@ -356,6 +372,7 @@ fn (app &App) keep_window_reachable(mut w Ctl, area Rect) {
 		w.fit_window(area)
 		return
 	}
+	if w.tile_restore != none { return }
 	w.bound_size()
 	// Bound the requested position before computing absolute title coordinates.
 	w.x = clamp(w.x, area.x + 1 - w.w, area.x + area.w - 1)
@@ -387,6 +404,7 @@ fn (app &App) resize_window(mut w Ctl, width int, height int, from_left bool, fr
 
 pub fn (mut app App) tile_side(mut w Ctl, side TileSide) {
 	if !app.can_manage(&w) { return }
+	app.remove_tile(mut w, true)
 	w.leave_fullscreen()
 	w.maximized = false
 	area := app.work_area()
@@ -422,6 +440,7 @@ pub fn (mut app App) tile_side(mut w Ctl, side TileSide) {
 }
 
 pub fn (mut app App) tile() {
+	app.set_tiling(false)
 	mut windows := app.windows.filter(it.desktop_id == app.active_desktop && !it.closed && !it.minimized)
 	if windows.len == 0 { return }
 	mut cols := 1
@@ -441,6 +460,7 @@ pub fn (mut app App) tile() {
 }
 
 pub fn (mut app App) cascade() {
+	app.set_tiling(false)
 	mut windows := app.windows.filter(it.desktop_id == app.active_desktop && !it.closed && !it.minimized)
 	for mut w in windows { w.leave_fullscreen() }
 	area := app.work_area()
@@ -622,6 +642,7 @@ fn (mut app App) focus_first(window ?&Ctl) {
 fn (mut app App) enforce_modal_input() {
 	if app.popups.any(!app.can_access_popup(it)) { app.close_popups() }
 	if app.drag != none && (!app.can_access(app.drag) || !app.drag.visible() || app.blocker(app.drag.owner_window()) != none) {
+		app.end_tile_edit(false)
 		app.drag = none
 	}
 	if app.scroll_drag != none && (!app.can_access(app.scroll_drag) || !app.scroll_drag.visible() || app.blocker(app.scroll_drag.owner_window()) != none) {
@@ -676,6 +697,12 @@ fn (mut app App) focus_next(back bool) {
 pub fn (mut app App) begin_placement(mut w Ctl, resize bool) {
 	if !app.can_manage(&w) || !app.on_desktop(&w) || w.maximized || w.is_fullscreen() || w.minimized
 		|| app.blocker(&w) != none { return }
+	if w.tile_restore != none {
+		app.raise(mut w)
+		app.set_manage_mode(.tiles)
+		app.tile_command = if resize { .divider } else { .swap }
+		return
+	}
 	app.keep_window_reachable(mut w, app.work_area())
 	app.placement = &w
 	app.placement_resize = resize

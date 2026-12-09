@@ -18,6 +18,7 @@ pub fn (mut app App) set_desktop_count(count int) {
 	value := clamp(count, 1, 4)
 	if app.desktop_count == value { return }
 	app.clear_desktop_input()
+	for id in value + 1 .. app.desktop_count + 1 { app.clear_tiles(id) }
 	app.desktop_count = value
 	for mut w in app.windows { w.desktop_id = clamp(w.desktop_id, 1, value) }
 	app.active_desktop = clamp(app.active_desktop, 1, value)
@@ -68,7 +69,12 @@ pub fn (mut app App) move_window_to_desktop(mut w Ctl, desktop_id int) bool {
 		}
 		i++
 	}
-	for mut window in family { window.desktop_id = desktop_id }
+	was_tiled := w.tile_restore != none
+	for mut window in family {
+		app.remove_tile(mut window, true)
+		window.desktop_id = desktop_id
+	}
+	if was_tiled { app.auto_tile(mut w, app.tiles[desktop_id - 1].front) }
 	app.enforce_modal_input()
 	app.dirty = true
 	return true

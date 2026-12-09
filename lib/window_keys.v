@@ -87,6 +87,7 @@ fn (mut app App) window_shortcut(e Event) bool {
 }
 
 fn (mut app App) toggle_window_fullscreen() bool {
+	app.end_tile_edit(false)
 	if mut fullscreen := app.fullscreen_window() { return app.set_fullscreen(mut fullscreen, false) }
 	if mut w := app.input_window() { return app.set_fullscreen(mut w, true) }
 	return true
@@ -113,6 +114,7 @@ fn (mut app App) cycle_window(back bool) {
 fn (mut app App) activate_window(mut next Ctl) {
 	if !app.can_manage(&next) || !app.on_desktop(&next) || app.blocker(&next) != none { return }
 	app.release_virtual_pointer()
+	app.end_tile_edit(false)
 	if app.placement != none { app.placement_key(Event{key: int(Key.escape)}) }
 	if mut fullscreen := app.fullscreen_window() {
 		if !same_ctl(fullscreen, &next) && !app.set_fullscreen(mut fullscreen, false) { return }

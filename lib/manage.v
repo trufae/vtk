@@ -5,14 +5,19 @@ enum ManageMode {
 	window
 	widgets
 	pointer
+	tiles
 }
 
 fn (mut app App) set_manage_mode(mode ManageMode) {
 	if mode == .off && app.placement != none { app.placement_key(Event{key: int(Key.escape)}) }
 	previous := app.manage_mode
+	if previous == .tiles || (mode == .off && previous != .pointer) { app.end_tile_edit(false) }
 	if previous == mode { return }
 	app.invalidate_pointer()
 	app.manage_mode = mode
+	if previous == .tiles {
+		app.tile_command = .none
+	}
 	if previous == .pointer { app.release_virtual_pointer() }
 	if mode == .pointer {
 		if app.mouse_x < 0 || app.mouse_y < 0 { app.move_pointer(app.width / 2, app.height / 2) }
@@ -27,9 +32,16 @@ fn (app &App) manage_status() string {
 	}
 	return match app.manage_mode {
 		.off { '' }
-		.window { 'Manage  Enter commands  n/p windows  f fullscreen  v widgets  c pointer' }
+		.window { 'Manage  Enter commands  n/p windows  f fullscreen  v widgets  c pointer  t tiling' }
 		.widgets { 'Widgets  j/k focus  Enter use  Esc back' }
 		.pointer { 'Pointer  h/j/k/l move  Enter click  Space drag  ? commands  Esc back' }
+		.tiles {
+			if app.tile_edit != none { return 'Resize divider  arrows or h/j/k/l  Enter apply  Esc cancel' }
+			if app.tile_command != .none { return 'Tiling  choose a direction  Esc cancel' }
+			if !app.tiling_enabled() { return 'Tiling  t enable  Enter commands  Esc back' }
+			if app.tiles[app.active_desktop - 1].fallback { return 'Tiling  terminal too small  n/p cycle windows' }
+			'Tiling  h/j/k/l focus  s split  x swap  r divider  u float  Enter commands'
+		}
 	}
 }
 
@@ -65,6 +77,10 @@ fn (mut app App) manage_key(e Event) bool {
 		return true
 	}
 	if e.ctrl || e.alt { return true }
+	if app.manage_mode == .tiles && (e.key != int(Key.escape) || app.tile_edit != none || app.tile_command != .none) {
+		app.tile_key(e)
+		return true
+	}
 	if e.key == int(Key.escape) {
 		app.set_manage_mode(if app.manage_mode == .window { .off } else { .window })
 		return true
@@ -95,7 +111,7 @@ fn (mut app App) manage_key(e Event) bool {
 				app.pointer_command(e.key)
 			}
 		}
-		.off {}
+		.off, .tiles {}
 	}
 	return true
 }
@@ -106,6 +122,7 @@ fn (mut app App) manage_window_command(key int) {
 		`f` { app.toggle_window_fullscreen() }
 		`v` { app.set_manage_mode(.widgets) }
 		`c` { app.set_manage_mode(.pointer) }
+		`t` { app.set_manage_mode(.tiles) }
 		`w` { app.manage_window_picker() }
 		`m`, `r` {
 			if mut w := app.input_window() { app.begin_placement(mut w, key == `r`) }
@@ -118,7 +135,7 @@ fn (mut app App) manage_window_command(key int) {
 fn (mut app App) show_manage_menu() {
 	mut menu := context_menu()
 	for key, label in {int(`n`): 'Next window', int(`p`): 'Previous window', int(`f`): 'Toggle fullscreen',
-		int(`w`): 'Windows', int(`v`): 'Widgets', int(`c`): 'Pointer'} {
+		int(`w`): 'Windows', int(`v`): 'Widgets', int(`c`): 'Pointer', int(`t`): 'Tiling'} {
 		shortcut := match key {
 			`n` { 'n / ' + app.window_key(.next_window) }
 			`p` { 'p / ' + app.window_key(.previous_window) }
@@ -143,6 +160,9 @@ fn (mut app App) show_manage_menu() {
 			item.disabled = id == app.active_desktop
 		}
 	}
+	menu.menu_item('Return to application', fn (mut _ Ctl, mut app App) {
+		app.set_manage_mode(.off)
+	}, shortcut: app.window_key(.manage))
 	app.show_menu(menu, 0, app.work_area().y)
 }
 

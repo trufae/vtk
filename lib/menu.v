@@ -470,7 +470,9 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 }
 
 fn (app &App) add_window_actions(mut menu Ctl, w &Ctl) {
-	names := ['Minimize', if w.maximized { 'Restore' } else { 'Maximize' }, 'Move', 'Resize',
+	names := ['Minimize', if w.maximized { 'Restore' } else { 'Maximize' },
+		if w.tile_restore != none { 'Swap tile' } else { 'Move' },
+		if w.tile_restore != none { 'Resize divider' } else { 'Resize' },
 		(if w.always_on_top { '[x] ' } else { '[ ] ' }) + 'Always on top', 'Close']
 	for i, name in names {
 		mut item := menu.menu_item(name, window_menu_action)

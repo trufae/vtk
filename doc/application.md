@@ -79,6 +79,7 @@ to the application.
 | m / r | Move or resize with arrows or h/j/k/l. Enter commits. Escape cancels. |
 | v | Browse widgets with j/k, arrows, or Tab. Enter activates a button or hands input to the selected control. |
 | c | Move the software cursor with arrows or h/j/k/l. Enter clicks and Space starts or ends a left-button drag. |
+| t | Open Tiling mode. |
 
 Pointer mode also accepts r for right click, b for middle click, x for double
 click, u/d for vertical scrolling, and bracket keys for horizontal scrolling.
@@ -253,6 +254,29 @@ to it. Owned modal dialogs follow their owner when the owner moves. Activating
 a blocked window brings its modal dialog forward, switching to the dialog's
 desktop if necessary. Desktop and screen modals prevent switching until dismissed.
 Tiling, cascading and shared-edge resizing keep desktops independent.
+
+### Split tiling
+
+Open Manage, press **t** for Tiling mode, then **t** again to enable the
+split layout on this desktop. New windows split the focused tile when there
+is room. To open a window floating, pass `floating: true` to `app.window`.
+Dialogs and pinned windows float. Tile layouts last for the current session.
+
+| Key in Tiling mode | Action |
+|---|---|
+| h/j/k/l or arrows | Focus a neighbor. |
+| s, then a direction | Split the tile and pick a window to put in the new slot. |
+| x, then a direction | Swap with a neighbor. |
+| r, then a direction | Select a shared divider. Arrows move it, Enter commits, and Escape restores it. |
+| u | Float the active tile at its previous floating position. |
+| t | Toggle tiling on this desktop. |
+
+You can also drag a tiled window's shared frame edge. Minimize and fullscreen
+retain the tile's slot, and closing a window fills its gap. If the terminal
+gets too small for the layout, VTK shows one tile at a time. Cycle with F7/F8
+or the Manage commands. The split layout returns when there is enough room.
+The existing one-shot Tile and Cascade commands switch the desktop back to
+floating windows. In code, use `app.set_tiling(true)` to enable split tiling.
 
 ```v
 app.set_desktop_count(4)

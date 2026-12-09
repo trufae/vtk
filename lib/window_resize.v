@@ -32,7 +32,7 @@ fn (layout &WindowLayout) matches(windows []&Ctl, area Rect) bool {
 	if layout.applied_area != area { return false }
 	mut count := 0
 	for w in windows {
-		if w.closed { continue }
+		if w.closed || w.tile_restore != none { continue }
 		count++
 		mut found := false
 		for p in layout.windows {
@@ -54,7 +54,7 @@ fn (mut app App) resize_windows(old_area Rect) {
 	if !app.window_layout.matches(app.windows, old_area) {
 		mut placements := []WindowPlacement{}
 		for w in app.windows {
-			if w.closed { continue }
+			if w.closed || w.tile_restore != none { continue }
 			placements << WindowPlacement{
 				window:       w
 				desktop_id:   w.desktop_id
@@ -88,6 +88,10 @@ fn (mut app App) resize_windows(old_area Rect) {
 		}
 		p.applied = w.rect()
 	}
+	for mut w in app.windows {
+		if w.tile_restore != none && (w.is_fullscreen() || w.maximized) { app.keep_window_reachable(mut w, area) }
+	}
+	for id in 1 .. app.desktop_count + 1 { app.reflow_tiles(id) }
 }
 
 fn window_axis(r Rect, vertical bool) (int, int) {

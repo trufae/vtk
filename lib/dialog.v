@@ -37,7 +37,8 @@ fn dialog_button(text string, accepted bool) &Ctl {
 pub fn (mut app App) dialog(title string, mut body Ctl, options WindowOptions) &Ctl {
 	body.measure()
 	area := app.work_area()
-	mut w := app.window(title, math.min(app.width, math.max(24, body.pw + 4)), math.min(area.h, math.max(6, body.ph + 4)), options)
+	mut w := app.window(title, math.min(app.width, math.max(24, body.pw + 4)), math.min(area.h, math.max(6, body.ph + 4)),
+		WindowOptions{...options, floating: true})
 	w.x = math.max(0, (app.width - w.w) / 2)
 	w.y = area.y + math.max(0, (area.h - w.h) / 2)
 	w.dismissable = true
@@ -53,8 +54,9 @@ fn (mut app App) begin_modal(mut dialog Ctl, owner ?&Ctl, scope ModalScope) bool
 	mut parent := app.blocker(owner)
 	if owner == none && scope == .application { parent = app.blocker(&dialog) }
 	if parent != none && parent.has_modal_ancestor(&dialog) { return false }
+	if owner != none && owner.has_modal_ancestor(&dialog) { return false }
+	app.remove_tile(mut dialog, true)
 	if window_owner := owner {
-		if window_owner.has_modal_ancestor(&dialog) { return false }
 		dialog.desktop_id = window_owner.desktop_id
 	}
 	if scope in [.desktop, .screen] || app.blocker(none) != none { dialog.desktop_id = app.active_desktop }

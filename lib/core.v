@@ -197,6 +197,7 @@ mut:
 	maximized     bool
 	hide_bottom_border bool
 	fullscreen_saved ?Rect
+	tile_restore     ?Rect
 	always_on_top bool
 	saved         Rect
 	term          ?&Terminal
@@ -559,6 +560,10 @@ mut:
 	placement_resize bool
 	placement_start  Rect
 	window_layout    WindowLayout
+	tiles            [4]DesktopTiles
+	tile_command     TileCommand
+	tile_edit        ?&Tile
+	tile_start_share  int
 	desktop_focus    [4]?&Ctl
 	settings_path    string
 	bar_offset       int
