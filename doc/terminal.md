@@ -99,6 +99,10 @@ previews. It follows partial repaint clipping, so invalidate the old and new
 areas when an overlay moves. `app.redraw()` and `app.snapshot()` can also render
 and inspect a frame in memory without opening a terminal.
 
+Use `screen.html_rows()` to export the current frame to a styled HTML fragment
+for a monospace container. It preserves terminal colors and text attributes.
+Each column occupies `1ch` and each row occupies `2ch`.
+
 VTK measures terminal widths per Unicode grapheme, including emoji with
 presentation selectors, skin tones, flags, and ZWJ sequences. Drawing,
 alignment, wrapping, and hit testing use the same widths. The terminal parser
