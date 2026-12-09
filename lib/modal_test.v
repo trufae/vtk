@@ -471,7 +471,7 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 		settings := app.top_window() or { panic('expected settings') }
 		body := settings.kids[0]
 		strip := body.kids[0]
-		assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input']
+		assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input', 'Bar widgets']
 		app.redraw()
 		input := strip.kids[2]
 		app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: input.tab_x, y: strip.y })
@@ -508,6 +508,59 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 		close := buttons.last()
 		app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: close.x, y: close.y })
 		assert settings.closed
+	})
+	app.settings_dialog()
+}
+
+fn test_settings_bar_widgets_stage_visibility_and_run_owned_configuration() ! {
+	path := os.join_path(os.temp_dir(), 'vtk-widget-panel-${os.getpid()}.ini')
+	defer {
+		os.rm(path) or {}
+		os.rm(path + '.lock') or {}
+	}
+	mut app := new_app()
+	app.settings_file(path)
+	app.register_bar_widget('demo.power', label: 'Power', text: 'BAT', on_configure: fn (owner &Ctl, mut app App) {
+		app.after(0, fn (mut app App) {
+			prompt := app.top_window() or { panic('expected prompt') }
+			assert prompt.text() == 'Power options'
+			assert prompt.modal_owner != none && prompt.modal_owner.text() == 'Settings'
+			app.dispatch(Event{ key: int(Key.enter) })
+		})
+		if text := app.prompt_for(owner, 'Power options', 'Text', 'Updated') {
+			app.set_bar_widget_text('demo.power', text)
+		}
+	})!
+	app.after(0, fn (mut app App) {
+		mut settings := app.top_window() or { panic('expected settings') }
+		body := settings.kids[0]
+		form := select_settings_tab(body, 'Bar widgets').kids[0]
+		buttons := body.kids.last().kids
+		app.set_focus(form.kids[0].kids[0])
+		app.dispatch(Event{ key: int(Key.space) })
+		assert form.kids[0].kids[0].value == 0
+		assert app.bar_widget_enabled('demo.power') == ?bool(true)
+		app.register_bar_widget('demo.network', label: 'Network', text: 'NET') or { panic(err) }
+		assert form.kids.map(it.kids[0].text()) == ['Power', 'Network']
+		assert form.kids[0].kids[0].value == 0
+		assert form.kids[1].kids.len == 1
+		buttons[0].fire()
+		assert app.bar_widget_enabled('demo.power') == ?bool(false)
+		assert !app.settings_saved()
+		form.kids[0].kids[1].fire()
+		assert app.bar_widgets[app.bar_widget_index('demo.power')].options.text == 'Updated'
+		buttons[1].fire()
+		mut loaded := new_app()
+		loaded.settings_file(app.settings_filename())
+		loaded.settings_load() or { panic(err) }
+		loaded.register_bar_widget('demo.power', label: 'Power') or { panic(err) }
+		assert loaded.bar_widget_enabled('demo.power') == ?bool(false)
+		buttons[2].fire()
+		assert app.bar_widget_enabled('demo.power') == ?bool(true)
+		assert form.kids[0].kids[0].value == 1
+		assert app.unregister_bar_widget('demo.power')
+		assert form.kids.map(it.kids[0].text()) == ['Network']
+		app.close(mut settings)
 	})
 	app.settings_dialog()
 }

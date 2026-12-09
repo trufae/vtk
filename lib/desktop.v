@@ -511,6 +511,8 @@ mut:
 	bar          &Ctl @[required]
 	bar_top      &Ctl @[required]
 	clock        &Ctl @[required]
+	bar_widgets  &Ctl @[required]
+	bar_widget_edits map[string]bool
 	desktops     &Ctl @[required]
 	desktops_minus &Ctl @[required]
 	desktops_plus &Ctl @[required]
@@ -562,6 +564,46 @@ fn settings_desktops_changed(mut c Ctl, mut _ App) {
 	s.update_desktops(s.desktops.value + int(c.data))
 }
 
+fn (mut s Settings) rebuild_bar_widgets(mut app App) {
+	for mut row in s.bar_widgets.children() { app.destroy_ctl(mut row) }
+	if app.bar_widgets.len == 0 {
+		mut empty := label('No desktop bar widgets registered')
+		s.bar_widgets.add(mut empty)
+		return
+	}
+	for i, widget in app.bar_widgets {
+		id := widget.id
+		enabled := s.bar_widget_edits[id] or { app.bar_widget_is_enabled(&app.bar_widgets[i]) }
+		mut row := box(false)
+		mut option := checkbox(widget.options.label, enabled)
+		option.expand = true
+		option.set_context(s)
+		option.changed = fn [id] (mut c Ctl, mut _ App) {
+			mut state := c.context[Settings]() or { return }
+			state.bar_widget_edits[id] = c.value != 0
+		}
+		row.add(mut option)
+		if widget.options.on_configure != none {
+			mut configure := button('Configure...')
+			configure.changed = fn [id] (mut c Ctl, mut app App) {
+				owner := c.owner_window() or { return }
+				at := app.bar_widget_index(id)
+				if at < 0 { return }
+				if run := app.bar_widgets[at].options.on_configure { run(owner, mut app) }
+			}
+			row.add(mut configure)
+		}
+		s.bar_widgets.add(mut row)
+	}
+}
+
+fn (mut app App) refresh_bar_widget_settings() {
+	for w in app.windows {
+		if w.closed { continue }
+		if mut s := w.context[Settings]() { s.rebuild_bar_widgets(mut app) }
+	}
+}
+
 fn settings_apply(mut c Ctl, mut app App) {
 	mut s := c.context[Settings]() or { return }
 	if c.data == 2 {
@@ -572,6 +614,8 @@ fn settings_apply(mut c Ctl, mut app App) {
 		s.bar.set_value(int(app.bar_always), notify: false)
 		s.bar_top.set_value(int(app.bar_top), notify: false)
 		s.clock.set_value(int(app.bar_clock), notify: false)
+		s.bar_widget_edits = map[string]bool{}
+		s.rebuild_bar_widgets(mut app)
 		s.update_desktops(app.desktop_count)
 		s.shadow.set_value(int(app.window_shadow), notify: false)
 		s.dim.set_value(int(app.dim_inactive), notify: false)
@@ -606,6 +650,8 @@ fn settings_apply(mut c Ctl, mut app App) {
 	app.bar_always = s.bar.value != 0
 	app.bar_top = s.bar_top.value != 0
 	app.bar_clock = s.clock.value != 0
+	for id, enabled in s.bar_widget_edits { app.set_bar_widget_enabled(id, enabled) }
+	s.bar_widget_edits = map[string]bool{}
 	app.window_shadow = s.shadow.value != 0
 	app.dim_inactive = s.dim.value != 0
 	app.title_gradient = s.gradient.value != 0
@@ -631,7 +677,7 @@ fn add_settings_tab(mut strip Ctl, title string, mut form Ctl) {
 	form.measure()
 	mut viewport := scroll()
 	viewport.min_w = form.pw + int(viewport.scrollbar)
-	viewport.min_h = form.ph
+	viewport.min_h = min(form.ph, 10)
 	viewport.add(mut form)
 	strip.add_tab(title, mut viewport)
 }
@@ -645,6 +691,7 @@ pub fn (mut app App) settings_dialog() {
 		bar: checkbox('Always show window bar', app.bar_always)
 		bar_top: checkbox('Window bar at top', app.bar_top)
 		clock: checkbox('Clock', app.bar_clock)
+		bar_widgets: box(true)
 		shadow: checkbox('Window shadows', app.window_shadow)
 		dim: checkbox('Dim inactive windows', app.dim_inactive)
 		gradient: checkbox('Gradient window titles', app.title_gradient)
@@ -744,6 +791,8 @@ pub fn (mut app App) settings_dialog() {
 	add_settings_tab(mut strip, 'Appearance', mut appearance)
 	add_settings_tab(mut strip, 'Desktop', mut desktop)
 	add_settings_tab(mut strip, 'Input', mut input)
+	s.rebuild_bar_widgets(mut app)
+	add_settings_tab(mut strip, 'Bar widgets', mut s.bar_widgets)
 	mut body := box(true)
 	body.add(mut strip)
 	mut row := button_bar()
@@ -758,6 +807,7 @@ pub fn (mut app App) settings_dialog() {
 	row.add(mut close)
 	body.add(mut row)
 	mut w := app.dialog('Settings', mut body)
+	w.set_context(s)
 	app.modal_for(mut w, none, scope: .screen)
 	app.destroy_ctl(mut w)
 }

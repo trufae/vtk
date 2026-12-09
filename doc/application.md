@@ -314,6 +314,25 @@ an optional boolean, and `set_bar_widget_enabled(id, enabled)` changes the
 preference for a registered widget. `settings_save()` persists preferences
 even when the widget is later unregistered. `app.fini()` clears registrations.
 
+Open **Start → Settings → Bar widgets** to change which widgets are enabled.
+Apply changes the desktop, Save keeps the choices across sessions, and Reset
+restores each widget's default. Use `default_disabled: true` to opt in to a
+widget. A widget with an `on_configure` callback also gets a **Configure...**
+button, including while disabled. The callback receives the Settings window
+as its dialog owner. Widget code manages its own configuration and saves any
+widget-specific data.
+
+```v
+app.register_bar_widget('example.status',
+    label: 'Status'
+    on_configure: fn (owner &vtk.Ctl, mut app vtk.App) {
+        if text := app.prompt_for(owner, 'Status', 'Bar text', 'Ready') {
+            app.set_bar_widget_text('example.status', text)
+        }
+    }
+)!
+```
+
 ## Clock actions
 
 Set `app.clock_clicked` to handle clock presses in the desktop bar. The callback

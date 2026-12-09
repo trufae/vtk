@@ -10,6 +10,7 @@ pub:
 	text             string
 	default_disabled bool
 	on_click         ?fn (Event, mut App)
+	// Receives the Settings window so configuration dialogs can use it as their owner.
 	on_configure     ?fn (&Ctl, mut App)
 }
 
@@ -62,6 +63,7 @@ pub fn (mut app App) register_bar_widget(id string, options BarWidgetOptions) ! 
 	mut widget := BarWidget{ id: id, options: options }
 	widget.set_text(options.text)
 	app.bar_widgets << widget
+	app.refresh_bar_widget_settings()
 	app.invalidate_bar_widgets()
 }
 
@@ -71,6 +73,7 @@ pub fn (mut app App) unregister_bar_widget(id string) bool {
 	index := app.bar_widget_index(id)
 	if index < 0 { return false }
 	app.bar_widgets.delete(index)
+	app.refresh_bar_widget_settings()
 	app.invalidate_bar_widgets()
 	return true
 }
