@@ -15,6 +15,13 @@ fn (action SheetAction) caption() string {
 		.clear_color { 'Clear cell background' }
 		.chart { 'Create chart' }
 		.help { 'Spreadsheet shortcuts' }
+		.find { 'Find and replace' }
+		.insert_row { 'Insert row above' }
+		.insert_column { 'Insert column left' }
+		.format_general { 'General number format' }
+		.format_currency { 'Currency ($)' }
+		.format_percent { 'Percentage' }
+		.format_date { 'Date (YYYY-MM-DD)' }
 		.import_csv { 'Import CSV' }
 		.export_csv { 'Export CSV' }
 		else { action.str().replace('_', ' ').capitalize() }
@@ -32,6 +39,7 @@ fn (view &BookView) add_command(mut menu vtk.Ctl, action SheetAction) {
 		.paste_values { 'Ctrl+Shift+V' }
 		.fill_down { 'Ctrl+D' }
 		.fill_right { 'Ctrl+R' }
+		.find { 'Ctrl+F' }
 		else { '' }
 	}
 	mut item := menu.menu_item(action.caption(), book_action, shortcut: shortcut)
@@ -51,6 +59,7 @@ const searchable_actions = [
 	SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv,
 	.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .undo, .redo, .ascending, .descending, .reset,
 	.color, .clear_color, .chart, .select_cells, .select_rows, .select_columns, .help, .demo,
+	.find, .insert_row, .insert_column, .format_general, .format_currency, .format_percent, .format_date,
 ]
 
 fn command_label(c &vtk.Ctl, row int, _ int) string {

@@ -80,10 +80,26 @@ fn (sheet &Sheet) reference_sheet(name string) !&Sheet {
 }
 
 fn translate_formula(text string, row_offset int, column_offset int) string {
-	if !text.trim_space().starts_with('=') || (row_offset == 0 && column_offset == 0) { return text }
+	if row_offset == 0 && column_offset == 0 { return text }
+	return rewrite_formula(text, ReferenceMovement{row_offset: row_offset, column_offset: column_offset})
+}
+
+struct ReferenceMovement {
+	row_offset int
+	column_offset int
+	insert_at int = -1
+	insert_column bool
+	local bool
+	sheet_name string
+}
+
+fn rewrite_formula(text string, movement ReferenceMovement) string {
+	if !text.trim_space().starts_with('=') { return text }
 	mut out := ''
 	mut copied := 0
 	mut pos := 0
+	mut previous := CellReference{}
+	mut lower_sheet := if movement.insert_at >= 0 { movement.sheet_name.to_lower() } else { '' }
 	for pos < text.len {
 		ch := text[pos]
 		// A reference starts at a token boundary so exponents such as 1E10
@@ -93,8 +109,23 @@ fn translate_formula(text string, row_offset int, column_offset int) string {
 				mut next := reference.end
 				for next < text.len && text[next] in [` `, `\t`] { next++ }
 				if next >= text.len || text[next] != `(` {
-					row := reference.row + if reference.fixed_row { 0 } else { row_offset }
-					column := reference.column + if reference.fixed_column { 0 } else { column_offset }
+					mut row, mut column := reference.row, reference.column
+					if movement.insert_at < 0 {
+						if !reference.fixed_row { row += movement.row_offset }
+						if !reference.fixed_column { column += movement.column_offset }
+					} else {
+						inherited := reference.sheet_name == '' && previous.end > 0
+							&& text[previous.end..pos].trim_space() == ':'
+						name := if inherited { previous.sheet_name } else { reference.sheet_name }
+						target := if name == '' { movement.local } else { name.to_lower() == lower_sheet }
+						if target && movement.insert_column && column >= movement.insert_at { column++ }
+						if target && !movement.insert_column && row >= movement.insert_at { row++ }
+					}
+					previous = reference
+					if row == reference.row && column == reference.column {
+						pos = reference.end
+						continue
+					}
 					out += text[copied..pos]
 					if row < 0 || row >= max_rows || column < 0 || column >= max_columns {
 						out += '#REF!'

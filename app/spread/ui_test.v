@@ -92,3 +92,18 @@ fn test_clipboard_and_fill_distinguish_formulas_from_values() {
 	assert current.sheet.raw(2, 3) == '=B3*C3'
 	assert current.sheet.raw(3, 3) == '=B4*C4'
 }
+
+fn test_pasting_grows_both_axes_and_undo_restores_the_dimensions() {
+	mut app := vtk.new_app()
+	app.desktop = false
+	defer { app.fini() }
+	mut view := create_view(mut app, blank_book())
+	mut current := view.current() or { panic('missing sheet') }
+	current.grid.table_select(11, 39, 11, 39)
+	app.dispatch(vtk.Event{kind: .paste, text: '1\t2\n3\t4'})
+	assert current.grid.row_count == 41 && current.sheet.columns() == 13
+	assert current.sheet.raw(40, 12) == '4'
+	view.action(.undo, mut app)
+	assert current.grid.row_count == 40 && current.sheet.columns() == 12
+	assert !view.book.dirty()
+}

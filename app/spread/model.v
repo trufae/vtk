@@ -16,6 +16,7 @@ mut:
 	name string
 	cells [][]string
 	styles map[string]vtk.TableCellStyle
+	formats map[string]CellFormat
 }
 
 struct SavedBook {
@@ -31,6 +32,8 @@ struct Change {
 	style bool
 	before_style vtk.TableCellStyle
 	after_style vtk.TableCellStyle
+	format ?CellFormat
+	before_format CellFormat
 }
 
 @[heap]
@@ -39,8 +42,7 @@ mut:
 	data SheetData
 	directory ?&SheetDirectory
 	cache map[string]string
-	undo [][]Change
-	redo [][]Change
+	history &EditHistory = &EditHistory{}
 }
 
 struct Book {
@@ -55,12 +57,14 @@ mut:
 struct SheetDirectory {
 mut:
 	sheets []&Sheet
+	history &EditHistory = &EditHistory{}
 }
 
 fn (mut book Book) link_sheets() {
 	book.directory.sheets = book.sheets.clone()
 	for mut sheet in book.sheets {
 		sheet.directory = book.directory
+		sheet.history = book.directory.history
 	}
 }
 
@@ -161,33 +165,21 @@ fn (mut sheet Sheet) apply(edits []vtk.TableCellEdit) ! {
 
 fn (mut sheet Sheet) record(changes []Change) {
 	if changes.len == 0 { return }
-	for change in changes { sheet.apply_change(change, false) }
-	sheet.undo << changes
-	sheet.redo = []
-	sheet.invalidate_formulas()
+	sheet.record_batch(EditBatch{sheet: &sheet, edits: changes})
 }
 
 fn (mut sheet Sheet) apply_change(change Change, reverse bool) {
+	if format := change.format {
+		key := address(change.row, change.column)
+		value := if reverse { change.before_format } else { format }
+		if value == .general { sheet.data.formats.delete(key) } else { sheet.data.formats[key] = value }
+		return
+	}
 	if change.style {
 		style := if reverse { change.before_style } else { change.after_style }
 		key := address(change.row, change.column)
 		if style == vtk.TableCellStyle{} { sheet.data.styles.delete(key) } else { sheet.data.styles[key] = style }
 	} else { sheet.data.cells[change.row][change.column] = if reverse { change.before } else { change.after } }
-}
-
-fn (mut sheet Sheet) undo_edit(redo bool) bool {
-	if (redo && sheet.redo.len == 0) || (!redo && sheet.undo.len == 0) { return false }
-	changes := if redo { sheet.redo.last() } else { sheet.undo.last() }
-	if redo { sheet.redo.delete_last() } else { sheet.undo.delete_last() }
-	if redo {
-		for change in changes { sheet.apply_change(change, false) }
-		sheet.undo << changes
-	} else {
-		for i := changes.len - 1; i >= 0; i-- { sheet.apply_change(changes[i], true) }
-		sheet.redo << changes
-	}
-	sheet.invalidate_formulas()
-	return true
 }
 
 fn (sheet &Sheet) csv_text() !string {

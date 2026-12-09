@@ -1,11 +1,14 @@
 module spread
 
+import math
+import strconv
 import vtk
 
 struct CopiedCell {
 	row int
 	column int
 	raw string
+	value string
 }
 
 @[heap]
@@ -14,16 +17,26 @@ struct SheetClipboard {
 }
 
 fn copy_sheet_range(mut c vtk.Ctl, mut app vtk.App) {
-	current := c.context[SheetView]() or { return }
+	mut current := c.context[SheetView]() or { return }
 	range := c.table_selection()
 	if range.x < 0 { return }
 	mut rows := [][]CopiedCell{cap: range.y2 - range.y + 1}
+	mut visiting := map[string]bool{}
 	for y in range.y .. range.y2 + 1 {
 		mut cells := []CopiedCell{cap: range.x2 - range.x + 1}
 		row := c.table_row_at(y)
 		for x in range.x .. range.x2 + 1 {
 			column := c.table_column_at(x)
-			cells << CopiedCell{row: row, column: column, raw: current.sheet.raw(row, column)}
+			raw := current.sheet.raw(row, column)
+			mut value := raw
+			if raw.starts_with('=') {
+				if number := current.sheet.number(row, column, mut visiting) {
+					value = if number == 0 || (math.abs(number) >= 1e-6 && math.abs(number) < 1e12) {
+						strconv.f64_to_str_l(number).trim_string_right('.0')
+					} else { strconv.f64_to_str(number, 17) }
+				} else { value = err.msg() }
+			}
+			cells << CopiedCell{row: row, column: column, raw: raw, value: value}
 		}
 		rows << cells
 	}
@@ -31,28 +44,51 @@ fn copy_sheet_range(mut c vtk.Ctl, mut app vtk.App) {
 }
 
 fn (mut current SheetView) paste_text(text string) ! {
-	current.grid.table_paste(text)!
+	data := vtk.parse_table_data(text, `\t`)!
+	mut rows := [][]CopiedCell{cap: data.len}
+	for row in data {
+		rows << row.map(CopiedCell{row: -1, column: -1, raw: it})
+	}
+	current.paste_rows(rows)!
 }
 
 fn (mut current SheetView) paste(values_only bool, app &vtk.App) ! {
-	if !values_only {
-		if copied := app.clipboard_data[SheetClipboard]() {
-			range := current.grid.table_selection()
-			if range.x < 0 { return error('Select a cell first') }
-			mut edits := []vtk.TableCellEdit{}
-			for dy, cells in copied.rows {
-				row := current.grid.table_row_at(range.y + dy)
-				for dx, cell in cells {
-					column := current.grid.table_column_at(range.x + dx)
-					if row < 0 || column < 0 { return error('Paste extends past the sheet') }
-					edits << vtk.TableCellEdit{row: row, column: column, value: translate_formula(cell.raw, row - cell.row, column - cell.column)}
-				}
-			}
-			current.grid.table_apply(edits)!
-			return
+	if copied := app.clipboard_data[SheetClipboard]() {
+		if !values_only {
+			current.paste_rows(copied.rows)!
+		} else {
+			current.paste_rows(copied.rows.map(it.map(CopiedCell{row: -1, column: -1, raw: it.value})))!
 		}
+		return
 	}
 	current.paste_text(app.clipboard_text())!
+}
+
+fn (mut current SheetView) paste_rows(rows [][]CopiedCell) ! {
+	grid := current.grid
+	range := grid.table_selection()
+	if range.x < 0 { return error('Select a cell first') }
+	mut row_count, mut columns := grid.row_count, current.sheet.columns()
+	mut edits := []vtk.TableCellEdit{}
+	for dy, cells in rows {
+		y := range.y + dy
+		row := if y < grid.row_count { grid.table_row_at(y) } else { y }
+		row_count = vtk.clamp(row + 1, row_count, max_rows + 1)
+		for dx, cell in cells {
+			x := range.x + dx
+			column := if x < current.sheet.columns() { grid.table_column_at(x) } else { x }
+			columns = vtk.clamp(column + 1, columns, max_columns + 1)
+			value := if cell.row < 0 { cell.raw } else { translate_formula(cell.raw, row - cell.row, column - cell.column) }
+			edits << vtk.TableCellEdit{row: row, column: column, value: value}
+		}
+	}
+	if row_count == grid.row_count && columns == current.sheet.columns() {
+		current.grid.table_apply(edits)!
+		return
+	}
+	current.sheet.grow_apply(row_count, columns, edits)!
+	current.view.refresh_tables()
+	current.view.workbook_changed()
 }
 
 fn (mut current SheetView) fill(right bool) ! {

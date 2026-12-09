@@ -24,9 +24,12 @@ Ctrl-A selects all. Tab / Shift-Tab moves between cells; F6 leaves the grid for
 the toolbar. Ctrl-C copies values as TSV for other apps. Within VTK Sheets,
 Ctrl-V preserves formulas and adjusts relative references. Ctrl-Shift-V pastes
 values. Ctrl-D and Ctrl-R fill down and right. Paste applies one validated edit
-batch, and Delete clears the selection. The Edit menu also
-provides Copy and Paste. Undo/redo covers cell edits, bulk paste, deletion and
-background colors; Ctrl-Z / Ctrl-Y operate on the current sheet.
+batch and grows the sheet as needed. Delete clears the selection. Ctrl-F finds
+and replaces case-sensitive raw cell text and formulas. The Insert menu adds a
+row above or a column to the left of the active cell and updates references.
+The Format menu applies backgrounds, currency, percentages or dates to a range.
+Date format displays numeric dates using spreadsheet serial days and ISO dates.
+Ctrl-Z / Ctrl-Y undo and redo edits, formatting, and insertions across the workbook.
 
 Select a cell range and click **Chart** (also in the Data menu) to plot it as
 grouped columns, horizontal bars or connected lines. For a block with several
@@ -60,7 +63,8 @@ Ranges ignore blank and text cells. Errors such as division by zero, invalid
 references and cycles appear in the grid. Calculations keep full floating-point
 precision; the grid displays six decimal places. Use `Notes!A1` or
 `'January budget'!A1` to reference another sheet. Prefix a column or row with
-`$` to keep it fixed when pasting or filling a formula.
+`$` to keep it fixed when pasting or filling a formula. While typing a function
+in the formula bar, Ctrl-Space inserts the first suggested function.
 
 Sorting and manual row/column movement reorder the **view**, retaining source
 cell addresses and formula references. They do not rewrite the source data.

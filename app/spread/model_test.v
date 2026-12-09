@@ -59,7 +59,7 @@ fn test_workbook_round_trip_csv_colors_and_undo() ! {
 	mut loaded := load_book(path)!
 	assert loaded.sheets.len == 2 && loaded.sheets[0].display(1, 3) == '16'
 	assert loaded.sheets[0].data.styles['B2'].bg == vtk.blue
-	assert loaded.sheets[0].undo.len == 0 && !loaded.dirty()
+	assert loaded.sheets[0].history.undo.len == 0 && !loaded.dirty()
 	text := sheet.csv_text()!
 	mut imported := import_csv(3, 'Imported', text)!
 	assert imported.raw(1, 3) == '=B2*C2' && imported.display(1, 3) == '16'
@@ -94,4 +94,21 @@ fn test_cross_sheet_references_recalculate_and_preserve_anchor_semantics() ! {
 	assert translate_formula("=SUM(\$A1,B\$2,\$C\$3,'Budget'!D4,1E10)", 1, 2) ==
 		"=SUM(\$A2,D\$2,\$C\$3,'Budget'!F5,1E10)"
 	assert translate_formula('=A1', -1, 0) == '=#REF!'
+}
+
+fn test_inserting_a_row_updates_cross_sheet_ranges_and_is_undoable() ! {
+	mut book := demo_book()
+	mut budget := book.sheets[0]
+	mut notes := book.sheets[1]
+	notes.apply([vtk.TableCellEdit{row: 0, column: 1, value: "=SUM(Budget!\$D2:D4)"}])!
+	assert notes.display(0, 1) == '30.5'
+	budget.insert_at(2, false)!
+	assert budget.raw(3, 3) == '=B4*C4'
+	assert notes.raw(0, 1) == "=SUM(Budget!\$D2:D5)"
+	assert notes.display(0, 1) == '30.5'
+	assert notes.undo_edit(false)
+	assert budget.raw(2, 3) == '=B3*C3'
+	assert notes.raw(0, 1) == "=SUM(Budget!\$D2:D4)"
+	assert budget.undo_edit(true)
+	assert budget.data.cells.len == 41
 }

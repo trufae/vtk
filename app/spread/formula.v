@@ -3,6 +3,17 @@ module spread
 import math
 import strconv
 
+const formula_functions = ['SUM', 'AVG', 'AVERAGE', 'MIN', 'MAX', 'COUNT']
+
+fn formula_suggestions(text string) (string, []string) {
+	if !text.starts_with('=') { return '', []string{} }
+	mut start := text.len
+	for start > 1 && reference_letter(text[start - 1]) { start-- }
+	if text[start - 1] !in [`=`, `+`, `-`, `*`, `/`, `(`, `,`, ` `] { return '', []string{} }
+	prefix := text[start..].to_upper()
+	return prefix, formula_functions.filter(it.starts_with(prefix))
+}
+
 struct Formula {
 	sheet &Sheet
 	text string
@@ -80,7 +91,7 @@ fn (mut p Formula) factor() !f64 {
 }
 
 fn (mut p Formula) function(name string) !f64 {
-	if name !in ['SUM', 'AVG', 'AVERAGE', 'MIN', 'MAX', 'COUNT'] { return error('#NAME?') }
+	if name !in formula_functions { return error('#NAME?') }
 	mut values := []f64{}
 	if !p.take(`)`) {
 		for {

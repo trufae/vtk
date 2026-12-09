@@ -2,6 +2,7 @@ module spread
 
 import math
 import os
+import strconv
 import vtk
 import vtk.app.programs.common
 
@@ -20,6 +21,7 @@ enum SheetAction {
 	new_book demo new_sheet open save save_as import_csv export_csv quit edit
 	apply copy paste paste_values fill_down fill_right undo redo ascending descending reset color clear_color
 	chart commands format select_cells select_rows select_columns help about
+	find insert_row insert_column format_general format_currency format_percent format_date
 }
 
 @[heap]
@@ -45,7 +47,7 @@ mut:
 
 fn sheet_cell(c &vtk.Ctl, row int, column int) string {
 	mut context := c.context[SheetView]() or { return '' }
-	return context.sheet.display(row, column)
+	return context.sheet.formatted(row, column)
 }
 
 fn sheet_raw(c &vtk.Ctl, row int, column int) string {
@@ -56,17 +58,20 @@ fn sheet_raw(c &vtk.Ctl, row int, column int) string {
 fn sheet_edit(mut c vtk.Ctl, edits []vtk.TableCellEdit) ! {
 	mut context := c.context[SheetView]() or { return error('missing sheet context') }
 	context.sheet.apply(edits)!
-	context.view.modified = context.view.book.dirty()
+	context.view.workbook_changed()
 }
 
 fn sheet_style(c &vtk.Ctl, row int, column int) vtk.TableCellStyle {
 	mut context := c.context[SheetView]() or { return vtk.TableCellStyle{} }
-	if style := context.sheet.data.styles[address(row, column)] { return style }
-	if row == 0 && context.sheet.raw(row, column) != '' { return vtk.TableCellStyle{attr: vtk.bold} }
-	if context.sheet.raw(row, column).starts_with('=') {
-		if context.sheet.display(row, column).starts_with('#') { return vtk.TableCellStyle{fg: vtk.red, attr: vtk.bold} }
+	style := context.sheet.data.styles[address(row, column)] or { vtk.TableCellStyle{} }
+	raw := context.sheet.raw(row, column)
+	if row == 0 && raw != '' { return vtk.TableCellStyle{...style, attr: style.attr | vtk.bold} }
+	if raw.starts_with('=') {
+		if context.sheet.display(row, column).starts_with('#') { return vtk.TableCellStyle{...style, fg: vtk.red, attr: style.attr | vtk.bold} }
+		return vtk.TableCellStyle{...style, align: .right}
 	}
-	return vtk.TableCellStyle{}
+	if _ := strconv.atof64(raw.trim_space()) { return vtk.TableCellStyle{...style, align: .right} }
+	return style
 }
 
 fn sheet_compare(c &vtk.Ctl, left int, right int, column int) int {
@@ -98,6 +103,11 @@ fn (mut view BookView) update() {
 		view.formula.set_text(current.sheet.raw(grid.get_value(), grid.table_selected_column()))
 	} else { view.address.set_text(''); view.formula.set_text('') }
 	view.status.set_text(current.selection_summary(range))
+}
+
+fn (mut view BookView) workbook_changed() {
+	view.modified = view.book.dirty()
+	view.update()
 }
 
 fn (mut current SheetView) selection_summary(range vtk.TableRange) string {
@@ -155,7 +165,22 @@ fn formula_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 		return true
 	}
 	if event.ctrl && event.key in [int(`z`), int(`y`)] { return false }
+	if c == view.formula && event.ctrl && event.key == int(vtk.Key.space) {
+		prefix, names := formula_suggestions(c.text())
+		if names.len > 0 { c.replace_range(c.text().len - prefix.len, c.text().len, names[0] + '(') }
+		return true
+	}
 	return view.key(event, mut app)
+}
+
+fn formula_changed(mut c vtk.Ctl, mut _ vtk.App) {
+	mut view := c.context[BookView]() or { return }
+	_, names := formula_suggestions(c.text())
+	if names.len > 0 {
+		view.status.set_text('${names.join("  ")}   Ctrl+Space completes first match')
+	} else if mut current := view.current() {
+		view.status.set_text(current.selection_summary(current.grid.table_selection()))
+	}
 }
 
 fn select_address(mut c vtk.Ctl, mut app vtk.App) {
@@ -211,11 +236,12 @@ fn sheet_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 
 fn (mut view BookView) key(event vtk.Event, mut app vtk.App) bool {
 	if !event.ctrl { return false }
-	action := match event.key {
+	action := match event.key_id() {
 		`s` { if event.shift { SheetAction.save_as } else { SheetAction.save } }
 		`o` { SheetAction.open }
 		`n` { if event.shift { SheetAction.new_sheet } else { SheetAction.new_book } }
 		`/` { SheetAction.commands }
+		`f` { SheetAction.find }
 		`q` { SheetAction.quit }
 		`z` { if event.shift { SheetAction.redo } else { SheetAction.undo } }
 		`y` { SheetAction.redo }
@@ -238,7 +264,7 @@ fn book_closing(mut c vtk.Ctl, mut app vtk.App) bool {
 
 fn (mut view BookView) add_sheet(sheet &Sheet) {
 	mut grid := vtk.table(sheet_cell, sheet.data.cells.len)
-	for column in 0 .. sheet.columns() { grid.table_column(column_name(column), width: if column == 0 { 26 } else { 13 }, min_width: 4, numeric: true) }
+	for column in 0 .. sheet.columns() { add_grid_column(mut grid, column) }
 	grid.table.selection = .cells
 	grid.table.multi_select = true
 	grid.table.sortable = true
@@ -263,6 +289,26 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	mut page := view.tabs.add_tab(sheet.data.name, mut grid)
 	page.set_context(context)
 	grid.table_select(0, 0, 0, 0)
+}
+
+fn add_grid_column(mut grid vtk.Ctl, column int) {
+	grid.table_column(column_name(column), width: if column == 0 { 22 } else { 13 }, min_width: 4, numeric: true)
+}
+
+fn (mut view BookView) refresh_tables() {
+	for page in view.tabs.children() {
+		mut current := page.context[SheetView]() or { continue }
+		mut grid := current.grid
+		headers := grid.children()
+		columns := current.sheet.columns()
+		for column in headers.len .. columns { add_grid_column(mut grid, column) }
+		if columns < headers.len {
+			for mut header in headers[columns..] { header.detach() }
+		}
+		grid.row_count = current.sheet.data.cells.len
+		grid.table_data_changed()
+		if grid.table_selection().x < 0 { grid.table_select(0, 0, 0, 0) }
+	}
 }
 
 fn (mut view BookView) replace_book(book Book, mut app vtk.App) {
@@ -372,7 +418,23 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		.copy { app.set_focus(grid); app.copy_focus() }
 		.paste, .paste_values { current.paste(action == .paste_values, app) or { app.notify(err.msg(), 3000) } }
 		.fill_down, .fill_right { current.fill(action == .fill_right) or { app.notify(err.msg(), 3000) } }
-		.undo, .redo { if current.sheet.undo_edit(action == .redo) { grid.table_refresh() } }
+		.undo, .redo { if current.sheet.undo_edit(action == .redo) { view.refresh_tables() } }
+		.find { current.show_search(mut app) }
+		.insert_row, .insert_column {
+			column := action == .insert_column
+			index := if column { grid.table_selected_column() } else { grid.get_value() }
+			current.sheet.insert_at(index, column) or { app.notify(err.msg(), 3000); return }
+			view.refresh_tables()
+		}
+		.format_general, .format_currency, .format_percent, .format_date {
+			format := match action {
+				.format_currency { CellFormat.currency }
+				.format_percent { CellFormat.percent }
+				.format_date { CellFormat.date }
+				else { CellFormat.general }
+			}
+			current.set_number_format(format)
+		}
 		.ascending, .descending { grid.table_sort(grid.table_selected_column(), if action == .ascending { .ascending } else { .descending }) }
 		.reset { grid.table_sort(grid.table_selected_column(), .none) }
 		.chart { current.show_chart(mut app) }
@@ -387,7 +449,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 				for x in range.x .. range.x2 + 1 {
 					row, column := grid.table_row_at(y), grid.table_column_at(x)
 					before := current.sheet.data.styles[address(row, column)] or { vtk.TableCellStyle{} }
-					changes << Change{row: row, column: column, style: true, before_style: before, after_style: style}
+					if before != style { changes << Change{row: row, column: column, style: true, before_style: before, after_style: style} }
 				}
 			}
 			current.sheet.record(changes)
@@ -395,8 +457,10 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		}
 		.help { app.msgbox_for(view.window, 'VTK Sheets', 'Type to replace a cell or press F2 to edit it. Enter or Tab commits; Escape cancels.\nDrag to select a range. Click row or column headers to select them.\nEnter A1 or A1:C5 in the address box to jump to a range.\nCtrl+/ finds commands. Ctrl-S saves. Ctrl-O opens. Ctrl-N starts a new workbook.\nCtrl-click a column header to sort. Drag a boundary to resize; double-click to fit.') }
 	}
-	if action in [.new_sheet, .import_csv, .undo, .redo, .color, .clear_color] { view.modified = view.book.dirty() }
-	view.update()
+	if action in [.new_sheet, .import_csv, .undo, .redo, .color, .clear_color, .insert_row, .insert_column,
+		.format_general, .format_currency, .format_percent, .format_date] {
+		view.workbook_changed()
+	} else { view.update() }
 	if selected := view.current() { app.set_focus(selected.grid) }
 }
 
@@ -425,12 +489,14 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	tabs.changed, tabs.reordered = sheet_tab_changed, sheet_tab_moved
 	formula.set_context(view)
 	formula.submit, formula.keyfn = book_action, formula_key
+	formula.changed = formula_changed
 	formula.data = i64(SheetAction.apply)
 	address_label.set_context(view)
 	address_label.submit, address_label.keyfn = select_address, formula_key
 	for title, actions in {
 		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
-		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .undo, .redo]
+		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .find, .undo, .redo]
+		'Insert': [SheetAction.insert_row, .insert_column]
 		'Data': [SheetAction.ascending, .descending, .reset, .chart]
 		'View': [SheetAction.select_cells, .select_rows, .select_columns]
 		'Help': [SheetAction.commands, .help, .demo, .about]
@@ -443,6 +509,10 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	}
 	view.add_command(mut format_menu, .color)
 	view.add_command(mut format_menu, .clear_color)
+	format_menu.menu_separator()
+	for action in [SheetAction.format_general, .format_currency, .format_percent, .format_date] {
+		view.add_command(mut format_menu, action)
+	}
 	for title, action in {'Undo': SheetAction.undo, 'Redo': .redo, 'Format': .format, 'Chart': .chart, 'Commands': .commands, '+ Sheet': .new_sheet} {
 		mut button := vtk.toolbutton(title)
 		if action == .format { button.set_menu(mut format_menu) }

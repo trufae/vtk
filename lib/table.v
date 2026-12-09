@@ -38,6 +38,7 @@ pub:
 	fg int = -1
 	bg int = -1
 	attr int
+	align ?TextAlign
 }
 
 pub type TableStyleCallback = fn (&Ctl, int, int) TableCellStyle
@@ -125,7 +126,8 @@ fn (c &Ctl) table_cell_style(row int, column int) TableCellStyle {
 	if callback := c.table.cell_style {
 		style := callback(c, row, column)
 		return TableCellStyle{ fg: if style.fg >= 0 { style.fg } else { base.fg },
-			bg: if style.bg >= 0 { style.bg } else { base.bg }, attr: base.attr | style.attr }
+			bg: if style.bg >= 0 { style.bg } else { base.bg }, attr: base.attr | style.attr,
+			align: if style.align != none { style.align } else { base.align } }
 	}
 	return base
 }
@@ -237,6 +239,15 @@ pub fn (mut c Ctl) table_refresh() {
 		c.table.rows = []int{len: math.max(0, c.row_count), init: index}
 		c.table_sort_rows()
 	}
+	c.invalidate()
+}
+
+// Update a table after data edits. Keep manual order and ranges when dimensions
+// are unchanged, and update any active sort using the new values.
+pub fn (mut c Ctl) table_data_changed() {
+	if c.kind != .table || c.destroyed { return }
+	if c.table.known_rows != c.row_count { c.table_sync() }
+	if c.table.sort_direction != .none { c.table_sort_rows() }
 	c.invalidate()
 }
 
@@ -382,7 +393,7 @@ pub fn (mut c Ctl) table_apply(edits []TableCellEdit) ! {
 	if edits.len == 0 { return }
 	callback(mut c, edits)!
 	if c.destroyed { return }
-	if c.table.sort_direction != .none || c.table.known_rows != c.row_count { c.table_refresh() } else { c.invalidate() }
+	c.table_data_changed()
 	if mut app := c.root().app { if edited := c.table.edited { edited(mut c, mut app) } }
 }
 
