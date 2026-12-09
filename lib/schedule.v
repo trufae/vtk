@@ -35,9 +35,6 @@ fn (app &App) wait_time(max_wait int) int {
 	for notice in app.notices {
 		if notice.due > 0 { wait = limit_wait(wait, notice.due - now) }
 	}
-	if app.bar_clock && app.bar_clock_rect().w > 0 {
-		wait = limit_wait(wait, 60000 - time.now().unix_milli() % 60000)
-	}
 	for spinner in app.spinners {
 		if app.spinner_rect(spinner).w > 0 {
 			period := app.animation_period()

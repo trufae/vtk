@@ -32,11 +32,11 @@ fn test_disposal_releases_callback_context_without_destroying_associations() {
 	app.destroy_ctl(mut child)
 	assert child.data == 1 && child.link == none && child.context[Ctl]() == none
 	assert child.changed == none && child.destroy == none && !w.is_closed()
-	app.clock_clicked = fn [w] (_ Event, mut app App) { app.clipboard_set(w.text()) }
+	app.set_bar_widget_click(desktop_clock_id, fn [w] (_ Event, mut app App) { app.clipboard_set(w.text()) })
 	app.ctrl_c_handler = fn [w] (mut app App) { app.clipboard_set(w.text()) }
 	app.notify('Notice', 0)
 	app.fini()
-	assert app.clock_clicked == none && app.ctrl_c_handler == none && app.notices.cap == 0
+	assert app.bar_widgets.cap == 0 && app.ctrl_c_handler == none && app.notices.cap == 0
 }
 
 fn test_edit_reset_releases_old_group_and_history_storage() {
@@ -109,7 +109,7 @@ fn test_shared_editor_load_updates_another_app_without_callbacks() {
 
 fn test_event_loop_disposes_closed_windows_without_a_second_cleanup_call() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	app.register('Keep desktop running', fn (mut _ App) {})
 	mut w := app.window('Window', 30, 8)
 	mut child := button('Child')

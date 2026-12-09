@@ -466,7 +466,7 @@ fn test_transparent_mouse_cursor_highlights_desktop_and_window_bar() {
 	for preset in [Preset.dark, .light, .serial, .wineight] {
 		mut app := new_app()
 		app.theme = theme_preset(preset)
-		app.bar_clock = false
+		app.set_bar_widget_enabled(desktop_clock_id, false)
 		app.register('Test', fn (mut _ App) {})
 		app.redraw()
 		base := app.screen.cells.clone()

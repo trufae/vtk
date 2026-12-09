@@ -479,11 +479,9 @@ pub mut:
 	desktop          bool = true
 	bar_always       bool = true
 	bar_top          bool
-	bar_clock        bool = true
 	start_programs   bool
 	desktop_info     ?AppInfo
 	keep_running_without_windows bool
-	clock_clicked    ?fn (Event, mut App)
 	run_command      ?fn ([]string, mut App) bool
 	window_shadow    bool = true
 	dim_inactive     bool = true
@@ -534,7 +532,7 @@ mut:
 	// Apps track editor views so shared buffers never retain windows.
 	editors          []&Ctl
 	sources_dirty    bool = true
-	last_clock       i64
+	clock_12_hour   bool
 	last_animation   i64
 	next_frame       i64
 	ctrl_c_active    bool
@@ -583,7 +581,9 @@ mut:
 }
 
 pub fn new_app() &App {
-	return &App{}
+	mut app := &App{}
+	app.install_desktop_clock()
+	return app
 }
 
 // clamp constrains n to [low, high], treating high < low as a single-value range at low.
@@ -629,14 +629,6 @@ fn (mut app App) tick() {
 			notice.closed = true
 			app.notices.delete(i)
 			app.dirty = true
-		}
-	}
-	clock := app.bar_clock_rect()
-	if clock.w > 0 {
-		minute := time.now().unix_milli() / 60000
-		if minute != app.last_clock {
-			app.last_clock = minute
-			app.invalidate_area(clock)
 		}
 	}
 	period := app.animation_period()

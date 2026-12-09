@@ -302,8 +302,8 @@ app.set_bar_widget_text('example.battery', 'BAT 77%')
 ```
 
 Widgets occupy the right side of the desktop bar in registration order,
-starting at the right. A widget that cannot fit is skipped. Use an empty
-string to hide the display temporarily while keeping the registration and
+starting at the right. If space is tight, the rightmost item can clip in ASCII
+and items that cannot fit are skipped. Use an empty string to hide the display temporarily while keeping the registration and
 its settings. Existing timers created with `app.every` can update the text.
 Cancel any program-owned timers when unregistering a widget.
 
@@ -333,27 +333,16 @@ app.register_bar_widget('example.status',
 )!
 ```
 
-## Clock actions
+### Clock
 
-Set `app.clock_clicked` to handle clock presses in the desktop bar. The callback
-receives the mouse event and app. It receives one event per left, middle, or
-right press with zero-based screen coordinates. It works at either bar position
-while the clock is visible, and it respects desktop and screen modals.
+`vtk.new_app()` registers the built-in clock as `vtk.clock`. Its Settings row
+lets you enable it and choose 12- or 24-hour time. Save in Settings to keep
+the format across sessions. Existing `bar_clock` preferences are migrated
+when you load Settings.
 
-```v
-app.clock_clicked = fn (event vtk.Event, mut app vtk.App) {
-    mut menu := vtk.context_menu()
-    menu.menu_item('Calendar...', fn (mut _ vtk.Ctl, mut app vtk.App) {
-        if date := app.date_pick(app.top_window(), 'Choose date', time.now()) {
-            app.notify('Selected ${date.year:04}-${date.month:02}-${date.day:02}', 1500)
-        }
-    })
-    app.open_menu(menu, event.x, event.y)
-}
-```
-
-This example also needs `import time`. The widgets demo opens the calendar
-on a left click and its menu on a right click.
+Use `app.set_bar_widget_click('vtk.clock', handler)` to change what happens
+when the clock is clicked. The desktop launcher opens the Clock app on a
+left click. The widgets demo uses the same API to show a calendar.
 
 ## Window lifecycle
 

@@ -8,14 +8,14 @@ import vtk.app.programs.start
 fn configure_programs(mut app vtk.App, catalog start.Catalog, plugin ?PluginLauncher) {
 	$if vtk_shared_desktop ? {
 		if executable := os.find_abs_path_of_executable('vtk-clock') {
-			app.clock_clicked = fn [executable, plugin] (event vtk.Event, mut app vtk.App) {
+			app.set_bar_widget_click('vtk.clock', fn [executable, plugin] (event vtk.Event, mut app vtk.App) {
 				if event.button == .left {
 					launch_command(mut app, 'VTK Clock', [executable], plugin)
 				}
-			}
+			})
 		}
 	} $else {
-		app.clock_clicked = clock_clicked
+		app.set_bar_widget_click('vtk.clock', clock_clicked)
 	}
 	app.run_command = fn [plugin] (command []string, mut app vtk.App) bool {
 		$if !vtk_shared_desktop ? {

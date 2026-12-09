@@ -520,6 +520,7 @@ fn test_settings_bar_widgets_stage_visibility_and_run_owned_configuration() ! {
 	}
 	mut app := new_app()
 	app.settings_file(path)
+	app.unregister_bar_widget(desktop_clock_id)
 	app.register_bar_widget('demo.power', label: 'Power', text: 'BAT', on_configure: fn (owner &Ctl, mut app App) {
 		app.after(0, fn (mut app App) {
 			prompt := app.top_window() or { panic('expected prompt') }

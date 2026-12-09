@@ -34,7 +34,7 @@ fn hover_status(mut c vtk.Ctl, mut _ vtk.App) {
 
 fn main() {
 	mut app := vtk.new_app()
-	app.clock_clicked = clock_clicked
+	app.set_bar_widget_click('vtk.clock', clock_clicked)
 	app.set_mouse_cursor(vtk.MouseCursor{ enabled: true })
 	mut w := app.window('VTK widgets', 74, 24)
 	mut body := vtk.box(true)

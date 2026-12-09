@@ -62,7 +62,7 @@ fn test_conservative_presenter_maps_colors_and_memory_works_without_tty() {
 
 	mut app := new_app()
 	app.rendering = RenderOptions{ backend: .memory }
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut w := app.window('Snapshot', 30, 7)
 	mut field := label('headless text')
 	w.add(mut field)
@@ -75,7 +75,7 @@ fn test_conservative_presenter_maps_colors_and_memory_works_without_tty() {
 
 fn test_partial_repaint_matches_full_layout_after_window_move() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut back := app.window('Background', 50, 18)
 	mut body := markdown('A界B👩‍💻C '.repeat(6))
 	back.add(mut body)
@@ -118,7 +118,7 @@ fn test_incremental_markdown_matches_fresh_layout_at_append_boundaries() {
 
 fn test_passive_motion_does_not_repaint_an_unrelated_canvas() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut w := app.window('Motion', 35, 10)
 	mut c := canvas(8, 3, fn (mut control Ctl, mut _ Screen) { control.data++ })
 	w.add(mut c)

@@ -76,7 +76,7 @@ fn test_silent_value_update_clamps_and_redraws_without_notifying() {
 	mut app := new_app()
 	defer { app.fini() }
 	app.desktop = false
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut window := app.window('Value', 30, 8)
 	mut control := spin(0, 10)
 	control.changed = ownership_changed
@@ -96,7 +96,7 @@ fn test_silent_value_update_clamps_and_redraws_without_notifying() {
 fn test_programmatic_text_update_is_drawn_by_the_next_step() {
 	mut app := new_app()
 	app.desktop = false
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut w := app.window('Redraw', 30, 8)
 	mut text := label('Before')
 	text.changed = ownership_changed

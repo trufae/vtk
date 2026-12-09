@@ -4,7 +4,7 @@ fn paint_nothing(_ &Ctl, mut _ Screen) {}
 
 fn test_overlay_paints_above_windows_and_popups() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut w := app.window('Overlay', 24, 6)
 	mut body := label('base')
 	w.add(mut body)
@@ -25,7 +25,7 @@ fn test_overlay_paints_above_windows_and_popups() {
 
 fn test_paste_reaches_the_focused_keyfn() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut w := app.window('Paste', 30, 8)
 	mut drop := canvas(10, 2, paint_nothing)
 	drop.focusable = true
@@ -44,7 +44,7 @@ fn test_paste_reaches_the_focused_keyfn() {
 
 fn test_mouse_capture_delivers_motion_and_release_outside() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut w := app.window('Capture', 40, 12)
 	mut log := canvas(6, 2, paint_nothing)
 	log.focusable = true

@@ -1,7 +1,7 @@
 module vtk
 
 import encoding.utf8
-import math { max }
+import math { max, min }
 
 @[params]
 pub struct BarWidgetOptions {
@@ -20,6 +20,7 @@ mut:
 	options       BarWidgetOptions
 	columns       int
 	ascii_columns int
+	timer         int
 }
 
 fn valid_bar_widget_id(id string) bool {
@@ -72,6 +73,7 @@ pub fn (mut app App) register_bar_widget(id string, options BarWidgetOptions) ! 
 pub fn (mut app App) unregister_bar_widget(id string) bool {
 	index := app.bar_widget_index(id)
 	if index < 0 { return false }
+	if app.bar_widgets[index].timer != 0 { app.cancel_hook(app.bar_widgets[index].timer) }
 	app.bar_widgets.delete(index)
 	app.refresh_bar_widget_settings()
 	app.invalidate_bar_widgets()
@@ -87,6 +89,16 @@ pub fn (mut app App) set_bar_widget_text(id string, text string) bool {
 		app.bar_widgets[index].set_text(text)
 		app.invalidate_bar_widgets()
 	}
+	return true
+}
+
+// set_bar_widget_click replaces the click handler. Pass none to clear it.
+pub fn (mut app App) set_bar_widget_click(id string, click ?fn (Event, mut App)) bool {
+	index := app.bar_widget_index(id)
+	if index < 0 { return false }
+	widget := app.bar_widgets[index]
+	app.bar_widgets[index].options = BarWidgetOptions{ ...widget.options, on_click: click }
+	app.invalidate_bar_widgets()
 	return true
 }
 
@@ -135,10 +147,11 @@ mut:
 }
 
 fn (app &App) bar_widget_slots() BarWidgetSlots {
-	right := if app.desktop && app.bar_height() > 0 {
-		max(0, app.width - if app.bar_clock { 6 } else { 0 })
-	} else { 0 }
-	return BarWidgetSlots{ app: app, left: 9 + app.desktop_count * 3, right: right }
+	first := if app.desktop && app.bar_height() > 0 { 0 } else { app.bar_widgets.len }
+	// Preserve the left controls where space permits. On narrower screens,
+	// give the left controls and the status region room to remain reachable.
+	left := min(9 + app.desktop_count * 3, app.width / 2)
+	return BarWidgetSlots{ app: app, left: left, index: first, right: app.width }
 }
 
 fn (mut slots BarWidgetSlots) next() ?BarWidgetSlot {
@@ -146,15 +159,26 @@ fn (mut slots BarWidgetSlots) next() ?BarWidgetSlot {
 		i := slots.index
 		slots.index++
 		widget := &slots.app.bar_widgets[i]
-		width := if slots.app.theme.ascii || slots.app.rendering.slow_terminal { widget.ascii_columns } else { widget.columns }
-		if width <= 0 || width > slots.right - slots.left || !slots.app.bar_widget_is_enabled(widget) {
-			continue
+		ascii := slots.app.theme.ascii || slots.app.rendering.slow_terminal
+		mut width := if ascii { widget.ascii_columns } else { widget.columns }
+		if width <= 0 || !slots.app.bar_widget_is_enabled(widget) { continue }
+		available := slots.right - slots.left
+		if width > available {
+			if slots.right != slots.app.width || (!ascii && !is_ascii(widget.options.text)) { continue }
+			width = available
 		}
 		x := slots.right - width
 		slots.right = max(slots.left, x - 1)
 		return BarWidgetSlot{i, Rect{x, slots.app.bar_y(), width, 1}}
 	}
 	return none
+}
+
+fn (app &App) bar_controls_end() int {
+	mut slots := app.bar_widget_slots()
+	for {
+		slots.next() or { return slots.right }
+	}
 }
 
 fn (mut app App) draw_bar_widgets(hover bool) {

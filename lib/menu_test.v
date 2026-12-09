@@ -129,7 +129,7 @@ fn test_start_menu_order_and_desktop_app_details() {
 fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 	mut app := new_app()
 	app.start_programs = true
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	app.set_mouse_cursor(MouseCursor{enabled: true})
 	app.register('Word', menu_test_launcher, category: 'Office', icon: '▤',
 		description: 'Edit documents')
@@ -177,7 +177,7 @@ fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 
 fn test_app_menu_reanchors_on_resize_and_clears_the_old_frame() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	app.app_menu(0, app.height - 1)
 	app.redraw()
 	old_y := start_popup(app).y
@@ -520,7 +520,7 @@ fn test_bar_window_menu_targets_the_clicked_window_without_raising_it() {
 	for bar_top in [false, true] {
 		mut app := new_app()
 		app.bar_top = bar_top
-		app.bar_clock = false
+		app.set_bar_widget_enabled(desktop_clock_id, false)
 		mut first := app.window('界e\u0301', 30, 8)
 		mut second := app.window('Two', 30, 8)
 		app.redraw()
@@ -672,7 +672,7 @@ fn test_clicking_another_menu_title_switches_menus_instead_of_closing() {
 
 fn test_bar_menu_switches_windows_while_open() {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	mut first := app.window('One', 30, 8)
 	mut second := app.window('Two', 30, 8)
 	app.redraw()

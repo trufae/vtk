@@ -56,34 +56,26 @@ fn (app &App) display_area() Rect {
 	return if app.fullscreen_window() != none { Rect{0, 0, app.width, app.height} } else { app.work_area() }
 }
 
-// The clock's drawing and hit area share the same clipped geometry.
-fn (app &App) bar_clock_rect() Rect {
-	if !app.desktop || !app.bar_clock || app.bar_height() == 0 { return Rect{} }
-	return Rect{max(0, app.width - 5), app.bar_y(), min(5, app.width), 1}
-}
-
-fn (app &App) bar_start_rect() Rect {
-	return Rect{0, app.bar_y(), min(7, app.width), int(app.desktop)}
+fn (app &App) bar_start_rect(end int) Rect {
+	return Rect{0, app.bar_y(), min(7, end), int(app.desktop)}
 }
 
 fn (app &App) bar_start_at(x int, y int) bool {
-	return app.bar_start_rect().contains(x, y) && !app.bar_clock_rect().contains(x, y)
+	return app.bar_start_rect(app.bar_controls_end()).contains(x, y)
 }
 
-fn (app &App) bar_desktops_rect() Rect {
+fn (app &App) bar_desktops_rect(end int) Rect {
 	if !app.desktop || app.bar_height() == 0 { return Rect{} }
-	clock_width := if app.bar_clock { 6 } else { 0 }
-	return Rect{8, app.bar_y(), min(app.desktop_count * 3, max(0, app.width - 8 - clock_width)), 1}
+	return Rect{8, app.bar_y(), min(app.desktop_count * 3, max(0, end - 8)), 1}
 }
 
 fn (app &App) bar_buttons_rect() Rect {
+	return app.bar_buttons_until(app.bar_controls_end())
+}
+
+fn (app &App) bar_buttons_until(end int) Rect {
 	x := if app.desktop { 9 + app.desktop_count * 3 } else { 0 }
-	if !app.desktop { return Rect{x, app.bar_y(), app.width, 1} }
-	mut slots := app.bar_widget_slots()
-	for {
-		slots.next() or { break }
-	}
-	return Rect{x, app.bar_y(), max(0, slots.right - x), 1}
+	return Rect{x, app.bar_y(), max(0, end - x), 1}
 }
 
 fn (app &App) bar_windows() []&Ctl {
@@ -99,18 +91,22 @@ fn (mut app App) draw_bar() {
 	app.screen.fill(Rect{0, y, app.width, 1}, ` `, t.bar_fg, t.bar_bg)
 	bar_hover := app.mouse_y == y && app.placement == none && app.popups.len == 0
 	hover := bar_hover && app.blocker(none) == none
+	end := app.bar_controls_end()
 	if app.desktop {
-		app.draw_bar_button(app.bar_start_rect(), '[Start]', bold, app.app_popup != none,
-			bar_hover && app.bar_start_at(app.mouse_x, app.mouse_y) && !app.start_menu_blocked())
-		old := app.screen.set_clip(app.bar_desktops_rect())
+		start := app.bar_start_rect(end)
+		old := app.screen.set_clip(start)
+		app.draw_bar_button(start, '[Start]', bold, app.app_popup != none,
+			bar_hover && !app.start_menu_blocked())
+		app.screen.restore_clip(old)
+		desktops_clip := app.screen.set_clip(app.bar_desktops_rect(end))
 		for i in 1 .. app.desktop_count + 1 {
 			active := i == app.active_desktop
 			app.draw_bar_button(Rect{8 + (i - 1) * 3, y, 3, 1}, if active { '[${i}]' } else { '[_]' },
 				0, active, hover)
 		}
-		app.screen.restore_clip(old)
+		app.screen.restore_clip(desktops_clip)
 	}
-	buttons := app.bar_buttons_rect()
+	buttons := app.bar_buttons_until(end)
 	mut x := buttons.x - app.bar_offset
 	old := app.screen.set_clip(buttons)
 	top := app.input_window()
@@ -122,10 +118,6 @@ fn (mut app App) draw_bar() {
 	}
 	app.screen.restore_clip(old)
 	app.draw_bar_widgets(hover)
-	clock := app.bar_clock_rect()
-	if clock.w > 0 {
-		app.draw_bar_button(clock, time.now().hhmm(), 0, false, hover && app.clock_clicked != none)
-	}
 }
 
 fn (mut app App) draw_bar_button(r Rect, text string, attr int, selected bool, hover bool) {
@@ -290,20 +282,12 @@ fn (mut app App) bar_mouse(e Event) bool {
 	}
 	if !e.pressed || e.motion { return true }
 	if e.button in [.left, .middle, .right] && app.bar_widget_mouse(e) { return true }
-	if app.bar_clock_rect().contains(e.x, e.y) {
-		if e.button in [.left, .middle, .right] {
-			if f := app.clock_clicked {
-				app.dirty = true
-				f(e, mut app)
-			}
-		}
-		return true
-	}
-	if e.button == .left && app.bar_desktops_rect().contains(e.x, e.y) {
+	end := app.bar_controls_end()
+	if e.button == .left && app.bar_desktops_rect(end).contains(e.x, e.y) {
 		app.switch_desktop((e.x - 8) / 3 + 1)
 		return true
 	}
-	buttons := app.bar_buttons_rect()
+	buttons := app.bar_buttons_until(end)
 	if !buttons.contains(e.x, e.y) { return true }
 	mut x := buttons.x - app.bar_offset
 	for mut w in app.bar_windows() {
@@ -336,6 +320,7 @@ pub fn (mut app App) settings_load() ! {
 	mut move, mut resize := app.move_key, app.resize_key
 	mut shortcuts := map[WindowShortcut]string{}
 	mut bar_preferences := map[string]bool{}
+	mut legacy_clock := ?bool(none)
 	mut in_section := false
 	mut has_wheel_lines := false
 	mut theme_fields := map[string]bool{}
@@ -363,7 +348,8 @@ pub fn (mut app App) settings_load() ! {
 			'resize_key' { resize = parse_binding(value) or { resize } }
 			'bar_always' { app.bar_always = value == '1' }
 			'bar_top' { app.bar_top = value == '1' }
-			'bar_clock' { app.bar_clock = value == '1' }
+			'bar_clock' { legacy_clock = value == '1' }
+			'clock_12_hour' { app.clock_12_hour = value == '1' }
 			'desktop_count' { app.set_desktop_count(value.int()) }
 			'window_shadow' { app.window_shadow = value == '1' }
 			'dim_inactive' { app.dim_inactive = value == '1' }
@@ -412,7 +398,11 @@ pub fn (mut app App) settings_load() ! {
 		app.theme.inactive_title_bg_end = default_title_gradient_end(app.theme.inactive_title_bg, app.theme.inactive_title, true)
 	}
 	app.set_keys(move, resize)
+	if enabled := legacy_clock {
+		if desktop_clock_id !in bar_preferences { bar_preferences[desktop_clock_id] = enabled }
+	}
 	app.bar_widget_preferences = bar_preferences
+	app.update_clock_text(time.now())
 	app.dirty = true
 	app.set_window_keys(shortcuts)!
 }
@@ -441,7 +431,7 @@ pub fn (app &App) settings_save() ! {
 	mut lines := ['move_key = ${app.move_key}', 'resize_key = ${app.resize_key}',
 		'bar_always = ${int(app.bar_always)}', 'bar_top = ${int(app.bar_top)}',
 		'desktop_count = ${app.desktop_count}',
-		'bar_clock = ${int(app.bar_clock)}', 'window_shadow = ${int(app.window_shadow)}',
+		'clock_12_hour = ${int(app.clock_12_hour)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
 		'mouse_cursor_transparent = ${int(app.mouse_cursor.transparent)}',
 		'wheel_lines = ${max(1, app.wheel_lines)}',
@@ -473,7 +463,8 @@ pub fn (mut app App) settings_reset() ! {
 	app.theme = theme_default()
 	app.bar_always = true
 	app.bar_top = false
-	app.bar_clock = true
+	app.clock_12_hour = false
+	app.update_clock_text(time.now())
 	app.bar_widget_preferences = map[string]bool{}
 	app.window_shadow = true
 	app.dim_inactive = true
@@ -510,7 +501,6 @@ mut:
 	desktop_preview &Ctl @[required]
 	bar          &Ctl @[required]
 	bar_top      &Ctl @[required]
-	clock        &Ctl @[required]
 	bar_widgets  &Ctl @[required]
 	bar_widget_edits map[string]bool
 	desktops     &Ctl @[required]
@@ -613,7 +603,6 @@ fn settings_apply(mut c Ctl, mut app App) {
 		s.theme.set_value(0, notify: false)
 		s.bar.set_value(int(app.bar_always), notify: false)
 		s.bar_top.set_value(int(app.bar_top), notify: false)
-		s.clock.set_value(int(app.bar_clock), notify: false)
 		s.bar_widget_edits = map[string]bool{}
 		s.rebuild_bar_widgets(mut app)
 		s.update_desktops(app.desktop_count)
@@ -649,7 +638,6 @@ fn settings_apply(mut c Ctl, mut app App) {
 	app.theme = s.palette
 	app.bar_always = s.bar.value != 0
 	app.bar_top = s.bar_top.value != 0
-	app.bar_clock = s.clock.value != 0
 	for id, enabled in s.bar_widget_edits { app.set_bar_widget_enabled(id, enabled) }
 	s.bar_widget_edits = map[string]bool{}
 	app.window_shadow = s.shadow.value != 0
@@ -690,7 +678,6 @@ pub fn (mut app App) settings_dialog() {
 		desktop_preview: canvas(2, 1, draw_color_preview)
 		bar: checkbox('Always show window bar', app.bar_always)
 		bar_top: checkbox('Window bar at top', app.bar_top)
-		clock: checkbox('Clock', app.bar_clock)
 		bar_widgets: box(true)
 		shadow: checkbox('Window shadows', app.window_shadow)
 		dim: checkbox('Dim inactive windows', app.dim_inactive)
@@ -751,7 +738,6 @@ pub fn (mut app App) settings_dialog() {
 	appearance.add(mut s.macos_buttons)
 	desktop.add(mut s.bar)
 	desktop.add(mut s.bar_top)
-	desktop.add(mut s.clock)
 	input.add(mut s.mouse_cursor)
 	input.add(mut s.mouse_cursor_transparent)
 	input.add(mut s.vim)

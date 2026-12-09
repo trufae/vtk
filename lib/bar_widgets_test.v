@@ -9,7 +9,7 @@ fn bar_widget_press(mut app App, x int, button MouseButton) {
 fn test_bar_widgets_draw_right_aligned_and_share_hit_geometry() ! {
 	for bar_top in [false, true] {
 		mut app := new_app()
-		app.bar_clock = false
+		app.set_bar_widget_enabled(desktop_clock_id, false)
 		app.bar_top = bar_top
 		app.register_bar_widget('demo.power', label: 'Power', text: '界9', on_click: fn (e Event, mut app App) {
 			app.clipboard_set(e.button.str())
@@ -39,17 +39,17 @@ fn test_bar_widgets_draw_right_aligned_and_share_hit_geometry() ! {
 
 fn test_bar_widgets_validate_and_clip_without_covering_desktop_controls() ! {
 	mut app := new_app()
-	app.bar_clock = false
+	app.set_bar_widget_enabled(desktop_clock_id, false)
 	app.width = 15
-	app.register_bar_widget('demo.wide', label: 'Wide', text: 'very wide')!
 	app.register_bar_widget('demo.short', label: 'Short', text: '界')!
+	app.register_bar_widget('demo.wide', label: 'Wide', text: '界界界界界界界界界界')!
 	app.register_bar_widget('demo.short', label: 'Duplicate') or {
 		assert err.msg().contains('already registered')
 	}
 	app.register_bar_widget('bad=id', label: 'Invalid') or {
 		assert err.msg().contains('Invalid desktop bar widget ID')
 	}
-	assert app.bar_widgets.len == 2
+	assert app.bar_widgets.len == 3
 	assert !app.set_bar_widget_text('demo.short', 'x\ny')
 	assert !app.set_bar_widget_text('demo.short', '\x1b')
 	assert !app.set_bar_widget_text('unknown', 'text')
