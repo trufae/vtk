@@ -22,8 +22,32 @@ fn transition_label(transition SlideTransition) string {
 	return transition_names()[int(transition)]
 }
 
+fn (deck &Deck) visible_slide_from(start int, step int) ?int {
+	for i := start; i >= 0 && i < deck.slides.len; i += step {
+		if !deck.slides[i].hidden { return i }
+	}
+	return none
+}
+
+fn (deck &Deck) presentation_start(start int) ?int {
+	index := vtk.clamp(start, 0, deck.slides.len - 1)
+	if visible := deck.visible_slide_from(index, 1) { return visible }
+	return deck.visible_slide_from(index - 1, -1)
+}
+
+fn (mut deck Deck) sync_presentation(mut app vtk.App) {
+	if deck.presentation == none { return }
+	deck.clear_transition(mut app)
+	deck.presentation_index = deck.presentation_start(deck.presentation_index) or {
+		deck.stop_presentation(mut app)
+		return
+	}
+	deck.presenter_notes_top = 0
+}
+
 fn present_slide(mut deck Deck, start int, presenter bool, mut app vtk.App) {
-	if deck.slides.len == 0 {
+	index := deck.presentation_start(start) or {
+		app.notify('There are no visible slides to present', 2400)
 		return
 	}
 	deck.stop_presentation(mut app)
@@ -31,7 +55,7 @@ fn present_slide(mut deck Deck, start int, presenter bool, mut app vtk.App) {
 	deck.presenter_view = presenter
 	deck.presenter_notes_top = 0
 	deck.presentation_blank = false
-	deck.presentation_index = vtk.clamp(start, 0, deck.slides.len - 1)
+	deck.presentation_index = index
 	width, height := app.size()
 	mut window := app.window('VTK Slides - presentation', width, height - 1, application_id: application_id)
 	window.controls = vtk.window_close
@@ -66,8 +90,8 @@ fn (deck &Deck) presentation_paint(index int) SlidePaint {
 		presentation: true
 		cache:        &deck.images
 		base_dir:     deck.base_dir()
-		page:         index + 1
-		pages:        deck.slides.len
+		page:         deck.slides[..index + 1].count(!it.hidden)
+		pages:        deck.slides.count(!it.hidden)
 	}
 }
 
@@ -200,14 +224,8 @@ fn (mut deck Deck) finish_transition(mut app vtk.App) {
 	app.invalidate()
 }
 
-fn (mut deck Deck) go_to(index int, mut app vtk.App) {
-	if deck.slides.len == 0 {
-		return
-	}
-	if deck.transition_active {
-		deck.finish_transition(mut app)
-	}
-	target := vtk.clamp(index, 0, deck.slides.len - 1)
+fn (mut deck Deck) go_to(index ?int, mut app vtk.App) {
+	target := index or { return }
 	if target == deck.presentation_index {
 		return
 	}
@@ -243,7 +261,6 @@ fn presentation_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		app.invalidate()
 		return true
 	}
-	last := deck.slides.len - 1
 	if deck.transition_active
 		&& e.key in [int(vtk.Key.right), int(vtk.Key.down), int(vtk.Key.page_down), int(vtk.Key.space),
 			int(vtk.Key.enter), int(vtk.Key.left), int(vtk.Key.up), int(vtk.Key.page_up),
@@ -253,19 +270,19 @@ fn presentation_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	}
 	if e.key in [int(vtk.Key.right), int(vtk.Key.down), int(vtk.Key.page_down), int(vtk.Key.space),
 		int(vtk.Key.enter)] {
-		deck.go_to(deck.presentation_index + 1, mut app)
+		deck.go_to(deck.visible_slide_from(deck.presentation_index + 1, 1), mut app)
 		return true
 	}
 	if e.key in [int(vtk.Key.left), int(vtk.Key.up), int(vtk.Key.page_up), int(vtk.Key.backspace)] {
-		deck.go_to(deck.presentation_index - 1, mut app)
+		deck.go_to(deck.visible_slide_from(deck.presentation_index - 1, -1), mut app)
 		return true
 	}
 	if e.key == int(vtk.Key.home) {
-		deck.go_to(0, mut app)
+		deck.go_to(deck.visible_slide_from(0, 1), mut app)
 		return true
 	}
 	if e.key == int(vtk.Key.end) {
-		deck.go_to(last, mut app)
+		deck.go_to(deck.visible_slide_from(deck.slides.len - 1, -1), mut app)
 		return true
 	}
 	return true

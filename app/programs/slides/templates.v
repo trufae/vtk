@@ -135,7 +135,7 @@ fn paint_template_preview(mut c vtk.Ctl, mut screen vtk.Screen) {
 
 fn (mut deck Deck) new_slide_dialog(mut app vtk.App) {
 	template := template_gallery(deck.window, 'New slide layout', layout_templates(), mut app) or { return }
-	deck.insert_slide(template.slides[0].body, '', deck.current + 1, mut app)
+	deck.insert_slide(template.slides[0], deck.current + 1, mut app)
 }
 
 fn (mut deck Deck) new_template_deck(mut app vtk.App) {

@@ -82,18 +82,21 @@ showSlide(0);
 '
 
 fn write_deck_html(mut out os.File, deck &Deck) ! {
-	if deck.slides.len == 0 { return error('There are no slides to export') }
+	if !deck.slides.any(!it.hidden) { return error('There are no visible slides to export') }
 	out.write_string(html_header)!
 	mut screen := vtk.Screen{}
 	screen.resize(128, 36)
-	for i, slide in deck.slides {
+	mut page := 0
+	for slide in deck.slides {
+		if slide.hidden { continue }
+		page++
 		draw_slide(mut screen, vtk.Rect{0, 0, 128, 36}, slide.body, SlidePaint{
 			presentation: true
 			cache:        &deck.images
 			base_dir:     deck.base_dir()
 		})
-		hidden := if i > 0 { ' hidden' } else { '' }
-		out.write_string('<section class="slide" aria-label="Slide ${i + 1}"${hidden}>\n')!
+		hidden := if page > 1 { ' hidden' } else { '' }
+		out.write_string('<section class="slide" aria-label="Slide ${page}"${hidden}>\n')!
 		out.write_string(screen.html_rows())!
 		out.write_string('</section>\n')!
 	}

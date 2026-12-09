@@ -119,7 +119,11 @@ fn test_deck_roundtrip() {
 	}, Slide{
 		id:    2
 		body:  '# Two\n\n```slide\nrect 10 10 20 20 #59adff\n```'
-		notes: 'Second note.'
+		notes: 'Second note.\n${hidden_slide_marker}'
+		hidden: true
+	}, Slide{
+		id:   3
+		body: '# Three\n\n${hidden_slide_marker}'
 	}]
 	mut app := vtk.new_app()
 	defer { app.fini() }
@@ -128,11 +132,13 @@ fn test_deck_roundtrip() {
 	text := deck.text()
 	assert text.contains('<!-- slide -->')
 	parsed := parse_deck(text)
-	assert parsed.len == 2
+	assert parsed.len == 3
 	assert parsed[0].body == '# One'
 	assert parsed[0].notes == 'Only the speaker sees this.'
+	assert !parsed[0].hidden
 	assert parsed[1].body == '# Two\n\n```slide\nrect 10 10 20 20 #59adff\n```'
-	assert parsed[1].notes == 'Second note.'
+	assert parsed[1].notes == 'Second note.\n${hidden_slide_marker}' && parsed[1].hidden
+	assert parsed[2].body == slides[2].body && !parsed[2].hidden
 }
 
 fn test_slide_workspace_can_edit_source_and_return_to_preview() {
@@ -196,6 +202,26 @@ fn test_deck_undo_crosses_slide_edits_and_reordering() {
 	assert deck.slides[0].body == first.body && !deck.dirty
 	deck.redo_deck(mut app)
 	assert deck.slides[0].body == '# Revised' && deck.dirty
+}
+
+fn test_hide_and_show_slide_from_menu() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	mut visibility := deck.visibility_item or { panic('missing slide menu command') }
+	assert visibility.text() == 'Hide slide'
+	deck_action(mut visibility, mut app)
+	app.redraw()
+	assert deck.slides[0].hidden && deck.dirty
+	assert deck.thumbnails.len == 3 && app.snapshot().contains('1 · Hidden')
+	assert visibility.text() == 'Show slide'
+	deck.undo_deck(mut app)
+	assert !deck.slides[0].hidden && !deck.dirty
+	deck.redo_deck(mut app)
+	assert deck.slides[0].hidden && deck.dirty
+	deck_action(mut visibility, mut app)
+	assert !deck.slides[0].hidden && visibility.text() == 'Hide slide'
 }
 
 fn test_light_background_and_gradient_fill_render() {
@@ -292,11 +318,46 @@ fn test_presenter_view_keeps_notes_out_of_audience_view() {
 	assert deck.canvas.has_focus()
 }
 
-fn test_html_export_includes_all_slides_and_omits_speaker_notes() {
+fn test_presentation_skips_hidden_slides_in_both_views() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	open_deck_window(mut app, '', [Slide{body: '# Hidden first', hidden: true},
+		Slide{body: '# First visible'}, Slide{body: '# Hidden middle', hidden: true},
+		Slide{body: '# Next visible'}, Slide{body: '# Hidden last', hidden: true}])
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	deck.transition = .none
+	present_slide(mut deck, 0, true, mut app)
+	app.redraw()
+	assert deck.presentation_index == 1
+	assert app.snapshot().contains('Slide 1 / 2') && app.snapshot().contains('Next visible')
+	assert !app.snapshot().contains('Hidden middle')
+	app.dispatch(vtk.Event{kind: .key, key: `p`})
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.right)})
+	app.redraw()
+	assert deck.presentation_index == 3 && app.snapshot().contains('2 / 2')
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.right)})
+	assert deck.presentation_index == 3
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.left)})
+	assert deck.presentation_index == 1
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.end)})
+	assert deck.presentation_index == 3
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.home)})
+	assert deck.presentation_index == 1
+	present_slide(mut deck, 4, false, mut app)
+	assert deck.presentation_index == 3
+	deck.stop_presentation(mut app)
+	for mut slide in deck.slides { slide.hidden = true }
+	present_slide(mut deck, 0, false, mut app)
+	assert deck.presentation == none
+}
+
+fn test_html_export_includes_visible_slides_and_omits_speaker_notes() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
 	mut deck := new_deck_state(app.window('Slides', 40, 12))
-	deck.slides = [Slide{body: '# First & <second>', notes: 'Private presenter cue'}, Slide{body: '# Another slide'}]
+	deck.slides = [Slide{body: '# Hidden first', hidden: true},
+		Slide{body: '# First & <second>', notes: 'Private presenter cue'},
+		Slide{body: '# Hidden middle', hidden: true}, Slide{body: '# Another slide'}]
 	path := os.join_path(os.temp_dir(), 'vtk-slides-html-${os.getpid()}.html')
 	defer { os.rm(path) or {} }
 	mut out := os.create(path) or { panic(err) }
@@ -304,8 +365,9 @@ fn test_html_export_includes_all_slides_and_omits_speaker_notes() {
 	out.close()
 	html := os.read_file(path) or { panic(err) }
 	assert html.contains('First &amp; &lt;second&gt;')
+	assert html.contains('aria-label="Slide 1">')
 	assert html.contains('Another slide') && html.contains('aria-label="Slide 2" hidden')
-	assert !html.contains('Private presenter cue')
+	assert !html.contains('Private presenter cue') && !html.contains('Hidden first') && !html.contains('Hidden middle')
 	assert html.contains('@media print') && html.contains('function showSlide(index)')
 }
 

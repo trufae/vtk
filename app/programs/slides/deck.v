@@ -11,6 +11,8 @@ const slide_separator = '<!-- slide -->'
 
 const slide_separator_written = '\n\n<!-- slide -->\n\n'
 
+const hidden_slide_marker = '<!-- vtk:hidden-slide -->'
+
 const notes_open = '<!-- vtk:speaker-notes -->'
 
 const notes_close = '<!-- /vtk:speaker-notes -->'
@@ -22,6 +24,7 @@ mut:
 	id    int
 	body  string
 	notes string
+	hidden bool
 }
 
 @[heap]
@@ -36,6 +39,7 @@ mut:
 	notes               &vtk.Ctl @[required]
 	notes_sep           &vtk.Ctl @[required]
 	status              &vtk.Ctl @[required]
+	visibility_item     ?&vtk.Ctl
 	slides              []Slide
 	thumbnails          []&vtk.Ctl
 	path                string
@@ -129,7 +133,8 @@ fn find_slide(deck &Deck, id int) int {
 fn (deck &Deck) text() string {
 	mut parts := []string{cap: deck.slides.len}
 	for slide in deck.slides {
-		body := deck_field(slide.body, false)
+		mut body := deck_field(slide.body, false)
+		if slide.hidden { body = '${hidden_slide_marker}\n\n${body}' }
 		notes := deck_field(slide.notes, true)
 		if notes == '' {
 			parts << body
@@ -175,7 +180,7 @@ fn deck_field(text string, speaker_notes bool) string {
 		trimmed := line.trim_space()
 		if !speaker_notes && fence.code_line(trimmed) { continue }
 		if trimmed.starts_with(encoded_text_prefix) || (speaker_notes && trimmed == notes_close)
-			|| (!speaker_notes && trimmed in [slide_separator, notes_open]) {
+			|| (!speaker_notes && trimmed in [slide_separator, notes_open, hidden_slide_marker]) {
 			return encoded_text_prefix + base64.encode_str(body) + ' -->'
 		}
 	}
@@ -197,6 +202,7 @@ fn parse_deck(text string) []Slide {
 	mut body := []string{}
 	mut notes := []string{}
 	mut in_notes := false
+	mut hidden := false
 	mut fence := DeckFence{}
 	for line in text.replace('\r\n', '\n').split('\n') {
 		trimmed := line.trim_space()
@@ -205,11 +211,14 @@ fn parse_deck(text string) []Slide {
 		} else if fence.code_line(trimmed) {
 			body << line
 		} else if trimmed == slide_separator {
-			slides << Slide{id: slides.len + 1, body: read_deck_field(body), notes: read_deck_field(notes)}
+			slides << Slide{id: slides.len + 1, body: read_deck_field(body), notes: read_deck_field(notes), hidden: hidden}
 			body = []
 			notes = []
+			hidden = false
 		} else if trimmed == notes_open {
 			in_notes = true
+		} else if trimmed == hidden_slide_marker {
+			hidden = true
 		} else {
 			body << line
 		}
@@ -219,7 +228,7 @@ fn parse_deck(text string) []Slide {
 		body << notes
 		notes = []
 	}
-	slides << Slide{id: slides.len + 1, body: read_deck_field(body), notes: read_deck_field(notes)}
+	slides << Slide{id: slides.len + 1, body: read_deck_field(body), notes: read_deck_field(notes), hidden: hidden}
 	return slides
 }
 
@@ -290,6 +299,7 @@ fn (mut deck Deck) open(recent ?string, mut app vtk.App) {
 	deck.path = path
 	deck.reset_history()
 	deck.current = 0
+	deck.sync_presentation(mut app)
 	deck.rebuild_thumbnails(mut app)
 	deck.select(0, mut app)
 	app.remember_recent_file(recent_scope, path)

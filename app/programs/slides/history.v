@@ -9,6 +9,7 @@ enum DeckEditKind {
 	insert
 	remove
 	move
+	visibility
 }
 
 struct DeckEdit {
@@ -77,7 +78,7 @@ fn (mut deck Deck) apply_edit(edit DeckEdit, reverse bool, mut app vtk.App) {
 	index := edit.from
 	mut selected := index
 	match edit.kind {
-		.body, .notes {
+		.body, .notes, .visibility {
 			deck.slides[index] = if reverse { edit.before } else { edit.after }
 		}
 		.insert, .remove {
@@ -95,8 +96,15 @@ fn (mut deck Deck) apply_edit(edit DeckEdit, reverse bool, mut app vtk.App) {
 			deck.slides.insert(selected, slide)
 		}
 	}
-	if edit.kind !in [.body, .notes] { deck.rebuild_thumbnails(mut app) }
+	if edit.kind in [.insert, .remove, .move] { deck.rebuild_thumbnails(mut app) }
+	if edit.kind !in [.body, .notes] { deck.sync_presentation(mut app) }
 	deck.dirty = deck.revision() != deck.saved_revision
+	if edit.kind == .visibility && selected == deck.current {
+		deck.last_text_edit = 0
+		deck.refresh()
+		app.invalidate()
+		return
+	}
 	deck.select(selected, mut app)
 	if edit.kind == .notes && deck.notes_visible { app.set_focus(deck.notes) }
 }

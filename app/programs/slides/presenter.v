@@ -47,7 +47,8 @@ fn paint_presenter(mut screen vtk.Screen, area vtk.Rect, deck &Deck) {
 	bg := slide_background()
 	fg := slide_foreground()
 	screen.fill(area, ` `, fg, bg)
-	header := '${presenter_time(deck.presentation_started)}    Slide ${index + 1} / ${deck.slides.len}'
+	paint := deck.presentation_paint(index)
+	header := '${presenter_time(deck.presentation_started)}    Slide ${paint.page} / ${paint.pages}'
 	screen.text(area.x + 2, area.y, truncate_plain(header, area.w - 2), fg, bg, vtk.bold)
 	notes := presenter_notes_rect(area)
 	left_width := math.max(1, area.w * 58 / 100)
@@ -55,9 +56,11 @@ fn paint_presenter(mut screen vtk.Screen, area vtk.Rect, deck &Deck) {
 		vtk.Rect{area.x + 2, area.y + 2, math.max(0, left_width - 3), math.max(0, notes.y - area.y - 3)},
 		vtk.Rect{area.x + left_width + 1, area.y + 2, math.max(0, area.w - left_width - 3), math.max(0, notes.y - area.y - 3)},
 	]
+	next := deck.visible_slide_from(index + 1, 1) or { -1 }
 	for i, pane in panes {
 		screen.text(pane.x, pane.y - 1, if i == 0 { 'Current slide' } else { 'Next slide' }, slide_dim(), bg, vtk.bold)
-		if current := deck.slides[index + i] {
+		preview := if i == 0 { index } else { next }
+		if current := deck.slides[preview] {
 			draw_slide(mut screen, fit_slide(pane), current.body, SlidePaint{
 				presentation: true
 				cache:        &deck.images

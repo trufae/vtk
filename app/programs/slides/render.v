@@ -1077,6 +1077,8 @@ fn paint_thumbnail(mut c vtk.Ctl, mut screen vtk.Screen) {
 	if index < 0 {
 		return
 	}
+	slide := deck.slides[index]
+	area := c.rect()
 	selected := index == deck.current
 	paint := SlidePaint{
 		preview:     true
@@ -1085,9 +1087,9 @@ fn paint_thumbnail(mut c vtk.Ctl, mut screen vtk.Screen) {
 		cache:       &deck.images
 		base_dir:    deck.base_dir()
 	}
-	draw_slide(mut screen, c.rect(), deck.slides[index].body, paint)
-	number := ' ${index + 1} '
-	bg, _ := split_background(deck.slides[index].body)
+	draw_slide(mut screen, area, slide.body, paint)
+	label := ' ${index + 1}${if slide.hidden { ' · Hidden' } else { '' }} '
+	bg, _ := split_background(slide.body)
 	fg := if selected && !on_light_background(bg) { slide_warm() } else { muted_on(bg) }
-	screen.text(c.rect().x + 2, c.rect().y, number, fg, bg, vtk.bold)
+	screen.text(area.x + 2, area.y, truncate_plain(label, area.w - 2), fg, bg, vtk.bold)
 }

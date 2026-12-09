@@ -40,6 +40,7 @@ enum SlideAction {
 	delete_slide
 	move_up
 	move_down
+	toggle_slide_visibility
 	toggle_sidebar
 	toggle_notes
 	source
@@ -110,8 +111,12 @@ fn (mut deck Deck) refresh() {
 		return
 	}
 	slide := deck.slides[deck.current]
+	if mut item := deck.visibility_item {
+		item.set_text(if slide.hidden { 'Show slide' } else { 'Hide slide' })
+	}
 	mode := if deck.editor.hidden { 'Slide' } else if deck.editor.markdown_mode() == .source { 'Source' } else { 'Edit text' }
-	deck.status.set_text('Slide ${deck.current + 1}/${deck.slides.len} · ${plain_title(slide.body)} · ${mode}')
+	visibility := if slide.hidden { ' · Hidden' } else { '' }
+	deck.status.set_text('Slide ${deck.current + 1}/${deck.slides.len}${visibility} · ${plain_title(slide.body)} · ${mode}')
 }
 
 fn (mut deck Deck) rebuild_thumbnails(mut app vtk.App) {
@@ -201,9 +206,9 @@ fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 	}
 }
 
-fn (mut deck Deck) insert_slide(body string, notes string, at int, mut app vtk.App) {
+fn (mut deck Deck) insert_slide(source Slide, at int, mut app vtk.App) {
 	index := vtk.clamp(at, 0, deck.slides.len)
-	slide := Slide{id: deck.next_id, body: body, notes: notes}
+	slide := Slide{...source, id: deck.next_id}
 	deck.next_id++
 	mut edit := DeckEdit{kind: .insert, from: index, after: slide}
 	deck.edit_deck(mut edit, mut app)
@@ -214,7 +219,7 @@ fn (mut deck Deck) clone_slide(mut app vtk.App) {
 		return
 	}
 	slide := deck.slides[deck.current]
-	deck.insert_slide(slide.body, slide.notes, deck.current + 1, mut app)
+	deck.insert_slide(slide, deck.current + 1, mut app)
 	app.notify('Cloned slide', 1200)
 }
 
@@ -236,6 +241,13 @@ fn (mut deck Deck) move(delta int, mut app vtk.App) {
 		return
 	}
 	mut edit := DeckEdit{kind: .move, from: deck.current, to: target}
+	deck.edit_deck(mut edit, mut app)
+}
+
+fn (mut deck Deck) toggle_slide_visibility(mut app vtk.App) {
+	before := deck.slides[deck.current] or { return }
+	after := Slide{...before, hidden: !before.hidden}
+	mut edit := DeckEdit{kind: .visibility, from: deck.current, before: before, after: after}
 	deck.edit_deck(mut edit, mut app)
 }
 
@@ -485,10 +497,11 @@ fn slide_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	return true
 }
 
-fn menu_item(mut menu vtk.Ctl, deck &Deck, title string, action SlideAction, options vtk.MenuItemOptions) {
+fn menu_item(mut menu vtk.Ctl, deck &Deck, title string, action SlideAction, options vtk.MenuItemOptions) &vtk.Ctl {
 	mut item := menu.menu_item(title, deck_action, options)
 	item.set_context(deck)
 	item.data = i64(action)
+	return item
 }
 
 fn add_action_button(mut parent vtk.Ctl, deck &Deck, title string, action SlideAction) {
@@ -533,6 +546,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.delete_slide { deck.delete_slide(mut app) }
 		.move_up { deck.move(-1, mut app) }
 		.move_down { deck.move(1, mut app) }
+		.toggle_slide_visibility { deck.toggle_slide_visibility(mut app) }
 		.toggle_sidebar { deck.toggle_sidebar(mut app) }
 		.toggle_notes { deck.toggle_notes(mut app) }
 		.source { deck.toggle_editor(.source, mut app) }
@@ -730,6 +744,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	menu_item(mut slide_menu, deck, 'Delete slide', .delete_slide)
 	menu_item(mut slide_menu, deck, 'Move up', .move_up)
 	menu_item(mut slide_menu, deck, 'Move down', .move_down)
+	deck.visibility_item = menu_item(mut slide_menu, deck, 'Hide slide', .toggle_slide_visibility)
 	menu_item(mut slide_menu, deck, 'Background color...', .background)
 	slide_menu.menu_separator()
 	menu_item(mut slide_menu, deck, 'Present from here', .present, shortcut: 'F5')
