@@ -211,6 +211,34 @@ fn test_two_column_template_renders_side_by_side() {
 	}
 }
 
+fn test_drag_and_resize_objects_from_workspace() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	deck.add_object('fillrect 58 22 36 42 #0e7490 checker #67e8f9', mut app)
+	app.redraw()
+	before := deck.slides[0].body
+	area := slide_interior(workspace_area(deck.canvas), true)
+	object := slide_objects(before, area).last()
+	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: object.bounds.x + 1, y: object.bounds.y + 1}
+	move := vtk.Event{...press, x: press.x - 4, y: press.y + 1, motion: true, alt: true}
+	app.dispatch(press)
+	app.dispatch(move)
+	assert deck.slides[0].body == before
+	app.dispatch(vtk.Event{...move, pressed: false, motion: false})
+	moved := deck.slides[0].body
+	assert moved != before && moved.contains('checker #67e8f9')
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.left), shift: true})
+	assert deck.slides[0].body != moved
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == moved
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == before
+	link, _ := positioned_image('image 10 5 80 90 ![Chart](image (1).png)', area) or { panic('missing image') }
+	assert link.path == 'image (1).png'
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

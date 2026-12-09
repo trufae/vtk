@@ -81,6 +81,8 @@ fn (mut deck Deck) select(index int, mut app vtk.App) {
 		return
 	}
 	deck.last_text_edit = 0
+	deck.selected_object = -1
+	deck.object_drag = none
 	deck.current = vtk.clamp(index, 0, deck.slides.len - 1)
 	deck.editor.set_text(deck.slides[deck.current].body)
 	deck.editor.cursor = 0
@@ -178,6 +180,7 @@ fn notes_changed(mut c vtk.Ctl, mut app vtk.App) {
 
 fn editor_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut deck := c.context[Deck]() or { return }
+	deck.selected_object = -1
 	deck.change_text(.body, c.text(), mut app)
 }
 
@@ -304,7 +307,7 @@ fn insert_image(mut deck Deck, mut app vtk.App) {
 	path := app.file_pick_for(deck.window, directory) or { return }
 	alt := app.prompt_for(deck.window, 'Image caption', 'Caption (optional):', '') or { '' }
 	stored := stored_image_path(deck, path)
-	insert_block(mut deck, '![${alt}](${stored})', mut app)
+	deck.add_object('image 56 18 40 66 ![${alt}](${stored})', mut app)
 }
 
 fn insert_chart(mut deck Deck, kind string, mut app vtk.App) {
@@ -313,32 +316,14 @@ fn insert_chart(mut deck Deck, kind string, mut app vtk.App) {
 }
 
 fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
-	label, initial := match kind {
-		'rect', 'fillrect' { 'Rectangle: x y width height (percent)', '10 10 40 30' }
-		'line' { 'Line: x1 y1 x2 y2 (percent)', '10 80 90 80' }
-		else { 'Circle: center x, center y, radius (percent)', '75 25 10' }
-	}
-	spec := app.prompt_for(deck.window, 'Insert shape', '${label}:', initial) or { return }
-	fields := spec.trim_space().fields()
-	if fields.len < 3 {
-		app.notify('Enter shape coordinates', 1800)
-		return
+	geometry := match kind {
+		'rect', 'fillrect' { '58 22 36 42' }
+		'line' { '15 75 85 75' }
+		else { '75 35 13' }
 	}
 	rgb := app.color_pick(deck.window, 'Shape color', 0x59adff) or { return }
-	color := '#${rgb:06x}'
-	directive := match kind {
-		'rect', 'fillrect' {
-			if fields.len < 4 { return }
-			'${kind} ${fields[0]} ${fields[1]} ${fields[2]} ${fields[3]} ${color}'
-		}
-		'line' {
-			if fields.len < 4 { return }
-			'line ${fields[0]} ${fields[1]} ${fields[2]} ${fields[3]} ${color}'
-		}
-		else { 'circle ${fields[0]} ${fields[1]} ${fields[2]} ${color}' }
-	}
 	fill := if kind == 'fillrect' { pick_fill_pattern(deck.window, rgb, mut app) or { return } } else { '' }
-	insert_block(mut deck, '```slide\n${directive}${fill}\n```', mut app)
+	deck.add_object('${kind} ${geometry} #${rgb:06x}${fill}', mut app)
 }
 
 fn settings_ok(mut c vtk.Ctl, mut app vtk.App) {
@@ -417,6 +402,7 @@ fn (deck &Deck) focus_slide(mut app vtk.App) {
 
 fn (mut deck Deck) set_slide_view(mode ?vtk.MarkdownMode, mut app vtk.App) {
 	deck.last_text_edit = 0
+	deck.object_drag = none
 	deck.editor.hidden = mode == none
 	deck.canvas.hidden = !deck.editor.hidden
 	if edit := mode { deck.editor.set_markdown_mode(edit) }
@@ -440,6 +426,7 @@ fn (mut deck Deck) reveal_editor(mut app vtk.App) {
 
 fn slide_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut deck := c.context[Deck]() or { return false }
+	if c == deck.canvas && deck.object_key(e, mut app) { return true }
 	if c == deck.canvas && !e.ctrl && !e.alt {
 		if e.key == int(vtk.Key.enter) {
 			deck.set_slide_view(vtk.MarkdownMode.edit, mut app)
@@ -654,6 +641,8 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	deck.canvas.focusable = true
 	deck.canvas.set_context(deck)
 	deck.canvas.keyfn = slide_key
+	deck.canvas.mousefn = workspace_mouse
+	deck.canvas.mouse_capture = true
 	editor_pane.add(mut deck.canvas)
 	deck.notes_sep.hidden = true
 	editor_pane.add(mut deck.editor)

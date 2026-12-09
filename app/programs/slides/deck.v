@@ -42,6 +42,8 @@ mut:
 	next_revision       int
 	saved_revision      int
 	last_text_edit      i64
+	selected_object     int = -1
+	object_drag         ?ObjectDrag
 	current             int
 	next_id             int = 1
 	sidebar_visible     bool = true
