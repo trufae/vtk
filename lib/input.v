@@ -129,6 +129,7 @@ const named_keys = {
 	'INSERT':    int(Key.insert)
 	'DELETE':    int(Key.delete)
 	'PLUS':      int(`+`)
+	'COMMA':     int(`,`)
 	'HASH':      int(`#`)
 	'SEMICOLON': int(`;`)
 }

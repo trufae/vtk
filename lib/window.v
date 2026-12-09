@@ -66,6 +66,10 @@ fn (app &App) input_window() ?&Ctl {
 	if w := app.active_window {
 		if app.paints_window(w) && app.accepts_window_input(w) { return w }
 	}
+	return app.front_input_window()
+}
+
+fn (app &App) front_input_window() ?&Ctl {
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
 		if app.paints_window(w) && app.accepts_window_input(w) { return w }
@@ -306,6 +310,7 @@ pub fn (mut app App) set_fullscreen(mut w Ctl, enabled bool) bool {
 		|| app.blocker(&w) != none { return false }
 	if w.is_fullscreen() == enabled { return true }
 	if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
+	app.end_tile_edit(false)
 	app.close_popups()
 	app.drag, app.scroll_drag, app.title_click = none, none, none
 	app.clear_wheel()

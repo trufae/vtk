@@ -64,12 +64,13 @@ fn (mut tile Tile) measure_tiles() {
 }
 
 fn (tile &Tile) largest_leaf() ?&Tile {
-	if tile.min_w == 0 { return none }
 	if tile.window != none { return tile }
 	first := tile.first or { return none }
 	second := tile.second or { return none }
 	a := first.largest_leaf() or { return second.largest_leaf() }
 	b := second.largest_leaf() or { return a }
+	if a.min_w == 0 { return b }
+	if b.min_w == 0 { return a }
 	return if a.area.w * a.area.h >= b.area.w * b.area.h { a } else { b }
 }
 

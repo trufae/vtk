@@ -78,19 +78,24 @@ fn (mut app App) window_shortcut(e Event) bool {
 			app.set_manage_mode(if app.manage_mode == .off { .window } else { .off })
 		}
 		.fullscreen, .leave_fullscreen {
-			if action == .leave_fullscreen && app.desktop && app.fullscreen_window() == none { return false }
+			if action == .leave_fullscreen && app.fullscreen_window() == none {
+				if app.desktop { return false }
+				if mut w := app.front_input_window() { app.set_fullscreen(mut w, true) }
+				return true
+			}
 			app.release_virtual_pointer()
-			return app.toggle_window_fullscreen()
+			app.toggle_window_fullscreen()
 		}
 	}
 	return true
 }
 
-fn (mut app App) toggle_window_fullscreen() bool {
-	app.end_tile_edit(false)
-	if mut fullscreen := app.fullscreen_window() { return app.set_fullscreen(mut fullscreen, false) }
-	if mut w := app.input_window() { return app.set_fullscreen(mut w, true) }
-	return true
+fn (mut app App) toggle_window_fullscreen() {
+	if mut fullscreen := app.fullscreen_window() {
+		app.set_fullscreen(mut fullscreen, false)
+	} else if mut w := app.input_window() {
+		app.set_fullscreen(mut w, true)
+	}
 }
 
 fn (mut app App) cycle_window(back bool) {
@@ -112,13 +117,18 @@ fn (mut app App) cycle_window(back bool) {
 }
 
 fn (mut app App) activate_window(mut next Ctl) {
-	if !app.can_manage(&next) || !app.on_desktop(&next) || app.blocker(&next) != none { return }
 	app.release_virtual_pointer()
+	if !app.can_manage(&next) || !app.on_desktop(&next) || next.closed || next.hidden
+		|| next.disabled || app.blocker(&next) != none { return }
 	app.end_tile_edit(false)
 	if app.placement != none { app.placement_key(Event{key: int(Key.escape)}) }
 	if mut fullscreen := app.fullscreen_window() {
-		if !same_ctl(fullscreen, &next) && !app.set_fullscreen(mut fullscreen, false) { return }
+		if !same_ctl(fullscreen, &next) {
+			fullscreen.leave_fullscreen()
+			if fullscreen.tile_restore != none { app.reflow_tiles(fullscreen.desktop_id) }
+		}
 	}
+	app.drag, app.scroll_drag = none, none
 	app.close_popups()
 	app.raise(mut next)
 }

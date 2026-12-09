@@ -46,3 +46,32 @@ fn test_window_shortcut_overrides_round_trip_and_reject_conflicts_atomically() !
 	}
 	assert false
 }
+
+fn test_reserved_window_shortcuts_do_not_reach_a_modal_keyboard_callback() {
+	mut app := new_app()
+	mut dialog := app.window('Modal', 28, 8)
+	dialog.keyboardfn = fn (mut c Ctl, e Event, mut _ App) bool {
+		if e.kind == .key { c.data++ }
+		return true
+	}
+	assert app.begin_modal(mut dialog, none, .screen)
+	app.dispatch(Event{key: int(Key.f11)})
+	assert !dialog.is_fullscreen()
+	assert dialog.data == 0
+	app.dispatch(Event{key: `a`})
+	assert dialog.data == 1
+}
+
+fn test_window_cycling_can_leave_fullscreen_when_the_owner_has_a_modal() {
+	mut app := new_app()
+	mut owner := app.window('Owner', 30, 8)
+	other := app.window('Other', 30, 8)
+	assert app.set_fullscreen(mut owner, true)
+	mut dialog := app.window('Dialog', 30, 8)
+	assert app.begin_modal(mut dialog, owner, .window)
+	app.dispatch(Event{key: int(Key.f7)})
+	assert same_ctl(app.input_window(), other)
+	assert !owner.is_fullscreen() && same_ctl(app.blocker(owner), dialog)
+	app.dispatch(Event{key: int(Key.f7)})
+	assert same_ctl(app.input_window(), dialog)
+}

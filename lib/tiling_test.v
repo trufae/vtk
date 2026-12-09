@@ -98,3 +98,16 @@ fn test_tiling_can_reorient_a_split_using_an_existing_tile() {
 	assert second.rect() == Rect{0, 0, 80, 12}
 	assert first.rect() == Rect{0, 12, 80, 11}
 }
+
+fn test_new_windows_join_a_layout_with_only_minimized_tiles() {
+	mut app := new_app()
+	app.set_tiling(true)
+	mut first := app.window('First', 28, 8)
+	app.minimize(mut first)
+	second := app.window('Second', 30, 8)
+	assert second.tile_restore != none
+	assert second.rect() == app.work_area()
+	app.restore(mut first)
+	assert first.rect().intersection(second.rect()).w == 0
+	assert first.w + second.w == app.work_area().w
+}
