@@ -78,8 +78,12 @@ fn (app &App) bar_desktops_rect() Rect {
 
 fn (app &App) bar_buttons_rect() Rect {
 	x := if app.desktop { 9 + app.desktop_count * 3 } else { 0 }
-	clock_width := if app.bar_clock && app.desktop { 6 } else { 0 }
-	return Rect{x, app.bar_y(), max(0, app.width - x - clock_width), 1}
+	if !app.desktop { return Rect{x, app.bar_y(), app.width, 1} }
+	mut slots := app.bar_widget_slots()
+	for {
+		slots.next() or { break }
+	}
+	return Rect{x, app.bar_y(), max(0, slots.right - x), 1}
 }
 
 fn (app &App) bar_windows() []&Ctl {
@@ -117,6 +121,7 @@ fn (mut app App) draw_bar() {
 		x += width
 	}
 	app.screen.restore_clip(old)
+	app.draw_bar_widgets(hover)
 	clock := app.bar_clock_rect()
 	if clock.w > 0 {
 		app.draw_bar_button(clock, time.now().hhmm(), 0, false, hover && app.clock_clicked != none)
@@ -255,6 +260,16 @@ pub fn (mut app App) app_menu(x int, y int) {
 	}
 }
 
+fn (app &App) bar_scroll_limit(buttons Rect) int {
+	mut width := 0
+	for w in app.windows {
+		if w.desktop_id == app.active_desktop && !w.closed && (app.desktop || w.minimized) {
+			width += text_width(w.caption) + 5
+		}
+	}
+	return max(0, width - buttons.w)
+}
+
 fn (mut app App) bar_mouse(e Event) bool {
 	if app.bar_height() == 0 || e.y != app.bar_y() { return false }
 	if e.pressed && !e.motion && e.button in [.left, .middle, .right] && app.bar_start_at(e.x, e.y) {
@@ -265,9 +280,7 @@ fn (mut app App) bar_mouse(e Event) bool {
 	if e.button in [.wheel_left, .wheel_right] { return true }
 	if e.button in [.wheel_up, .wheel_down] {
 		if app.repeats_wheel(e, none) { return true }
-		mut width := 0
-		for w in app.bar_windows() { width += text_width(w.caption) + 5 }
-		limit := max(0, width - app.bar_buttons_rect().w)
+		limit := app.bar_scroll_limit(app.bar_buttons_rect())
 		offset := int(math.clip(i64(app.bar_offset) + i64(app.wheel_delta(e)), 0, i64(limit)))
 		if offset != app.bar_offset {
 			app.bar_offset = offset
@@ -276,6 +289,7 @@ fn (mut app App) bar_mouse(e Event) bool {
 		return true
 	}
 	if !e.pressed || e.motion { return true }
+	if e.button in [.left, .middle, .right] && app.bar_widget_mouse(e) { return true }
 	if app.bar_clock_rect().contains(e.x, e.y) {
 		if e.button in [.left, .middle, .right] {
 			if f := app.clock_clicked {
@@ -321,6 +335,7 @@ pub fn (mut app App) settings_load() ! {
 	text := os.read_file(app.settings_filename())!
 	mut move, mut resize := app.move_key, app.resize_key
 	mut shortcuts := map[WindowShortcut]string{}
+	mut bar_preferences := map[string]bool{}
 	mut in_section := false
 	mut has_wheel_lines := false
 	mut theme_fields := map[string]bool{}
@@ -336,6 +351,11 @@ pub fn (mut app App) settings_load() ! {
 		key, value := parts[0].trim_space(), parts[1].trim_space()
 		if action := window_shortcut_setting(key) {
 			shortcuts[action] = value
+			continue
+		}
+		if key.starts_with('bar_widget.') {
+			id := key['bar_widget.'.len..]
+			if valid_bar_widget_id(id) && value in ['0', '1'] { bar_preferences[id] = value == '1' }
 			continue
 		}
 		match key {
@@ -392,6 +412,7 @@ pub fn (mut app App) settings_load() ! {
 		app.theme.inactive_title_bg_end = default_title_gradient_end(app.theme.inactive_title_bg, app.theme.inactive_title, true)
 	}
 	app.set_keys(move, resize)
+	app.bar_widget_preferences = bar_preferences
 	app.dirty = true
 	app.set_window_keys(shortcuts)!
 }
@@ -427,6 +448,11 @@ pub fn (app &App) settings_save() ! {
 		'title_gradient = ${int(app.title_gradient)}',
 		'macos_buttons = ${int(app.macos_buttons)}',
 		'vim_mode = ${int(app.vim_mode)}', 'ascii = ${int(app.theme.ascii)}']
+	mut ids := app.bar_widget_preferences.keys()
+	ids.sort()
+	for id in ids {
+		lines << 'bar_widget.${id} = ${int(app.bar_widget_preferences[id])}'
+	}
 	for action, _ in default_window_keys {
 		lines << '${action}_key = ${app.window_key(action)}'
 	}
@@ -448,6 +474,7 @@ pub fn (mut app App) settings_reset() ! {
 	app.bar_always = true
 	app.bar_top = false
 	app.bar_clock = true
+	app.bar_widget_preferences = map[string]bool{}
 	app.window_shadow = true
 	app.dim_inactive = true
 	app.title_gradient = false

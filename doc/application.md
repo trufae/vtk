@@ -289,6 +289,31 @@ current state. Use the methods above to change it so focus, menus and capture
 are updated together. Desktop numbers are one-based. Invalid switch and move
 requests return false. The default count is one.
 
+## Desktop bar widgets
+
+Register a widget on the App that owns the desktop. Use an ID made of ASCII
+letters, digits, dots, hyphens, or underscores. A namespaced ID such as
+`example.battery` keeps registrations distinct and makes the user's visibility
+preference apply across sessions.
+
+```v
+app.register_bar_widget('example.battery', label: 'Battery', text: 'BAT 78%')!
+app.set_bar_widget_text('example.battery', 'BAT 77%')
+```
+
+Widgets occupy the right side of the desktop bar in registration order,
+starting at the right. A widget that cannot fit is skipped. Use an empty
+string to hide the display temporarily while keeping the registration and
+its settings. Existing timers created with `app.every` can update the text.
+Cancel any program-owned timers when unregistering a widget.
+
+An optional `on_click` callback receives left, middle, and right mouse presses
+with zero-based screen coordinates. It runs on the app's event loop when the
+widget is visible and modal input allows it. `bar_widget_enabled(id)` returns
+an optional boolean, and `set_bar_widget_enabled(id, enabled)` changes the
+preference for a registered widget. `settings_save()` persists preferences
+even when the widget is later unregistered. `app.fini()` clears registrations.
+
 ## Clock actions
 
 Set `app.clock_clicked` to handle clock presses in the desktop bar. The callback

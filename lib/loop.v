@@ -56,6 +56,8 @@ pub fn (mut app App) fini() {
 	for mut notice in app.notices { notice.closed = true }
 	app.notices = []
 	app.launchers = []
+	app.bar_widgets = []
+	app.bar_widget_preferences = map[string]bool{}
 	app.window_layout = WindowLayout{}
 	app.screen = Screen{}
 	app.input = Input{}

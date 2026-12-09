@@ -510,6 +510,8 @@ mut:
 	popups           []&Ctl
 	notices          []&Notice
 	launchers        []Launcher
+	bar_widgets      []BarWidget
+	bar_widget_preferences map[string]bool
 	screen           Screen
 	running          bool = true
 	dirty            bool = true
