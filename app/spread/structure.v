@@ -15,6 +15,7 @@ mut:
 	sheet &Sheet
 	before SheetShape
 	after SheetShape
+	inserted_column int = -1
 }
 
 struct EditBatch {
@@ -61,6 +62,9 @@ fn (mut batch EditBatch) apply(reverse bool) {
 		change.sheet.data.formats = shape.formats.clone()
 		change.sheet.data.charts = shape.charts.clone()
 		change.sheet.data.rules = shape.rules
+		if change.inserted_column >= 0 {
+			change.sheet.shift_column_settings(change.inserted_column, reverse)
+		}
 	}
 	if reverse {
 		for i := batch.edits.len - 1; i >= 0; i-- { batch.sheet.apply_change(batch.edits[i], true) }
@@ -167,9 +171,12 @@ fn (mut sheet Sheet) insert_at(index int, column bool) ! {
 				conditions: peer.data.rules.conditions.map(ConditionalRule{...it, region: it.region.shifted(index, column)})
 			}
 		} else { peer.data.rules }
-		shapes << ShapeChange{sheet: peer, before: peer.shape(), after: SheetShape{
-			cells: cells, styles: styles, formats: formats, charts: charts, rules: rules
-		}}
+		shapes << ShapeChange{
+			sheet: peer
+			before: peer.shape()
+			after: SheetShape{cells: cells, styles: styles, formats: formats, charts: charts, rules: rules}
+			inserted_column: if target && column { index } else { -1 }
+		}
 	}
 	sheet.record_batch(EditBatch{sheet: &sheet, shapes: shapes})
 }

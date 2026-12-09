@@ -414,9 +414,15 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table_select(0, 0, 0, 0)
 }
 
+fn grid_default_width(column int) int { return if column == 0 { 22 } else { 13 } }
+
+fn column_options(column int, widths []int) vtk.TableColumnOptions {
+	width := widths[column] or { grid_default_width(column) }
+	return vtk.TableColumnOptions{width: vtk.clamp(width, 4, 10000), min_width: 4, numeric: true}
+}
+
 fn add_grid_column(mut grid vtk.Ctl, column int, widths []int) {
-	width := widths[column] or { if column == 0 { 22 } else { 13 } }
-	grid.table_column(column_name(column), width: vtk.clamp(width, 4, 10000), min_width: 4, numeric: true)
+	grid.table_column(column_name(column), column_options(column, widths))
 }
 
 fn (mut view BookView) refresh_tables() {
@@ -425,12 +431,20 @@ fn (mut view BookView) refresh_tables() {
 		mut grid := current.grid
 		headers := grid.children()
 		columns := current.sheet.columns()
+		rows := current.sheet.data.cells.len
+		resized := headers.len != columns || grid.row_count != rows
 		for column in headers.len .. columns { add_grid_column(mut grid, column, current.sheet.data.widths) }
 		if columns < headers.len {
 			for mut header in headers[columns..] { header.detach() }
 		}
-		grid.row_count = current.sheet.data.cells.len
-		grid.table_data_changed()
+		if headers.len != columns {
+			for column in 0 .. math.min(headers.len, columns) {
+				options := column_options(column, current.sheet.data.widths)
+				if grid.table_column_width(column) != options.width { grid.table_configure_column(column, options) }
+			}
+		}
+		grid.row_count = rows
+		if resized { current.apply_layout() } else { grid.table_data_changed() }
 		if grid.table_selection().x < 0 { grid.table_select(0, 0, 0, 0) }
 	}
 }

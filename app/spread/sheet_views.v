@@ -19,6 +19,31 @@ struct NamedSheetLayout {
 	layout SheetLayout
 }
 
+fn (layout SheetLayout) move_column_settings(index int, reverse bool) SheetLayout {
+	mut changed := layout
+	if reverse {
+		if layout.filter_column == index { changed.filter_text = '' }
+		if layout.sort_column == index { changed.sort_direction = .none }
+		if layout.filter_column > index { changed.filter_column-- }
+		if layout.sort_column > index { changed.sort_column-- }
+	} else {
+		if layout.filter_text != '' && layout.filter_column >= index { changed.filter_column++ }
+		if layout.sort_direction != .none && layout.sort_column >= index { changed.sort_column++ }
+	}
+	return changed
+}
+
+fn (mut sheet Sheet) shift_column_settings(index int, reverse bool) {
+	sheet.data.layout = sheet.data.layout.move_column_settings(index, reverse)
+	for i, saved in sheet.data.views {
+		sheet.data.views[i] = NamedSheetLayout{...saved, layout: saved.layout.move_column_settings(index, reverse)}
+	}
+	if index >= sheet.data.widths.len { return }
+	if reverse { sheet.data.widths.delete(index) } else {
+		sheet.data.widths.insert(index, grid_default_width(index))
+	}
+}
+
 fn show_sheet_row(c &vtk.Ctl, row int) bool {
 	mut current := c.context[SheetView]() or { return true }
 	layout := current.sheet.data.layout

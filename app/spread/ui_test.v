@@ -165,3 +165,29 @@ fn test_formula_bar_draft_stays_with_its_cell_and_ctrl_arrow_jumps_data() {
 	_, direction := grid.table_sort_state()
 	assert direction == .none
 }
+
+fn test_inserting_a_column_preserves_filter_sort_and_width_on_the_existing_data() {
+	mut app := vtk.new_app()
+	app.desktop = false
+	defer { app.fini() }
+	mut view := create_view(mut app, demo_book())
+	mut current := view.current() or { panic('missing sheet') }
+	mut grid := current.grid
+	grid.table_set_column_width(1, 21)
+	grid.table_sort(1, .ascending)
+	current.sheet.data.layout.filter_column = 1
+	current.sheet.data.layout.filter_text = '12'
+	current.apply_layout()
+	assert grid.table_view_row_count() == 2 && grid.table_row_at(1) == 2
+	grid.table_select(0, 0, 0, 0)
+	view.action(.insert_column, mut app)
+	column, direction := grid.table_sort_state()
+	assert column == 2 && direction == .ascending
+	assert grid.table_column_width(2) == 21
+	assert grid.table_view_row_count() == 2 && grid.table_row_at(1) == 2
+	view.action(.undo, mut app)
+	restored_column, _ := grid.table_sort_state()
+	assert restored_column == 1 && grid.table_column_width(1) == 21
+	assert current.sheet.data.layout.filter_column == 1
+	assert grid.table_view_row_count() == 2 && grid.table_row_at(1) == 2
+}
