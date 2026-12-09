@@ -225,6 +225,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 		c.edit = none
 	}
 	c.reordered = none
+	c.tab_add = none
 	c.paint = none
 	c.md.linkfn = none
 	app.dirty = true

@@ -40,7 +40,8 @@ fn test_sheet_tabs_reorder_models_and_selection_modes_are_configurable() {
 	app.desktop = false
 	mut view := create_view(mut app, demo_book())
 	app.redraw()
-	x, y := view.tabs.rect().x + 4, view.tabs.rect().y
+	tab_rect := view.tabs.rect()
+	x, y := tab_rect.x + 4, tab_rect.y + tab_rect.h - 1
 	target := view.tabs.rect().x + 2 + vtk.text_width('Budget') + 5 + 5
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: x, y: y})
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, motion: true, x: target, y: y})

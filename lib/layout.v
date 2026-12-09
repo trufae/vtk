@@ -137,12 +137,12 @@ pub fn (mut c Ctl) measure() {
 			insets := c.tab_page_insets()
 			horizontal := insets.left + insets.right
 			vertical := insets.top + insets.bottom
-			mut headers := if insets.top > 0 { 2 } else { 0 }
+			mut headers := if c.tab_header_rows() > 0 { 2 + c.tab_add_width() } else { 0 }
 			h = vertical
 			for page in c.kids {
-				if insets.top > 0 {
+				if c.tab_header_rows() > 0 {
 					width := text_width(page.text())
-					headers = if c.tab_style == .combo { max(headers, width + 4) } else { headers + width + 5 }
+					headers = if c.tab_style == .combo { max(headers, width + 4 + c.tab_add_width()) } else { headers + width + 5 }
 				}
 				w = max(w, page.pw + horizontal)
 				h = max(h, page.ph + vertical)
@@ -373,18 +373,19 @@ fn (mut c Ctl) layout(r Rect) {
 				c.value = clamp(c.value, 0, c.kids.len - 1)
 				mut selected := c.kids[c.value]
 				insets := c.tab_page_insets()
-				separate_headers := insets.top > 0 && c.tab_style != .combo
-				mut x := c.x + 2
+				strip := c.tab_strip_rect()
+				separate_headers := strip.h > 0 && c.tab_style != .combo
+				mut x := strip.x + 1
 				for i, mut page in c.kids {
 					page.hidden = i != c.value
 					if !separate_headers { continue }
 					page.tab_x = x
-					page.tab_w = min(text_width(page.text()) + 4, max(0, c.w - 3))
+					page.tab_w = min(text_width(page.text()) + 4, max(0, strip.w - 1))
 					x += page.tab_w + 1
 				}
 				if separate_headers {
 					// Keep the selected header visible when the strip is wider than the pane.
-					offset := max(0, selected.tab_x + selected.tab_w - (c.x + c.w - 1))
+					offset := max(0, selected.tab_x + selected.tab_w - (strip.x + strip.w))
 					for mut page in c.kids { page.tab_x -= offset }
 				}
 				selected.layout(c.content_rect().inset(insets))

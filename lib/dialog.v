@@ -298,7 +298,13 @@ fn list_filter(mut c Ctl, mut _ App) {
 	list.invalidate_paint()
 }
 
-pub fn (mut app App) list_choice_for(owner ?&Ctl, title string, items []string, selected int) int {
+@[params]
+pub struct ListChoiceOptions {
+pub:
+	focus_filter bool
+}
+
+pub fn (mut app App) list_choice_for(owner ?&Ctl, title string, items []string, selected int, options ListChoiceOptions) int {
 	if !app.can_own_dialog(owner) { return -1 }
 	mut body := box(true)
 	mut list := tree()
@@ -338,7 +344,7 @@ pub fn (mut app App) list_choice_for(owner ?&Ctl, title string, items []string, 
 		app.set_focus(field)
 		return true
 	}
-	app.set_focus(list)
+	app.set_focus(if options.focus_filter { field } else { list })
 	result := app.modal_for(mut w, owner)
 	app.destroy_ctl(mut w)
 	return result

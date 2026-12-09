@@ -562,6 +562,9 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	mut tabs := vtk.tabs()
 	tabs.reorderable = true
 	tabs.set_tab_style(.button)
+	tabs.set_tab_placement(.bottom)
+	tabs.set_tab_add(book_action)
+	tabs.data = i64(SheetAction.new_sheet)
 	mut formula_row := vtk.box(false)
 	mut address_label := vtk.entry('A1', 17)
 	address_label.expand = false
@@ -611,7 +614,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	format_menu.menu_separator()
 	view.add_command(mut format_menu, .conditional_format)
 	view.add_command(mut format_menu, .clear_conditions)
-	for title, action in {'Undo': SheetAction.undo, 'Redo': .redo, 'Format': .format, 'Chart': .chart, 'Commands': .commands, '+ Sheet': .new_sheet} {
+	for title, action in {'Undo': SheetAction.undo, 'Redo': .redo, 'Format': .format, 'Chart': .chart, 'Commands': .commands} {
 		mut button := vtk.toolbutton(title)
 		if action == .format { button.set_menu(mut format_menu) }
 		button.set_tooltip(action.caption())

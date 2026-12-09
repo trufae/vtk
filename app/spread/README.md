@@ -17,7 +17,8 @@ CSV imports grow to fit, up to 1000 rows
 and 100 columns. The formula bar shows the active cell's original text; the grid
 shows its calculated value. Enter an address such as `B2` or `A1:D4` in the
 address box to navigate. F2 or Enter edits the cell in place, and typing replaces
-its content. Enter and Tab commit and move. Escape cancels.
+its content. Enter and Tab commit and move. Escape cancels. Use **[+]** beside
+the sheet tabs to add a sheet.
 
 Use the View menu to change selection mode. Drag or Shift-click / Shift-arrows to extend a selection;
 Ctrl-A selects all. Tab / Shift-Tab moves between cells; F6 leaves the grid for

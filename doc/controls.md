@@ -134,6 +134,9 @@ Reordering retains the selected page and its control state. Use the optional
 `reordered` callback to update matching application data. Its indices are
 zero-based, and `get_value()` and `children()` reflect the new order when it runs.
 The callback is separate from the `changed` event fired for tab selection.
+Use `pages.set_tab_placement(.bottom)` to dock the strip below its page.
+`pages.set_tab_add(handler)` adds a **[+]** button and a **+** shortcut while
+the strip has focus. The handler decides what page to add.
 
 ```v
 fn tab_moved(mut pages vtk.Ctl, from int, to int, mut app vtk.App) {

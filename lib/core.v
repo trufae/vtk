@@ -187,6 +187,8 @@ mut:
 	tab_x         int
 	tab_w         int
 	tab_style     TabStyle
+	tab_placement TabPlacement
+	tab_add       ?Callback
 	tab_headers_only bool
 	wrap_words    bool
 	padding_used  Insets

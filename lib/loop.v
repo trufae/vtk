@@ -534,6 +534,9 @@ fn (mut app App) widget_key(mut c Ctl, event Event) bool {
 		}
 		.table { return c.table_key(e, mut app) }
 		.radio, .tabs {
+			if c.kind == .tabs && e.key == `+` && !e.ctrl && !e.alt {
+				if add := c.tab_add { add(mut c, mut app); return true }
+			}
 			count := c.kids.len
 			if count == 0 { return false }
 			if c.kind == .tabs && c.tab_style == .combo
@@ -972,6 +975,9 @@ fn (mut app App) mouse(e Event) {
 		.combo { app.open_menu(c, c.x, c.y + 1) }
 		.radio { c.set_value(clamp(e.y - c.y, 0, c.kids.len - 1)) }
 		.tabs {
+			if add := c.tab_add {
+				if c.tab_add_rect().contains(e.x, e.y) { add(mut c, mut app); return }
+			}
 			headers := c.tab_strip_rect()
 			if !headers.contains(e.x, e.y) { return }
 			if c.tab_style == .combo {

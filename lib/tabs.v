@@ -8,10 +8,32 @@ pub enum TabStyle {
 	combo
 }
 
+pub enum TabPlacement {
+	top
+	bottom
+}
+
+pub fn (mut c Ctl) set_tab_placement(placement TabPlacement) {
+	if c.kind != .tabs || c.destroyed || c.tab_placement == placement { return }
+	c.tab_placement = placement
+	c.tab_geometry_changed()
+}
+
+// set_tab_add supplies the action for the strip's [+] button.
+pub fn (mut c Ctl) set_tab_add(callback ?Callback) {
+	if c.kind != .tabs || c.destroyed { return }
+	c.tab_add = callback
+	c.tab_geometry_changed()
+}
+
 // set_tab_style changes the header appearance and schedules layout and redraw.
 pub fn (mut c Ctl) set_tab_style(style TabStyle) {
 	if c.kind != .tabs || c.destroyed || c.tab_style == style { return }
 	c.tab_style = style
+	c.tab_geometry_changed()
+}
+
+fn (mut c Ctl) tab_geometry_changed() {
 	if mut app := c.root().app {
 		if drag := app.drag {
 			if drag.kind == .tabpage && same_ctl(drag.parent, &c) { app.drag = none }
@@ -22,17 +44,35 @@ pub fn (mut c Ctl) set_tab_style(style TabStyle) {
 }
 
 fn (c &Ctl) tab_header_rows() int {
-	if c.tab_headers_only && c.kids.len < 2 { return 0 }
+	if c.tab_headers_only && c.kids.len < 2 && c.tab_add == none { return 0 }
 	return if c.tab_style == .classic { 2 } else { 1 }
 }
 
+fn (c &Ctl) tab_add_width() int { return if c.tab_add == none { 0 } else { 4 } }
+
 fn (c &Ctl) tab_strip_rect() Rect {
 	margin := int(c.tab_style != .combo)
-	return Rect{c.x + margin, c.y, max(0, c.w - 2 * margin), min(c.h, c.tab_header_rows())}
+	height := min(c.h, c.tab_header_rows())
+	y := if c.tab_placement == .bottom { c.y + c.h - height } else { c.y }
+	return Rect{c.x + margin, y, max(0, c.w - 2 * margin - c.tab_add_width()), height}
+}
+
+fn (c &Ctl) tab_label_y() int {
+	strip := c.tab_strip_rect()
+	return if c.tab_placement == .bottom && c.tab_style == .classic { strip.y + max(0, strip.h - 1) } else { strip.y }
+}
+
+fn (c &Ctl) tab_add_rect() Rect {
+	strip := c.tab_strip_rect()
+	x := strip.x + strip.w
+	return Rect{x, c.tab_label_y(), min(max(0, c.tab_add_width() - 1), max(0, c.x + c.w - x)), min(1, strip.h)}
 }
 
 fn (c &Ctl) tab_page_insets() Insets {
 	border := int(!c.tab_headers_only && c.tab_style == .classic)
+	if c.tab_placement == .bottom {
+		return Insets{left: border, right: border, top: border, bottom: c.tab_header_rows()}
+	}
 	return Insets{left: border, right: border, top: c.tab_header_rows(), bottom: border}
 }
 
@@ -88,6 +128,13 @@ fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 		} else {
 			app.draw_tab_strip(c, strip, fg, bg)
 		}
+		if c.tab_add != none {
+			area := c.tab_add_rect()
+			t := app.theme
+			button_bg := hover_background(t.tool_bg, t.tool_fg, app.hovers(c, area))
+			app.screen.fill(area, ` `, t.tool_fg, button_bg)
+			app.screen.aligned_text(area.x, area.y, area.w, '[+]', .center, t.tool_fg, button_bg, bold)
+		}
 	}
 	for mut page in c.kids {
 		if !page.hidden { app.draw_ctl(mut page) }
@@ -95,12 +142,14 @@ fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 }
 
 fn (mut app App) draw_tab_strip(c &Ctl, strip Rect, fg int, bg int) {
-	app.screen.fill(Rect{c.x, c.y, c.w, 1}, ` `, fg, bg)
+	label_y := c.tab_label_y()
+	app.screen.fill(Rect{c.x, label_y, c.w, 1}, ` `, fg, bg)
 	if c.tab_style == .classic {
+		bottom := c.tab_placement == .bottom
 		if c.tab_headers_only {
-			app.screen.fill(Rect{c.x, c.y + 1, c.w, 1}, `─`, app.theme.dim, bg)
+			app.screen.fill(Rect{c.x, if bottom { label_y - 1 } else { label_y + 1 }, c.w, 1}, `─`, app.theme.dim, bg)
 		} else {
-			app.screen.frame(Rect{c.x, c.y + 1, c.w, c.h - 1}, false, app.theme.dim, bg)
+			app.screen.frame(Rect{c.x, c.y + int(!bottom), c.w, c.h - 1}, false, app.theme.dim, bg)
 		}
 	}
 	clip := app.screen.set_clip(strip)
@@ -125,27 +174,30 @@ fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int
 	if page.tab_w < 4 { return }
 	t := app.theme
 	is_button := c.tab_style == .button
+	bottom := c.tab_placement == .bottom
+	label_y := c.tab_label_y()
 	mut tab_fg := if selected && !c.disabled { t.accent } else { t.dim }
 	mut tab_bg := bg
 	if is_button && !c.disabled {
 		tab_fg = if selected { t.focus_fg } else { t.btn_fg }
 		tab_bg = if selected { t.focus_bg } else { t.btn_bg }
 	}
-	tab_bg = hover_background(tab_bg, tab_fg, app.hovers(c, Rect{x, c.y, page.tab_w, c.tab_header_rows()}))
+	tab_bg = hover_background(tab_bg, tab_fg, app.hovers(c, Rect{x, c.tab_strip_rect().y, page.tab_w, c.tab_header_rows()}))
 	attr := if selected { bold } else { 0 }
-	app.screen.fill(Rect{x, c.y, page.tab_w, 1}, ` `, tab_fg, tab_bg)
-	app.screen.put(x, c.y, if is_button { `[` } else { `╭` }, tab_fg, tab_bg, attr)
-	app.screen.aligned_text(x + 2, c.y, page.tab_w - 4, page.text(), .left, tab_fg, tab_bg, attr)
-	app.screen.put(x + page.tab_w - 1, c.y, if is_button { `]` } else { `╮` }, tab_fg, tab_bg, attr)
+	app.screen.fill(Rect{x, label_y, page.tab_w, 1}, ` `, tab_fg, tab_bg)
+	app.screen.put(x, label_y, if is_button { `[` } else if bottom { `╰` } else { `╭` }, tab_fg, tab_bg, attr)
+	app.screen.aligned_text(x + 2, label_y, page.tab_w - 4, page.text(), .left, tab_fg, tab_bg, attr)
+	app.screen.put(x + page.tab_w - 1, label_y, if is_button { `]` } else if bottom { `╯` } else { `╮` }, tab_fg, tab_bg, attr)
 	if is_button { return }
+	join_y := if bottom { label_y - 1 } else { label_y + 1 }
 	if selected {
-		// The open bottom joins the selected tab to its page.
-		app.screen.fill(Rect{x + 1, c.y + 1, page.tab_w - 2, 1}, ` `, fg, bg)
-		app.screen.put(x, c.y + 1, `╯`, t.dim, bg, 0)
-		app.screen.put(x + page.tab_w - 1, c.y + 1, `╰`, t.dim, bg, 0)
+		app.screen.fill(Rect{x + 1, join_y, page.tab_w - 2, 1}, ` `, fg, bg)
+		app.screen.put(x, join_y, if bottom { `╮` } else { `╯` }, t.dim, bg, 0)
+		app.screen.put(x + page.tab_w - 1, join_y, if bottom { `╭` } else { `╰` }, t.dim, bg, 0)
 	} else {
-		app.screen.put(x, c.y + 1, `┴`, t.dim, bg, 0)
-		app.screen.put(x + page.tab_w - 1, c.y + 1, `┴`, t.dim, bg, 0)
+		joint := if bottom { `┬` } else { `┴` }
+		app.screen.put(x, join_y, joint, t.dim, bg, 0)
+		app.screen.put(x + page.tab_w - 1, join_y, joint, t.dim, bg, 0)
 	}
 }
 

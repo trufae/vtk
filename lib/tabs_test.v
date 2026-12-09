@@ -583,3 +583,32 @@ fn test_reorder_callback_can_destroy_the_tab_control_during_a_drag() {
 	tabs_drag(mut app, pages, 0, 1, 0)
 	assert pages.destroyed && app.drag == none
 }
+
+fn test_bottom_tab_strip_with_add_action_preserves_page_selection() {
+	mut app := new_app()
+	app.desktop = false
+	defer { app.fini() }
+	mut window := app.window('Workspace', 40, 10)
+	mut pages := tabs()
+	pages.set_tab_style(.button)
+	pages.set_tab_placement(.bottom)
+	pages.set_tab_add(fn (mut tabs Ctl, mut _ App) {
+		mut content := label('Added page')
+		tabs.add_tab('Added', mut content)
+		tabs.set_value(tabs.children().len - 1)
+	})
+	mut content := label('Initial page')
+	pages.add_tab('Initial', mut content)
+	window.add(mut pages)
+	app.redraw()
+	strip := pages.tab_strip_rect()
+	assert strip.y == pages.rect().y + pages.rect().h - 1
+	assert pages.children()[0].rect().y < strip.y
+	add := pages.tab_add_rect()
+	assert app.snapshot().contains('[+]')
+	app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: add.x + 1, y: add.y})
+	assert pages.children().len == 2 && pages.get_value() == 1
+	app.set_focus(pages)
+	app.dispatch(Event{key: `+`})
+	assert pages.children().len == 3 && pages.get_value() == 2
+}

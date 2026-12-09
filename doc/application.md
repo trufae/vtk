@@ -150,6 +150,7 @@ including Start.
 In a `list_choice_for` dialog, press `/` to focus the filter. Every word must
 appear in an item's label, in any order and regardless of case. Use the arrow
 keys to choose a match and Enter to confirm.
+Set `focus_filter: true` to open the dialog with its filter already focused.
 
 Pass `prompt: 'Are you sure?'` to `choice_for` to show a question above the
 choices and dock the choices at the bottom of the dialog.
