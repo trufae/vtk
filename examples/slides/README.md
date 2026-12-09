@@ -1,0 +1,16 @@
+# Slides showcase
+
+Open [Coastal Field Station](showcase.md) in VTK Slides.
+
+```sh
+make build/slides
+./build/slides examples/slides/showcase.md
+```
+
+- **New slide** opens the layout gallery. **File → New deck from template** previews complete decks.
+- Turn on **Notes** to read the speaker cues. **Ctrl-E** shows the editable Markdown and **Esc** returns to the slide.
+- On **Recording the data** or **Markers and callouts**, click an object and drag it. Drag the diamond handle or use **Shift** with the arrow keys to resize. **Ctrl-Z** undoes the edit.
+- On a chart slide, choose **Insert → Chart → Edit chart data** to change cells or add a series.
+- Use **Slide → Background color** and **Format → Shape fill** to try new colors on the design slides.
+- Press **F5** for the audience view or **Ctrl-F5** for presenter view. Use **P** to switch views, **B** to blank the screen, and **Esc** to exit.
+- Choose **File → Export HTML** to share a single file with keyboard navigation and a landscape print layout.

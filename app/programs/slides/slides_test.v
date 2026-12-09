@@ -309,6 +309,25 @@ fn test_html_export_includes_all_slides_and_omits_speaker_notes() {
 	assert html.contains('@media print') && html.contains('function showSlide(index)')
 }
 
+fn test_showcase_deck_renders_and_resolves_its_image() {
+	path := os.join_path(@VMODROOT, 'examples', 'slides', 'showcase.md')
+	text := os.read_file(path) or { panic(err) }
+	slides := parse_deck(text)
+	assert slides.len == 10 && slides.all(it.notes != '')
+	mut screen := vtk.Screen{}
+	screen.resize(128, 36)
+	mut cache := ImageCache{}
+	for slide in slides {
+		draw_slide(mut screen, vtk.Rect{0, 0, 128, 36}, slide.body, SlidePaint{
+			presentation: true
+			cache: &cache
+			base_dir: os.dir(path)
+		})
+		assert screen.snapshot().contains(plain_title(slide.body))
+	}
+	assert cache.entries.len == 1 && cache.entries.values()[0].width > 0
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
