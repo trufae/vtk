@@ -123,9 +123,14 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 			base := if selected { selected_bg } else if style.bg >= 0 { style.bg } else { bg }
 			cell_bg := hover_background(base, cell_fg, app.hovers(c, cell_rect))
 			app.screen.fill(cell_rect, ` `, cell_fg, cell_bg)
-			cell_clip := app.screen.set_clip(Rect{r.x, cy, max(0, r.w - 1), 1})
+			content_width := max(0, r.w - 1)
+			marker_width := min(content_width, text_width(style.marker))
+			cell_clip := app.screen.set_clip(Rect{r.x, cy, content_width, 1})
 			attr := style.attr | if selected && c.table.selection == .cells && row == c.value && column == c.table.column { bold | underline } else { 0 }
-			app.screen.aligned_text(r.x, cy, max(0, r.w - 1), c.table_cell(row, column).replace('\n', ' ').replace('\r', ''), style.align or { c.table_options(column).align }, cell_fg, cell_bg, attr)
+			app.screen.aligned_text(r.x, cy, content_width - marker_width, c.table_cell(row, column).replace('\n', ' ').replace('\r', ''), style.align or { c.table_options(column).align }, cell_fg, cell_bg, attr)
+			if marker_width > 0 {
+				app.screen.aligned_text(r.x + content_width - marker_width, cy, marker_width, style.marker, .right, cell_fg, cell_bg, bold)
+			}
 			app.screen.restore_clip(cell_clip)
 			if c.table.grid_lines { app.screen.put(r.x + r.w - 1, cy, `│`, line_color, cell_bg, 0) }
 		}

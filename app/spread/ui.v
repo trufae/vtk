@@ -23,6 +23,7 @@ enum SheetAction {
 	chart open_chart commands format select_cells select_rows select_columns help about
 	find insert_row insert_column format_general format_currency format_percent format_date
 	filter_rows clear_filter freeze_rows unfreeze_rows toggle_heading save_view open_view
+	add_dropdown clear_dropdown choose_dropdown conditional_format clear_conditions
 }
 
 @[heap]
@@ -66,10 +67,13 @@ fn sheet_edit(mut c vtk.Ctl, edits []vtk.TableCellEdit) ! {
 
 fn sheet_style(c &vtk.Ctl, row int, column int) vtk.TableCellStyle {
 	mut context := c.context[SheetView]() or { return vtk.TableCellStyle{} }
-	style := context.sheet.data.styles[address(row, column)] or { vtk.TableCellStyle{} }
+	mut style := context.sheet.data.styles[address(row, column)] or { vtk.TableCellStyle{} }
+	if color := context.sheet.conditional_color(row, column) { style = background_style(color, style) }
+	choices := context.sheet.dropdown(row, column)
+	if choices.len > 0 { style = vtk.TableCellStyle{...style, marker: '▾'} }
 	raw := context.sheet.raw(row, column)
 	if row < context.sheet.data.layout.headers && raw != '' { return vtk.TableCellStyle{...style, attr: style.attr | vtk.bold} }
-	if raw.starts_with('=') {
+	if raw.starts_with('=') && raw !in choices {
 		if context.sheet.display(row, column).starts_with('#') { return vtk.TableCellStyle{...style, fg: vtk.red, attr: style.attr | vtk.bold} }
 		return vtk.TableCellStyle{...style, align: .right}
 	}
@@ -231,6 +235,10 @@ fn book_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 fn sheet_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 	mut context := c.context[SheetView]() or { return false }
 	if !c.table_editing() {
+		if event.alt && event.key == int(vtk.Key.down) && context.sheet.dropdown(c.get_value(), c.table_selected_column()).len > 0 {
+			context.view.action(.choose_dropdown, mut app)
+			return true
+		}
 		if event.kind == .paste {
 			context.paste_text(event.text) or { app.notify(err.msg(), 3000) }
 			return true
@@ -297,6 +305,7 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table.tab_navigation = true
 	grid.table.edit = sheet_edit
 	grid.table.copy_range = copy_sheet_range
+	grid.table.marker_pressed = choose_dropdown_at_cell
 	grid.table.edit_value = sheet_raw
 	grid.table.cell_style = sheet_style
 	grid.table.compare = sheet_compare
@@ -473,6 +482,15 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			}
 			current.set_number_format(format)
 		}
+		.add_dropdown, .clear_dropdown {
+			current.edit_dropdown(action, mut app) or { app.notify(err.msg(), 3000) }
+			grid.invalidate()
+		}
+		.choose_dropdown { current.choose_cell_value(mut app) or { app.notify(err.msg(), 3000) } }
+		.conditional_format, .clear_conditions {
+			current.edit_conditional(action, mut app) or { app.notify(err.msg(), 3000) }
+			grid.invalidate()
+		}
 		.ascending, .descending {
 			direction := if action == .ascending { vtk.TableSortDirection.ascending } else { .descending }
 			range := grid.table_selection()
@@ -490,8 +508,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			range := grid.table_selection()
 			if range.x < 0 { return }
 			color := if action == .clear_color { -1 } else { 0x1000000 | (app.color_pick(view.window, 'Cell background', 0x2850c8) or { return }) }
-			brightness := (((color >> 16) & 255) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114) / 1000
-			style := if color < 0 { vtk.TableCellStyle{} } else { vtk.TableCellStyle{bg: color, fg: if brightness > 140 { vtk.black } else { vtk.white }} }
+			style := if color < 0 { vtk.TableCellStyle{} } else { background_style(color, vtk.TableCellStyle{}) }
 			mut changes := []Change{}
 			for y in range.y .. range.y2 + 1 {
 				for x in range.x .. range.x2 + 1 {
@@ -506,7 +523,8 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		.help { app.msgbox_for(view.window, 'VTK Sheets', 'Type to replace a cell or press F2 to edit it. Enter or Tab commits; Escape cancels.\nDrag to select a range. Click row or column headers to select them.\nEnter A1 or A1:C5 in the address box to jump to a range.\nCtrl+/ finds commands. Ctrl-S saves. Ctrl-O opens. Ctrl-N starts a new workbook.\nCtrl-click a column header to sort. Drag a boundary to resize; double-click to fit.') }
 	}
 	if action in [.new_sheet, .import_csv, .undo, .redo, .color, .clear_color, .insert_row, .insert_column,
-		.format_general, .format_currency, .format_percent, .format_date] {
+		.format_general, .format_currency, .format_percent, .format_date, .add_dropdown, .clear_dropdown,
+		.conditional_format, .clear_conditions] {
 		view.workbook_changed()
 	} else { view.update() }
 	if selected := view.current() { app.set_focus(selected.grid) }
@@ -545,7 +563,8 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
 		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .find, .undo, .redo]
 		'Insert': [SheetAction.insert_row, .insert_column]
-		'Data': [SheetAction.ascending, .descending, .reset, .filter_rows, .clear_filter, .chart, .open_chart]
+		'Data': [SheetAction.ascending, .descending, .reset, .filter_rows, .clear_filter, .chart, .open_chart,
+			.add_dropdown, .choose_dropdown, .clear_dropdown]
 		'View': [SheetAction.freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view,
 			.select_cells, .select_rows, .select_columns]
 		'Help': [SheetAction.commands, .help, .demo, .about]
@@ -562,6 +581,9 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	for action in [SheetAction.format_general, .format_currency, .format_percent, .format_date] {
 		view.add_command(mut format_menu, action)
 	}
+	format_menu.menu_separator()
+	view.add_command(mut format_menu, .conditional_format)
+	view.add_command(mut format_menu, .clear_conditions)
 	for title, action in {'Undo': SheetAction.undo, 'Redo': .redo, 'Format': .format, 'Chart': .chart, 'Commands': .commands, '+ Sheet': .new_sheet} {
 		mut button := vtk.toolbutton(title)
 		if action == .format { button.set_menu(mut format_menu) }

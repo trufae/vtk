@@ -7,6 +7,7 @@ struct SheetShape {
 	styles map[string]vtk.TableCellStyle
 	formats map[string]CellFormat
 	charts []SavedChart
+	rules CellRules
 }
 
 struct ShapeChange {
@@ -22,11 +23,17 @@ mut:
 	edits []Change
 	shapes []ShapeChange
 	charts ?ChartHistory
+	rules ?RulesHistory
 }
 
 struct ChartHistory {
 	before []SavedChart
 	after []SavedChart
+}
+
+struct RulesHistory {
+	before CellRules
+	after CellRules
 }
 
 @[heap]
@@ -42,6 +49,7 @@ fn (sheet &Sheet) shape() SheetShape {
 		styles: sheet.data.styles.clone()
 		formats: sheet.data.formats.clone()
 		charts: sheet.data.charts.clone()
+		rules: sheet.data.rules
 	}
 }
 
@@ -52,6 +60,7 @@ fn (mut batch EditBatch) apply(reverse bool) {
 		change.sheet.data.styles = shape.styles.clone()
 		change.sheet.data.formats = shape.formats.clone()
 		change.sheet.data.charts = shape.charts.clone()
+		change.sheet.data.rules = shape.rules
 	}
 	if reverse {
 		for i := batch.edits.len - 1; i >= 0; i-- { batch.sheet.apply_change(batch.edits[i], true) }
@@ -61,7 +70,10 @@ fn (mut batch EditBatch) apply(reverse bool) {
 	if charts := batch.charts {
 		batch.sheet.data.charts = if reverse { charts.before.clone() } else { charts.after.clone() }
 	}
-	batch.sheet.invalidate_formulas()
+	if rules := batch.rules {
+		batch.sheet.data.rules = if reverse { rules.before } else { rules.after }
+	}
+	if batch.edits.len > 0 || batch.shapes.len > 0 || batch.rules != none { batch.sheet.invalidate_formulas() }
 }
 
 fn (mut sheet Sheet) record_batch(batch EditBatch) {
@@ -95,6 +107,7 @@ fn (mut sheet Sheet) grow_apply(rows int, columns int, requested []vtk.TableCell
 		sheet.apply(requested)!
 		return
 	}
+	sheet.validate_choices(requested)!
 	before := sheet.shape()
 	mut cells := [][]string{len: rows, init: []string{len: columns}}
 	for row, source in sheet.data.cells { copy(mut cells[row], source) }
@@ -148,8 +161,14 @@ fn (mut sheet Sheet) insert_at(index int, column bool) ! {
 				}
 			}
 		}
+		rules := if target {
+			CellRules{
+				dropdowns: peer.data.rules.dropdowns.map(DropdownRule{...it, region: it.region.shifted(index, column)})
+				conditions: peer.data.rules.conditions.map(ConditionalRule{...it, region: it.region.shifted(index, column)})
+			}
+		} else { peer.data.rules }
 		shapes << ShapeChange{sheet: peer, before: peer.shape(), after: SheetShape{
-			cells: cells, styles: styles, formats: formats, charts: charts
+			cells: cells, styles: styles, formats: formats, charts: charts, rules: rules
 		}}
 	}
 	sheet.record_batch(EditBatch{sheet: &sheet, shapes: shapes})

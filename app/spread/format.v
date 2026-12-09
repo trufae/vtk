@@ -2,12 +2,18 @@ module spread
 
 import math
 import time
+import vtk
 
 enum CellFormat {
 	general
 	currency
 	percent
 	date
+}
+
+fn background_style(color int, base vtk.TableCellStyle) vtk.TableCellStyle {
+	brightness := (((color >> 16) & 255) * 299 + ((color >> 8) & 255) * 587 + (color & 255) * 114) / 1000
+	return vtk.TableCellStyle{...base, bg: color, fg: if brightness > 140 { vtk.black } else { vtk.white }}
 }
 
 fn (mut sheet Sheet) formatted(row int, column int) string {

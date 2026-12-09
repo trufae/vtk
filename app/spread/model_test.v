@@ -112,3 +112,27 @@ fn test_inserting_a_row_updates_cross_sheet_ranges_and_is_undoable() ! {
 	assert budget.undo_edit(true)
 	assert budget.data.cells.len == 41
 }
+
+fn test_dropdown_validation_is_atomic_and_conditional_colors_follow_formulas() ! {
+	mut book := demo_book()
+	mut sheet := book.sheets[0]
+	region := CellRegion{rows: [1, 2], columns: [0]}
+	sheet.record_rules(CellRules{
+		dropdowns: [DropdownRule{region: region, choices: ['Open', 'Done']}]
+		conditions: [ConditionalRule{region: CellRegion{rows: [1], columns: [3]}, condition: .greater,
+			number: 10, color: vtk.color_rgb(64, 144, 96)}]
+	})
+	assert sheet.conditional_color(1, 3)? == vtk.color_rgb(64, 144, 96)
+	if _ := sheet.apply([
+		vtk.TableCellEdit{row: 1, column: 0, value: 'Open'},
+		vtk.TableCellEdit{row: 2, column: 0, value: 'Invalid'},
+	]) { assert false }
+	assert sheet.raw(1, 0) == 'Notebook'
+	sheet.apply([
+		vtk.TableCellEdit{row: 1, column: 0, value: 'Open'},
+		vtk.TableCellEdit{row: 1, column: 1, value: '1'},
+	])!
+	assert sheet.conditional_color(1, 3) == none
+	assert sheet.undo_edit(false)
+	assert sheet.conditional_color(1, 3) != none
+}

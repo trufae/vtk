@@ -30,6 +30,9 @@ row above or a column to the left of the active cell and updates references.
 The Format menu applies backgrounds, currency, percentages or dates to a range.
 Date format displays numeric dates using spreadsheet serial days and ISO dates.
 Ctrl-Z / Ctrl-Y undo and redo edits, formatting, and insertions across the workbook.
+Use Data → Add cell dropdown to limit a selection to a list of choices. Click
+the cell's arrow or press Alt-Down to select a value. Format → Conditional format
+applies a background when a value meets a numeric, text, or blank-cell condition.
 
 Select a cell range and click **Chart** (also in the Data menu) to plot it as
 grouped columns, horizontal bars or connected lines. For a block with several

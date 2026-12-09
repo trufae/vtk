@@ -78,6 +78,18 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 	}
 	if c.table.selection == .none { return true }
 	x := if column >= 0 { c.table_view_column(column) } else { max(0, c.table_view_column(c.table.column)) }
+	if marker := c.table.marker_pressed {
+		if column >= 0 && !e.shift && !e.ctrl && !e.alt {
+			r := c.table_column_rect(column)
+			row := c.table_row_at(y)
+			width := text_width(c.table_cell_style(row, column).marker)
+			if width > 0 && e.x >= r.x + r.w - width - 1 && e.x < r.x + r.w - 1 {
+				c.table_select(x, y, x, y)
+				if !c.destroyed && same_app(c.root().app, &app) && c.visible() { marker(mut c, mut app) }
+				return true
+			}
+		}
+	}
 	if e.x < c.x + c.table_gutter() && c.table.selection == .cells && c.table.multi_select {
 		ay := if e.shift && c.table.anchor_row >= 0 { c.table_view_row(c.table.anchor_row) } else { y }
 		c.table.drag_full_rows = true

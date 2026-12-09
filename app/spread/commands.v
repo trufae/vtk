@@ -25,6 +25,10 @@ fn (action SheetAction) caption() string {
 		.filter_rows { 'Filter by active column' }
 		.freeze_rows { 'Freeze through active row' }
 		.toggle_heading { 'Toggle first row as heading' }
+		.add_dropdown { 'Add cell dropdown' }
+		.clear_dropdown { 'Clear cell dropdowns' }
+		.choose_dropdown { 'Choose dropdown value' }
+		.clear_conditions { 'Clear conditional formatting' }
 		.import_csv { 'Import CSV' }
 		.export_csv { 'Export CSV' }
 		else { action.str().replace('_', ' ').capitalize() }
@@ -43,6 +47,7 @@ fn (view &BookView) add_command(mut menu vtk.Ctl, action SheetAction) {
 		.fill_down { 'Ctrl+D' }
 		.fill_right { 'Ctrl+R' }
 		.find { 'Ctrl+F' }
+		.choose_dropdown { 'Alt+Down' }
 		else { '' }
 	}
 	mut item := menu.menu_item(action.caption(), book_action, shortcut: shortcut)
@@ -64,6 +69,7 @@ const searchable_actions = [
 	.color, .clear_color, .chart, .open_chart, .select_cells, .select_rows, .select_columns, .help, .demo,
 	.find, .insert_row, .insert_column, .format_general, .format_currency, .format_percent, .format_date,
 	.filter_rows, .clear_filter, .freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view,
+	.add_dropdown, .choose_dropdown, .clear_dropdown, .conditional_format, .clear_conditions,
 ]
 
 fn command_label(c &vtk.Ctl, row int, _ int) string {

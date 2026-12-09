@@ -21,6 +21,7 @@ mut:
 	views []NamedSheetLayout
 	widths []int
 	charts []SavedChart
+	rules CellRules
 }
 
 struct SavedBook {
@@ -116,7 +117,7 @@ fn (sheet &Sheet) raw(row int, column int) string {
 
 fn (mut sheet Sheet) display(row int, column int) string {
 	text := sheet.raw(row, column)
-	if !text.starts_with('=') { return text }
+	if !text.starts_with('=') || text in sheet.dropdown(row, column) { return text }
 	key := address(row, column)
 	if cached := sheet.cache[key] {
 		value := strconv.atof64(cached) or { return cached }
@@ -141,7 +142,7 @@ fn (mut sheet Sheet) number(row int, column int, mut visiting map[string]bool) !
 	if visiting.len >= 128 { return error('#DEPTH!') }
 	raw := sheet.raw(row, column).trim_space()
 	if raw == '' { return 0 }
-	if !raw.starts_with('=') { return strconv.atof64(raw) or { return error('#VALUE!') } }
+	if !raw.starts_with('=') || raw in sheet.dropdown(row, column) { return strconv.atof64(raw) or { return error('#VALUE!') } }
 	if cached := sheet.cache[key] { return strconv.atof64(cached) or { return error(cached) } }
 	visiting[visit] = true
 	defer { visiting.delete(visit) }
@@ -158,6 +159,7 @@ fn (mut sheet Sheet) apply(edits []vtk.TableCellEdit) ! {
 	for edit in edits {
 		if edit.row < 0 || edit.row >= sheet.data.cells.len || edit.column < 0 || edit.column >= sheet.columns() { return error('Cell is outside the sheet') }
 	}
+	sheet.validate_choices(edits)!
 	mut changes := []Change{}
 	for edit in edits {
 		if sheet.raw(edit.row, edit.column) != edit.value {

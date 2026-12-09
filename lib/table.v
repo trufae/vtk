@@ -39,6 +39,7 @@ pub:
 	bg int = -1
 	attr int
 	align ?TextAlign
+	marker string
 }
 
 pub type TableStyleCallback = fn (&Ctl, int, int) TableCellStyle
@@ -73,6 +74,7 @@ pub mut:
 	pasteable bool
 	copyable bool = true
 	copy_range ?Callback
+	marker_pressed ?Callback
 	tab_navigation bool
 	sort_header_rows int
 	frozen_rows int
@@ -135,7 +137,8 @@ fn (c &Ctl) table_cell_style(row int, column int) TableCellStyle {
 		style := callback(c, row, column)
 		return TableCellStyle{ fg: if style.fg >= 0 { style.fg } else { base.fg },
 			bg: if style.bg >= 0 { style.bg } else { base.bg }, attr: base.attr | style.attr,
-			align: if style.align != none { style.align } else { base.align } }
+			align: if style.align != none { style.align } else { base.align },
+			marker: if style.marker == '' { base.marker } else { style.marker } }
 	}
 	return base
 }
