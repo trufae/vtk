@@ -616,9 +616,16 @@ fn markdown_ruler(width int) string {
 	return ruler
 }
 
-fn (mut app App) draw_editor(mut c Ctl, focused bool) {
+@[params]
+struct EditorDrawOptions {
+	focus_owner ?&Ctl
+}
+
+fn (mut app App) draw_editor(mut c Ctl, options EditorDrawOptions) {
 	padding_clip := app.screen.set_clip(c.rect())
 	defer { app.screen.restore_clip(padding_clip) }
+	focus_owner := options.focus_owner or { &c }
+	focused := same_ctl(app.focus, focus_owner)
 	t := app.theme
 	rows := c.editor_rows()
 	height := c.editor_height()

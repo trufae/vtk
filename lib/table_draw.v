@@ -150,7 +150,8 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 		width := min(body.x + body.w, r.x + r.w - 1) - x
 		if width > 0 && r.y > c.y && r.y < c.y + c.h {
 			draft.layout(Rect{x, r.y, width, 1})
-			app.draw_editor(mut draft, active)
+			draft.disabled = c.disabled
+			app.draw_editor(mut draft, focus_owner: &c)
 		}
 	}
 	if c.table_gutter() > 0 {

@@ -251,7 +251,7 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		}
 		.date_picker { app.draw_date_picker(c) }
 		.chart { app.draw_chart(c, fg, bg) }
-		.entry, .multiline, .markdown { app.draw_editor(mut c, same_ctl(app.focus, &c)) }
+		.entry, .multiline, .markdown { app.draw_editor(mut c) }
 		.radio {
 			app.screen.set_clip(c.content_rect())
 			for i, child in c.kids {
