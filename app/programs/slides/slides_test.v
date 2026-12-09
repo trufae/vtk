@@ -248,6 +248,12 @@ fn test_chart_grid_serializes_to_editable_chart_block() {
 	assert charts[0].data.kind == 'lines' && charts[0].data.title == 'Monthly results'
 	assert charts[0].data.labels == ['Jan', 'Feb']
 	assert charts[0].data.series[0] == [-4.5, 12.0]
+	mut screen := vtk.Screen{}
+	screen.resize(52, 16)
+	mut cache := ImageCache{}
+	draw_slide(mut screen, vtk.Rect{0, 0, 52, 16}, block, SlidePaint{cache: &cache})
+	assert screen.snapshot().contains('Monthly results')
+	assert screen.snapshot().contains('■ Revenue')
 }
 
 fn test_presenter_view_keeps_notes_out_of_audience_view() {

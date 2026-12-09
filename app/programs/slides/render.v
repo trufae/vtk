@@ -556,33 +556,6 @@ fn parse_chart(text string) ChartData {
 	return data
 }
 
-fn chart_value_range(data ChartData) (f64, f64) {
-	mut low := 0.0
-	mut high := 0.0
-	mut any := false
-	for series in data.series {
-		for value in series {
-			low = math.min(low, value)
-			high = math.max(high, value)
-			any = true
-		}
-	}
-	if !any {
-		return 0, 1
-	}
-	if high == low {
-		high = low + 1
-	}
-	return low, high
-}
-
-fn chart_y(value f64, low f64, high f64, rect vtk.Rect) int {
-	if high <= low {
-		return rect.y + rect.h - 1
-	}
-	return rect.y + rect.h - 1 - int((value - low) * f64(rect.h - 1) / (high - low))
-}
-
 fn truncate_plain(text string, width int) string {
 	if width <= 0 {
 		return ''
@@ -603,137 +576,28 @@ fn truncate_plain(text string, width int) string {
 }
 
 fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg int, preview bool) {
-	if data.series.len == 0 || data.labels.len == 0 {
-		screen.text(area.x, area.y, '[chart: no data]', muted_on(bg), bg, 0)
-		return
-	}
-	mut y := area.y
-	if data.title != '' {
-		runs := inline_runs(data.title)
-		width := runs_width(runs)
-		draw_runs(mut screen, area.x + math.max(0, (area.w - width) / 2), y, area.w, runs, fg,
-			bg, vtk.bold)
-		y++
-	}
-	bottom := area.y + area.h - 1
-	if y >= bottom {
-		return
-	}
-	if data.kind == 'bars' {
-		low, high := chart_value_range(data)
-		mut label_width := 0
-		for label in data.labels {
-			label_width = math.max(label_width, vtk.text_width(inline_plain(label)))
-		}
-		label_width = math.min(label_width, math.max(3, area.w / 3))
-		plot_x := area.x + label_width + 1
-		plot_w := math.max(1, area.x + area.w - plot_x)
-		mut row := y
-		for i, label in data.labels {
-			if row > bottom {
-				break
-			}
-			screen.text(area.x, row, truncate_plain(label, label_width), fg, bg, 0)
-			for s, series in data.series {
-				if i >= series.len {
-					continue
-				}
-				length := if high > low {
-					int((series[i] - math.min(0.0, low)) * f64(plot_w) / (math.max(0.0, high) - math.min(0.0, low)))
-				} else {
-					0
-				}
-				if length > 0 {
-					screen.fill(vtk.Rect{plot_x, row, math.min(length, plot_w), 1}, `█`,
-						chart_color(s), bg)
-				}
-			}
-			row++
-		}
-		return
-	}
-	label_rows := if area.h >= 6 && !preview {
-		1
-	} else if area.h >= 5 {
-		1
-	} else {
-		0
-	}
-	plot := vtk.Rect{area.x, y, area.w, math.max(1, bottom - y + 1 - label_rows)}
-	low, high := chart_value_range(data)
-	if data.kind == 'lines' {
-		if plot.h < 2 || plot.w < 2 {
-			return
-		}
-		mut previous := []int{len: data.series.len, init: -1}
-		mut previous_y := []int{len: data.series.len, init: -1}
-		bottom_y := chart_y(0, low, high, plot)
-		screen.line(plot.x, bottom_y, plot.x + plot.w - 1, bottom_y, `─`, muted_on(bg), bg)
-		for i in 0 .. data.labels.len {
-			if data.labels.len > 1 {
-				x := plot.x + i * math.max(1, plot.w - 1) / (data.labels.len - 1)
-				for s, series in data.series {
-					if i >= series.len {
-						continue
-					}
-					py := chart_y(series[i], low, high, plot)
-					if previous[s] >= 0 && i - previous[s] <= 2 {
-						screen.line(previous[s], previous_y[s], x, py, `*`, chart_color(s), bg)
-					}
-					screen.put(x, py, `•`, chart_color(s), bg, 0)
-					previous[s] = x
-					previous_y[s] = py
-				}
-			}
-		}
-	} else {
-		baseline := chart_y(0, low, high, plot)
-		screen.line(plot.x, baseline, plot.x + plot.w - 1, baseline, `─`, muted_on(bg), bg)
-		group := math.max(1, plot.w / data.labels.len)
-		bar := math.max(1, (group - 1) / math.max(1, data.series.len))
-		for i, _ in data.labels {
-			gx := plot.x + i * group
-			for s, series in data.series {
-				if i >= series.len {
-					continue
-				}
-				py := chart_y(series[i], low, high, plot)
-				x := gx + s * bar
-				top := math.min(py, baseline)
-			height := math.max(1, math.abs(baseline - py) + 1)
-				if x < plot.x + plot.w {
-					screen.fill(vtk.Rect{x, top, math.min(bar, plot.x + plot.w - x), height}, `█`,
-						chart_color(s), bg)
-				}
-			}
+	mut series := []vtk.ChartSeries{cap: data.series.len}
+	for i, values in data.series {
+		series << vtk.ChartSeries{
+			name: data.names[i] or { '' }
+			values: values
+			color: chart_color(i)
 		}
 	}
-	if label_rows > 0 {
-		mut used := 0
-		for i, label in data.labels {
-			x := if data.labels.len > 1 {
-				plot.x + i * math.max(1, plot.w - 1) / (data.labels.len - 1)
-			} else {
-				plot.x
-			}
-			text := truncate_plain(label, math.max(2, plot.w / math.max(1, data.labels.len)))
-			if x + vtk.text_width(text) <= area.x + area.w && x - used >= 0 {
-				screen.text(x, bottom, text, muted_on(bg), bg, 0)
-				used = x + vtk.text_width(text)
-			}
+	screen.draw_chart(area, &vtk.Chart{
+		kind: match data.kind {
+			'bars' { .bars }
+			'lines' { .lines }
+			else { .columns }
 		}
-	}
-	if !preview && data.names.len > 0 && area.h > 4 {
-		mut x := area.x
-		for s, name in data.names {
-			text := '■ ${name}'
-			if x + vtk.text_width(text) >= area.x + area.w {
-				break
-			}
-			screen.text(x, area.y + area.h - 1, text, chart_color(s), bg, 0)
-			x += vtk.text_width(text) + 2
-		}
-	}
+		title: data.title
+		labels: data.labels
+		series: series
+		fg: fg
+		bg: bg
+		axis_color: muted_on(bg)
+		legend: !preview
+	})
 }
 
 fn (mut cache ImageCache) get(path string) &SlideImage {
@@ -1009,10 +873,10 @@ fn draw_slide(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePa
 	screen.restore_clip(old)
 }
 
-fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePaint, fg int, bg int) {
-	if area.w <= 0 || area.h <= 0 {
-		return
-	}
+fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePaint, fg int, bg int) int {
+	if area.w <= 0 || area.h <= 0 { return 0 }
+	clip := screen.set_clip(area)
+	defer { screen.restore_clip(clip) }
 	lines := body.split_into_lines()
 	bottom := area.y + area.h
 	mut y := area.y
@@ -1027,7 +891,8 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 		}
 		if trim.starts_with('```') || trim.starts_with('~~~') {
 			marker := if trim.starts_with('```') { '```' } else { '~~~' }
-			mut lang := trim.trim_left('`').trim_left('~').trim_space().to_lower()
+			directive := trim.trim_left('`').trim_left('~').trim_space()
+			mut lang := directive.to_lower()
 			if space := lang.index(' ') {
 				lang = lang[..space]
 			}
@@ -1046,13 +911,13 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				left, right := content.split_once('\n---\n') or { content, '' }
 				gutter := if area.w > 16 { 3 } else { 1 }
 				width := (area.w - gutter) / 2
-				render_slide_body(mut screen, vtk.Rect{area.x, y, width, bottom - y},
+				left_rows := render_slide_body(mut screen, vtk.Rect{area.x, y, width, bottom - y},
 					left, options, fg, bg)
-				render_slide_body(mut screen, vtk.Rect{area.x + width + gutter, y, area.w - width - gutter, bottom - y},
+				right_rows := render_slide_body(mut screen, vtk.Rect{area.x + width + gutter, y, area.w - width - gutter, bottom - y},
 					right, options, fg, bg)
-				y = bottom
+				y += math.max(left_rows, right_rows)
 			} else if lang == 'chart' {
-				data := parse_chart(content)
+				data := parse_chart(directive[5..].trim_space() + '\n' + content)
 				height := if options.preview { math.min(7, bottom - y) } else { math.min(16, bottom - y) }
 				if height >= 3 {
 					draw_chart(mut screen, vtk.Rect{area.x, y, area.w, height}, data, bg, fg,
@@ -1146,22 +1011,6 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			i++
 			continue
 		}
-		if trim.starts_with('- ') || trim.starts_with('* ') || trim.starts_with('+ ') {
-			text := trim[2..]
-			wrapped := wrap_text(text, math.max(1, area.w - 2))
-			for n, part in wrapped {
-				if y >= bottom {
-					break
-				}
-				if n == 0 {
-					screen.text(area.x, y, '• ', accent_on(bg), bg, 0)
-				}
-				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
-				y++
-			}
-			i++
-			continue
-		}
 		if trim.starts_with('- [ ] ') || trim.starts_with('- [x] ') || trim.starts_with('- [X] ') {
 			mark := if trim[3] in [u8(`x`), u8(`X`)] { '☑ ' } else { '☐ ' }
 			text := trim[6..]
@@ -1171,6 +1020,22 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				}
 				if n == 0 {
 					screen.text(area.x, y, mark, accent_on(bg), bg, 0)
+				}
+				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
+				y++
+			}
+			i++
+			continue
+		}
+		if trim.starts_with('- ') || trim.starts_with('* ') || trim.starts_with('+ ') {
+			text := trim[2..]
+			wrapped := wrap_text(text, math.max(1, area.w - 2))
+			for n, part in wrapped {
+				if y >= bottom {
+					break
+				}
+				if n == 0 {
+					screen.text(area.x, y, '• ', accent_on(bg), bg, 0)
 				}
 				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
 				y++
@@ -1208,6 +1073,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 		}
 		i++
 	}
+	return math.min(area.h, y - area.y)
 }
 
 fn paint_thumbnail(mut c vtk.Ctl, mut screen vtk.Screen) {

@@ -132,33 +132,48 @@ fn (mut app App) draw_chart(c &Ctl, inherited_fg int, inherited_bg int) {
 	bg := if plot_data.bg >= 0 { plot_data.bg } else { inherited_bg }
 	axis_color := if c.disabled { app.theme.dim } else if plot_data.axis_color >= 0 { plot_data.axis_color } else { app.theme.dim }
 	app.fill_ctl(c, fg, bg)
-	mut s := &app.screen
-	mut top := c.y
+	app.screen.draw_chart_area(c.content_rect(), plot_data, fg, bg, axis_color, c.disabled)
+}
+
+// draw_chart paints chart data into a screen rectangle without a chart widget.
+pub fn (mut s Screen) draw_chart(area Rect, data &Chart) {
+	fg := if data.fg >= 0 { data.fg } else { white }
+	bg := if data.bg >= 0 { data.bg } else { black }
+	axis_color := if data.axis_color >= 0 { data.axis_color } else { gray }
+	s.fill(area, ` `, fg, bg)
+	s.draw_chart_area(area, data, fg, bg, axis_color, false)
+}
+
+fn (mut s Screen) draw_chart_area(area Rect, plot_data &Chart, fg int, bg int, axis_color int, disabled bool) {
+	if area.w <= 0 || area.h <= 0 { return }
+	old := s.set_clip(area)
+	defer { s.restore_clip(old) }
+	mut top := area.y
 	if plot_data.title != '' {
-		s.aligned_text(c.x, top, c.w, plot_data.title, .center, fg, bg, bold)
+		s.aligned_text(area.x, top, area.w, plot_data.title, .center, fg, bg, bold)
 		top++
 	}
 	if plot_data.y_axis.title != '' {
-		s.aligned_text(c.x, top, c.w, plot_data.y_axis.title, .left, fg, bg, 0)
+		s.aligned_text(area.x, top, area.w, plot_data.y_axis.title, .left, fg, bg, 0)
 		top++
 	}
-	mut bottom := c.y + c.h
+	mut bottom := area.y + area.h
 	if plot_data.legend && plot_data.series.len > 0 {
 		bottom--
-		mut x := c.x
+		mut x := area.x
 		for i, series in plot_data.series {
 			name := if series.name == '' { 'Series ${i + 1}' } else { series.name }
-			s.text(x, bottom, '■ ' + name, chart_color(series, i, c.disabled, app.theme.dim), bg, 0)
+			s.text(x, bottom, '■ ' + name, chart_color(series, i, disabled, axis_color), bg, 0)
 			x += text_width(name) + 3
-			if x >= c.x + c.w { break }
+			if x >= area.x + area.w { break }
 		}
 	}
 	if plot_data.x_axis.title != '' {
 		bottom--
-		s.aligned_text(c.x, bottom, c.w, plot_data.x_axis.title, .center, fg, bg, 0)
+		s.aligned_text(area.x, bottom, area.w, plot_data.x_axis.title, .center, fg, bg, 0)
 	}
 	range := plot_data.value_range() or {
-		s.aligned_text(c.x, top, c.w, 'No data', .center, fg, bg, 0)
+		s.aligned_text(area.x, top, area.w, 'No data', .center, fg, bg, 0)
 		return
 	}
 	count := plot_data.category_count()
@@ -170,8 +185,8 @@ fn (mut app App) draw_chart(c &Ctl, inherited_fg int, inherited_bg int) {
 			gutter = math.max(gutter, text_width(chart_number(range.tick(f64(i) / (clamp(plot_data.y_axis.ticks, 2, 20) - 1)))))
 		}
 	}
-	gutter = math.min(gutter, c.w / 3)
-	plot := Rect{c.x + gutter + 1, top, c.w - gutter - 1, bottom - top - 2}
+	gutter = math.min(gutter, area.w / 3)
+	plot := Rect{area.x + gutter + 1, top, area.w - gutter - 1, bottom - top - 2}
 	if plot.w < 2 || plot.h < 2 { return }
 	s.fill(Rect{plot.x - 1, plot.y, 1, plot.h + 1}, `│`, axis_color, bg)
 	s.fill(Rect{plot.x - 1, plot.y + plot.h, plot.w + 1, 1}, `─`, axis_color, bg)
@@ -193,7 +208,7 @@ fn (mut app App) draw_chart(c &Ctl, inherited_fg int, inherited_bg int) {
 		} else {
 			y := plot.y + plot.h - 1 - int(math.round(fraction * (plot.h - 1)))
 			if plot_data.grid { s.fill(Rect{plot.x, y, plot.w, 1}, `─`, axis_color, bg) }
-			s.aligned_text(c.x, y, gutter, tick_text, .right, fg, bg, 0)
+			s.aligned_text(area.x, y, gutter, tick_text, .right, fg, bg, 0)
 		}
 	}
 	zero := range.fraction(0)
@@ -205,7 +220,7 @@ fn (mut app App) draw_chart(c &Ctl, inherited_fg int, inherited_bg int) {
 	// Clip plotting separately so data never overwrites titles, ticks or legend.
 	clip := s.set_clip(plot)
 	for i, series in plot_data.series {
-		color := chart_color(series, i, c.disabled, app.theme.dim)
+		color := chart_color(series, i, disabled, axis_color)
 		mut previous := false
 		mut px, mut pv := 0, f64(0)
 		for index, value in series.values {
@@ -242,7 +257,7 @@ fn (mut app App) draw_chart(c &Ctl, inherited_fg int, inherited_bg int) {
 	for i in 0 .. count {
 		if plot_data.kind == .bars {
 			start, end := i * plot.h / count, (i + 1) * plot.h / count
-			if end > start { s.aligned_text(c.x, plot.y + (start + end - 1) / 2, gutter, plot_data.category_label(i), .right, fg, bg, 0) }
+			if end > start { s.aligned_text(area.x, plot.y + (start + end - 1) / 2, gutter, plot_data.category_label(i), .right, fg, bg, 0) }
 		} else {
 			start, end := i * plot.w / count, (i + 1) * plot.w / count
 			tick_text := plot_data.category_label(i)

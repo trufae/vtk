@@ -6,6 +6,9 @@ splits, groups or tabs. Charts honor clipping, padding, themes and Serial/ASCII
 rendering. Available cells determine how much detail fits. Small charts may
 omit labels and narrow series.
 
+For a chart inside a custom canvas, use `screen.draw_chart(area, &chart)`.
+It uses the same chart data and drawing code as the chart widget.
+
 ```v
 mut plot := vtk.chart(vtk.Chart{
     kind: .columns // .bars for horizontal bars; .lines for connected points
