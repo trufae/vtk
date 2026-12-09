@@ -11,13 +11,15 @@ make build/spreadsheet
 v -d vtk_snapshot -o build/spreadsheet-preview run app/spread.v --chart
 ```
 
-The initial workbook has a Budget sheet with working formulas and a Notes sheet.
-New sheets start at 40 rows × 12 columns. CSV imports grow to fit, up to 1000 rows
+The app opens a blank workbook. Choose Help → Open example workbook for Budget
+and Notes sheets with working formulas. New sheets start at 40 rows × 12 columns.
+CSV imports grow to fit, up to 1000 rows
 and 100 columns. The formula bar shows the active cell's original text; the grid
-shows its calculated value. F2, Enter, or typing opens an editor; Escape cancels.
+shows its calculated value. Enter an address such as `B2` or `A1:D4` in the
+address box to navigate. F2 or Enter edits the cell in place, and typing replaces
+its content. Enter and Tab commit and move. Escape cancels.
 
-Use the Rows / Columns / Cells / No selection selector to change selection mode.
-Multiple enables ranges. Drag or Shift-click / Shift-arrows to extend a selection;
+Use the View menu to change selection mode. Drag or Shift-click / Shift-arrows to extend a selection;
 Ctrl-A selects all. Tab / Shift-Tab moves between cells; F6 leaves the grid for
 the toolbar. Ctrl-C copies selected cells as TSV. Ctrl-V or bracketed paste applies
 one validated edit batch, and Delete clears the selection. The Edit menu also
@@ -63,7 +65,8 @@ View ordering and column widths reset on reopen. Sheet tab order, raw cell value
 formulas and chosen background colors are saved in the `.vtksheet` JSON workbook.
 The File menu imports CSV as a new sheet and exports the current sheet's raw
 values/formulas in source order. Ctrl-S saves, Ctrl-Shift-S saves as, Ctrl-O opens,
-Ctrl-N adds a sheet, and Ctrl-Q quits with an unsaved-change check.
+Ctrl-N creates a workbook, Ctrl-Shift-N adds a sheet, Ctrl+/ finds commands,
+and Ctrl-Q quits with an unsaved-change check.
 
 The model, formulas and UI are separate files. The UI uses `table.edit` for atomic
 batches, `table.edit_value` for raw text, `table.compare` for precise numeric

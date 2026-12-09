@@ -31,12 +31,14 @@ pub fn (app &App) clipboard_data[T]() ?&T {
 pub fn (mut app App) copy_focus() bool {
 	c := app.focus or { return false }
 	if !app.can_access(c) || !c.visible() { return false }
-	if c.kind in [.entry, .multiline, .markdown] && !c.secret {
-		a, b := c.selection()
+	editor := if draft := c.table.draft { draft } else { c }
+	if editor.kind in [.entry, .multiline, .markdown] && !editor.secret {
+		a, b := editor.selection()
 		if b > a {
-			app.clipboard_set(c.text()[a..b])
+			app.clipboard_set(editor.text()[a..b])
 			return true
 		}
+		return false
 	}
 	if c.kind == .table && c.table.copyable && c.table_selection().x >= 0 {
 		app.clipboard_set(c.table_selection_text())

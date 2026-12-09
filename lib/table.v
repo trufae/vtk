@@ -66,6 +66,7 @@ pub mut:
 	row_numbers bool
 	grid_lines bool
 	editable bool
+	inline_edit bool
 	pasteable bool
 	copyable bool = true
 	tab_navigation bool
@@ -95,6 +96,9 @@ mut:
 	drag_full_rows bool
 	last_boundary int = -1
 	last_click_at i64
+	draft ?&Ctl
+	draft_row int
+	draft_column int
 }
 
 pub fn (mut c Ctl) table_set_cell_style(row int, column int, style TableCellStyle) bool {

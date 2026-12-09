@@ -314,6 +314,9 @@ pub fn (mut app App) dispatch(e Event) {
 			if app.stop_after_keyfn(mut c, e) { return }
 			if c.kind == .terminal {
 				c.terminal_paste(e.text)
+			} else if mut draft := c.table.draft {
+				draft.replace_selection(e.text)
+				c.invalidate_paint()
 			} else if c.kind == .table && c.table.pasteable {
 				c.table_paste(e.text) or { app.notify(err.msg(), 3000) }
 			} else if c.kind in [.entry, .multiline, .markdown] {
@@ -479,7 +482,7 @@ fn (app &App) accepts_input_from(c &Ctl, window ?&Ctl) bool {
 }
 
 fn (mut app App) widget_key(mut c Ctl, event Event) bool {
-	e := if (app.vim_mode || c.vim.enabled) && !event.ctrl && !event.alt
+	e := if (app.vim_mode || c.vim.enabled) && c.table.draft == none && !event.ctrl && !event.alt
 		&& c.kind in [.radio, .tabs, .table, .tree] && event.key in [int(`j`), int(`k`)] {
 		Event{ ...event, key: if event.key == `j` { int(Key.down) } else { int(Key.up) } }
 	} else {

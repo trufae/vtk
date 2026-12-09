@@ -212,6 +212,12 @@ fn load_book(path string) !Book {
 	return book
 }
 
+fn blank_book() Book {
+	mut book := Book{sheets: [new_sheet(1, 'Sheet 1', 40, 12)]}
+	book.saved = book.snapshot()
+	return book
+}
+
 fn demo_book() Book {
 	mut budget := new_sheet(1, 'Budget', 40, 12)
 	rows := [

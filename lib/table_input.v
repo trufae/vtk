@@ -30,6 +30,10 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 	}
 	if e.button != .left || !e.pressed || e.motion { return false }
 	if c.scrollbar && e.x == c.x + c.w - 1 { return false }
+	if c.table_editing() {
+		c.table_finish_edit(true) or { app.notify(err.msg(), 3000); return true }
+		if c.destroyed || !same_app(c.root().app, &app) || !c.visible() { return true }
+	}
 	app.set_focus(&c)
 	c.table.drag, c.table.drag_moved = .none, false
 	c.table.drag_full_rows = false
@@ -138,6 +142,21 @@ fn (mut c Ctl) table_drag(e Event, mut app App) {
 }
 
 fn (mut c Ctl) table_key(e Event, mut app App) bool {
+	if mut draft := c.table.draft {
+		match e.key {
+			int(Key.escape) { c.table_finish_edit(false) or {}; return true }
+			int(Key.enter), int(Key.tab) {
+				c.table_finish_edit(true) or { app.notify(err.msg(), 3000); return true }
+				if c.destroyed || !same_app(c.root().app, &app) || !c.visible() { return true }
+				c.table_key(Event{...e, key: if e.key == int(Key.enter) {
+					if e.shift { int(Key.up) } else { int(Key.down) }
+				} else { int(Key.tab) }, shift: e.shift && e.key == int(Key.tab)}, mut app)
+			}
+			else { if !draft.editor_key(e, mut app) { return false } }
+		}
+		c.invalidate_paint()
+		return true
+	}
 	c.table_sync()
 	if e.key == int(Key.f6) { app.focus_next(e.shift); return true }
 	if e.ctrl && lower_key(e.key) == `v` && c.table.pasteable {
@@ -152,7 +171,7 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 	}
 	if e.ctrl && lower_key(e.key) == `a` && c.table.multi_select { c.table_select(0, 0, c.kids.len - 1, c.row_count - 1); return true }
 	if e.key in [int(Key.f2), int(Key.enter)] && c.table.editable && !c.is_readonly() {
-		c.table_edit_dialog(none, mut app)
+		c.table_edit_cell(none, mut app)
 		return true
 	}
 	if e.key == int(Key.enter) {
@@ -169,7 +188,7 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 		return true
 	}
 	if !e.ctrl && !e.alt && e.key >= 32 && e.key <= 0x10ffff && c.table.editable && !c.is_readonly() {
-		c.table_edit_dialog(rune(e.key).str(), mut app)
+		c.table_edit_cell(if e.text != '' { e.text } else { rune(e.key).str() }, mut app)
 		return true
 	}
 	if e.key == int(Key.tab) {
@@ -223,12 +242,36 @@ fn table_editor_accept(mut button Ctl, mut app App) {
 
 pub fn (mut c Ctl) table_begin_edit() {
 	mut app := c.root().app or { return }
-	c.table_edit_dialog(none, mut app)
+	c.table_edit_cell(none, mut app)
 }
 
-fn (mut c Ctl) table_edit_dialog(initial ?string, mut app App) {
+pub fn (c &Ctl) table_editing() bool { return c.table.draft != none }
+
+// Commit through the same validated batch path as paste. On rejection keep the draft.
+pub fn (mut c Ctl) table_finish_edit(commit bool) ! {
+	draft := c.table.draft or { return }
+	c.table.draft = none
+	if commit {
+		c.table_apply([TableCellEdit{row: c.table.draft_row, column: c.table.draft_column, value: draft.text()}]) or {
+			if !c.destroyed && c.table.draft == none { c.table.draft = draft }
+			return err
+		}
+	}
+	c.invalidate_paint()
+}
+
+fn (mut c Ctl) table_edit_cell(initial ?string, mut app App) {
 	if c.value < 0 || c.value >= c.row_count || c.table.column < 0 || c.table.column >= c.kids.len || !c.table.editable || c.table.selection == .none || c.is_readonly() || c.destroyed { return }
 	if !c.table_options(c.table.column).editable { app.notify('Column is read only', 2000); return }
+	if c.table.inline_edit {
+		if c.table.draft != none { return }
+		c.table.draft_row, c.table.draft_column = c.value, c.table.column
+		c.table.draft = entry(initial or { c.table_edit_text(c.value, c.table.column) }, 0)
+		c.scroll_hold, c.table.left_hold = false, false
+		app.set_focus(&c)
+		c.invalidate()
+		return
+	}
 	row, header := c.value, c.kids[c.table.column]
 	mut body := box(true)
 	mut input := entry(initial or { c.table_edit_text(row, c.table.column) }, 0)

@@ -23,14 +23,12 @@ fn test_spreadsheet_uses_table_api_for_ranges_paste_sort_edit_and_undo() ! {
 	assert current.sheet.display(1, 3) == '20'
 	grid.table_sort(1, .descending)
 	assert grid.get_value() == 1 && grid.table_cell(grid.get_value(), 0) == 'Notebook'
-	app.after(0, fn (mut app vtk.App) {
-		mut input := app.focused_ctl() or { panic('missing editor') }
-		assert input.kind == .entry
-		input.set_text('=2+3')
-		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
-	})
-	grid.table_begin_edit()
+	app.dispatch(vtk.Event{key: `=`})
+	assert grid.table_editing() && app.window_list().len == 1
+	app.dispatch(vtk.Event{kind: .paste, text: '2+3'})
+	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	assert current.sheet.raw(1, 1) == '=2+3' && current.sheet.display(1, 1) == '5'
+	assert !grid.table_editing()
 	app.redraw()
 	assert app.snapshot().contains('Notebook')
 }
@@ -49,9 +47,26 @@ fn test_sheet_tabs_reorder_models_and_selection_modes_are_configurable() {
 	assert view.tabs.get_value() == 1
 	mut current := view.current() or { panic('missing sheet') }
 	assert current.sheet.data.name == 'Budget'
-	for mode in 0 .. 4 {
-		view.mode.set_value(mode, notify: false)
-		configure_selection(mut view.mode, mut app)
-		assert int(current.grid.table.selection) == [1, 2, 3, 0][mode]
+	for i, action in [SheetAction.select_rows, .select_columns, .select_cells] {
+		view.action(action, mut app)
+		assert int(current.grid.table.selection) == i + 1
 	}
+}
+
+fn test_blank_book_address_range_and_inline_cancel() {
+	mut app := vtk.new_app()
+	app.desktop = false
+	defer { app.fini() }
+	mut view := create_view(mut app, blank_book())
+	mut current := view.current() or { panic('missing sheet') }
+	app.redraw()
+	assert !app.snapshot().contains('Multiple') && !app.snapshot().contains('Notebook')
+	view.address.set_text('B2:C3')
+	select_address(mut view.address, mut app)
+	assert current.grid.table_selection() == vtk.TableRange{x: 1, y: 1, x2: 2, y2: 2}
+	app.dispatch(vtk.Event{key: `x`})
+	app.dispatch(vtk.Event{key: int(vtk.Key.escape)})
+	assert !current.grid.table_editing()
+	assert current.sheet.raw(2, 2) == ''
+	assert !view.book.dirty()
 }

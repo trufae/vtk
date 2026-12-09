@@ -117,6 +117,15 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 		}
 	}
 	app.screen.restore_clip(clip)
+	if mut draft := c.table.draft {
+		r := c.table_cell_rect(c.table.draft_row, c.table.draft_column)
+		x := max(body.x, r.x)
+		width := min(body.x + body.w, r.x + r.w - 1) - x
+		if width > 0 && r.y > c.y && r.y < c.y + c.h {
+			draft.layout(Rect{x, r.y, width, 1})
+			app.draw_editor(mut draft, active)
+		}
+	}
 	if c.table_gutter() > 0 {
 		app.screen.fill(Rect{c.x, c.y, c.table_gutter(), c.h}, ` `, t.dim, bg)
 		for y in first .. last {

@@ -16,7 +16,11 @@ pub const app_info = vtk.AppInfo{
 
 const recent_scope = 'sheets'
 
-enum SheetAction { new_sheet open save save_as import_csv export_csv quit edit apply copy paste undo redo ascending descending reset color clear_color chart help about }
+enum SheetAction {
+	new_book demo new_sheet open save save_as import_csv export_csv quit edit
+	apply copy paste undo redo ascending descending reset color clear_color
+	chart commands format select_cells select_rows select_columns help about
+}
 
 @[heap]
 struct BookView {
@@ -27,8 +31,7 @@ mut:
 	formula &vtk.Ctl
 	address &vtk.Ctl
 	status &vtk.Ctl
-	mode &vtk.Ctl
-	multiple &vtk.Ctl
+	format_menu &vtk.Ctl
 	modified bool
 }
 
@@ -59,9 +62,9 @@ fn sheet_edit(mut c vtk.Ctl, edits []vtk.TableCellEdit) ! {
 fn sheet_style(c &vtk.Ctl, row int, column int) vtk.TableCellStyle {
 	mut context := c.context[SheetView]() or { return vtk.TableCellStyle{} }
 	if style := context.sheet.data.styles[address(row, column)] { return style }
-	if row == 0 { return vtk.TableCellStyle{fg: vtk.white, bg: vtk.blue, attr: vtk.bold} }
+	if row == 0 && context.sheet.raw(row, column) != '' { return vtk.TableCellStyle{attr: vtk.bold} }
 	if context.sheet.raw(row, column).starts_with('=') {
-		return vtk.TableCellStyle{fg: if context.sheet.display(row, column).starts_with('#') { vtk.red } else { vtk.cyan }}
+		if context.sheet.display(row, column).starts_with('#') { return vtk.TableCellStyle{fg: vtk.red, attr: vtk.bold} }
 	}
 	return vtk.TableCellStyle{}
 }
@@ -93,10 +96,32 @@ fn (mut view BookView) update() {
 	if range.x >= 0 {
 		view.address.set_text(address(grid.get_value(), grid.table_selected_column()))
 		view.formula.set_text(current.sheet.raw(grid.get_value(), grid.table_selected_column()))
-	} else { view.address.set_text('—'); view.formula.set_text('') }
-	view.status.set_text(if range.x < 0 { 'No selection' } else {
-		'${range.x2 - range.x + 1} columns × ${range.y2 - range.y + 1} rows · F2 edit · Ctrl-click header: sort · Alt-drag row number: move'
-	})
+	} else { view.address.set_text(''); view.formula.set_text('') }
+	view.status.set_text(current.selection_summary(range))
+}
+
+fn (mut current SheetView) selection_summary(range vtk.TableRange) string {
+	if range.x < 0 { return 'No selection' }
+	if range.x == range.x2 && range.y == range.y2 { return 'F2 Edit   Ctrl+/ Commands' }
+	mut count, mut numeric := 0, 0
+	mut sum := f64(0)
+	mut visiting := map[string]bool{}
+	for y in range.y .. range.y2 + 1 {
+		row := current.grid.table_row_at(y)
+		for x in range.x .. range.x2 + 1 {
+			column := current.grid.table_column_at(x)
+			if current.sheet.raw(row, column).trim_space() == '' { continue }
+			count++
+			value := current.sheet.number(row, column, mut visiting) or { continue }
+			if math.is_nan(value) || math.is_inf(value, 0) { continue }
+			numeric++
+			sum += value
+		}
+	}
+	size := '${range.y2 - range.y + 1} × ${range.x2 - range.x + 1}   Count ${count}'
+	return if numeric == 0 { size } else {
+		'${size}   Sum ${display_number(sum)}   Average ${display_number(sum / numeric)}'
+	}
 }
 
 fn sheet_selected(mut c vtk.Ctl, mut _ vtk.App) {
@@ -122,19 +147,32 @@ fn sheet_tab_moved(mut c vtk.Ctl, from int, to int, mut _ vtk.App) {
 	view.update()
 }
 
-fn configure_selection(mut c vtk.Ctl, mut app vtk.App) {
+fn formula_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
+	mut view := c.context[BookView]() or { return false }
+	if event.key == int(vtk.Key.escape) {
+		view.update()
+		if current := view.current() { app.set_focus(current.grid) }
+		return true
+	}
+	if event.ctrl && event.key in [int(`z`), int(`y`)] { return false }
+	return view.key(event, mut app)
+}
+
+fn select_address(mut c vtk.Ctl, mut app vtk.App) {
 	mut view := c.context[BookView]() or { return }
 	mut current := view.current() or { return }
-	current.grid.table.selection = match view.mode.get_value() { 0 { .rows } 1 { .columns } 2 { .cells } else { .none } }
-	current.grid.table.multi_select = view.multiple.get_value() != 0
-	if current.grid.row_count > 0 {
-		x := math.max(0, current.grid.table_view_column(current.grid.table_selected_column()))
-		y := math.max(0, current.grid.table_view_row(current.grid.get_value()))
-		current.grid.table_select(x, y, x, y)
+	parts := c.text().split(':')
+	if parts.len < 1 || parts.len > 2 { app.notify('Enter a cell or range like A1:C5', 2500); return }
+	first_row, first_column := cell_address(parts[0]) or { app.notify('Invalid cell address', 2500); return }
+	last_row, last_column := cell_address(parts.last()) or { app.notify('Invalid cell address', 2500); return }
+	mut grid := current.grid
+	if !grid.table_select(grid.table_view_column(first_column), grid.table_view_row(first_row),
+		grid.table_view_column(last_column), grid.table_view_row(last_row)) {
+		app.notify('Address is outside the visible sheet', 2500)
+		return
 	}
-	current.grid.invalidate()
 	view.update()
-	app.set_focus(current.grid)
+	app.set_focus(grid)
 }
 
 fn book_action(mut c vtk.Ctl, mut app vtk.App) {
@@ -150,6 +188,7 @@ fn book_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 
 fn sheet_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 	mut context := c.context[SheetView]() or { return false }
+	if c.table_editing() && event.ctrl && event.key in [int(`z`), int(`y`)] { return false }
 	return context.view.key(event, mut app)
 }
 
@@ -158,7 +197,8 @@ fn (mut view BookView) key(event vtk.Event, mut app vtk.App) bool {
 	action := match event.key {
 		`s` { if event.shift { SheetAction.save_as } else { SheetAction.save } }
 		`o` { SheetAction.open }
-		`n` { SheetAction.new_sheet }
+		`n` { if event.shift { SheetAction.new_sheet } else { SheetAction.new_book } }
+		`/` { SheetAction.commands }
 		`q` { SheetAction.quit }
 		`z` { if event.shift { SheetAction.redo } else { SheetAction.undo } }
 		`y` { SheetAction.redo }
@@ -169,7 +209,12 @@ fn (mut view BookView) key(event vtk.Event, mut app vtk.App) bool {
 }
 
 fn book_closing(mut c vtk.Ctl, mut app vtk.App) bool {
-	view := c.context[BookView]() or { return true }
+	mut view := c.context[BookView]() or { return true }
+	for page in view.tabs.children() {
+		if mut context := page.context[SheetView]() {
+			context.grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return false }
+		}
+	}
 	if view.book.dirty() && !app.confirm_for(&c, 'Unsaved workbook', 'Discard unsaved changes and quit?') { return false }
 	return true
 }
@@ -186,6 +231,7 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table.row_numbers = true
 	grid.table.grid_lines = true
 	grid.table.editable = true
+	grid.table.inline_edit = true
 	grid.table.pasteable = true
 	grid.table.tab_navigation = true
 	grid.table.edit = sheet_edit
@@ -243,7 +289,14 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 	}
 	mut current := view.current() or { return }
 	mut grid := current.grid
+	if action != .edit {
+		grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return }
+	}
 	match action {
+		.new_book, .demo {
+			if view.book.dirty() && !app.confirm_for(view.window, 'Unsaved workbook', 'Discard changes and start another workbook?') { return }
+			view.replace_book(if action == .demo { demo_book() } else { blank_book() }, mut app)
+		}
 		.new_sheet {
 			name := app.prompt_for(view.window, 'New sheet', 'Sheet name:', 'Sheet ${view.book.sheets.len + 1}') or { return }
 			if name.trim_space() == '' { return }
@@ -278,6 +331,20 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		}
 		.quit { app.close(mut view.window); return }
 		.edit { grid.table_begin_edit() }
+		.commands { view.choose_command(mut app) }
+		.format {
+			r := view.format_menu.parent_ctl() or { return }
+			app.open_menu(view.format_menu, r.rect().x, r.rect().y + 1)
+			return
+		}
+		.select_cells, .select_rows, .select_columns {
+			grid.table.selection = match action {
+				.select_rows { .rows }
+				.select_columns { .columns }
+				else { .cells }
+			}
+			grid.invalidate()
+		}
 		.apply {
 			if grid.table_selection().x < 0 { app.notify('Select a cell first', 1500); return }
 			grid.table_apply([vtk.TableCellEdit{row: grid.get_value(), column: grid.table_selected_column(), value: view.formula.text()}]) or { app.notify(err.msg(), 3000) }
@@ -305,7 +372,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			current.sheet.record(changes)
 			grid.invalidate()
 		}
-		.help { app.msgbox_for(view.window, 'VTK Sheets', 'Select Rows, Columns or Cells in the toolbar. Enable Multiple for ranges.\nDrag cells or Shift-click / Shift-arrows to extend. Ctrl-A selects all.\nCtrl-C copies TSV. Ctrl-V pastes one validated batch. Delete clears.\nEnter / F2 edits raw cell text; Escape cancels. Tab / Shift-Tab moves cells.\nCtrl-click column headers cycles ascending / descending / source order.\nDrag headers to reorder; drag boundaries to resize; double-click to fit.\nAlt-drag row numbers to move rows. Drag sheet tabs to reorder sheets.\nFormulas: arithmetic, A1 references, SUM/AVG/MIN/MAX/COUNT and ranges.\nReferences use source cell addresses, which stay fixed when sorting views.\nCtrl-S save, Ctrl-O open, Ctrl-N new sheet, Ctrl-Z/Y undo/redo, Ctrl-Q quit.') }
+		.help { app.msgbox_for(view.window, 'VTK Sheets', 'Type to replace a cell or press F2 to edit it. Enter or Tab commits; Escape cancels.\nDrag to select a range. Click row or column headers to select them.\nEnter A1 or A1:C5 in the address box to jump to a range.\nCtrl+/ finds commands. Ctrl-S saves. Ctrl-O opens. Ctrl-N starts a new workbook.\nCtrl-click a column header to sort. Drag a boundary to resize; double-click to fit.') }
 	}
 	if action in [.new_sheet, .import_csv, .undo, .redo, .color, .clear_color] { view.modified = view.book.dirty() }
 	view.update()
@@ -316,59 +383,54 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	width, height := app.size()
 	mut window := app.window('VTK Sheets', width, height - 1, application_id: 'vtk.spread')
 	mut body := vtk.box(true)
-	mut toolbar := vtk.flow()
+	mut toolbar := vtk.toolbar()
 	mut tabs := vtk.tabs()
 	tabs.reorderable = true
+	tabs.set_tab_style(.button)
 	mut formula_row := vtk.box(false)
-	mut address_label := vtk.label('A1')
-	address_label.min_w = 6
+	mut address_label := vtk.entry('A1', 17)
+	address_label.expand = false
+	address_label.max_w = 13
+	address_label.set_tooltip('Go to a cell or range')
+	mut fx := vtk.label('ƒx')
 	mut formula := vtk.entry('', 0)
 	formula.expand = true
-	mut apply := vtk.button('Apply')
 	mut status := vtk.statusbar('')
-	mut mode := vtk.combo()
-	for name in ['Rows', 'Columns', 'Cells', 'No selection'] { mode.add_item(name) }
-	mode.set_value(2)
-	mut multiple := vtk.checkbox('Multiple', true)
-	mut view := &BookView{book: book, window: window, tabs: tabs, formula: formula, address: address_label, status: status, mode: mode, multiple: multiple, modified: book.dirty()}
+	mut format_menu := vtk.context_menu()
+	mut view := &BookView{book: book, window: window, tabs: tabs, formula: formula, address: address_label, status: status, format_menu: format_menu, modified: book.dirty()}
 	window.set_context(view)
 	window.closing, window.keyfn = book_closing, book_key
 	tabs.set_context(view)
 	tabs.changed, tabs.reordered = sheet_tab_changed, sheet_tab_moved
 	formula.set_context(view)
-	formula.submit, formula.keyfn = book_action, book_key
+	formula.submit, formula.keyfn = book_action, formula_key
 	formula.data = i64(SheetAction.apply)
-	apply.set_context(view)
-	apply.changed, apply.data = book_action, i64(SheetAction.apply)
-	mode.set_context(view)
-	mode.changed = configure_selection
-	multiple.set_context(view)
-	multiple.changed = configure_selection
+	address_label.set_context(view)
+	address_label.submit, address_label.keyfn = select_address, formula_key
 	for title, actions in {
-		'File': [SheetAction.new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
-		'Edit': [SheetAction.edit, .copy, .paste, .undo, .redo, .color, .clear_color]
-		'Data': [SheetAction.ascending, .descending, .reset, .chart, .help]
+		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
+		'Edit': [SheetAction.edit, .copy, .paste, .undo, .redo]
+		'Data': [SheetAction.ascending, .descending, .reset, .chart]
+		'View': [SheetAction.select_cells, .select_rows, .select_columns]
+		'Help': [SheetAction.commands, .help, .demo, .about]
 	} {
 		mut menu := window.add_menu(title)
 		for action in actions {
-			mut item := menu.menu_item(action.str().replace('_', ' '), book_action)
-			item.set_context(view)
-			item.data = i64(action)
+			view.add_command(mut menu, action)
 			if action == .open { menu.add_recent_files(recent_scope, open_recent_workbook) }
 		}
 	}
-	mut help := window.add_menu('Help')
-	mut about := help.menu_item('About', book_action)
-	about.set_context(view)
-	about.data = i64(SheetAction.about)
-	for title, action in {'Undo': SheetAction.undo, 'Redo': .redo, 'Sort ↑': .ascending, 'Sort ↓': .descending, 'Edit': .edit, 'Color': .color, 'Chart': .chart, 'Help': .help} {
-		mut button := vtk.button(title)
+	view.add_command(mut format_menu, .color)
+	view.add_command(mut format_menu, .clear_color)
+	for title, action in {'Undo': SheetAction.undo, 'Redo': .redo, 'Format': .format, 'Chart': .chart, 'Commands': .commands, '+ Sheet': .new_sheet} {
+		mut button := vtk.toolbutton(title)
+		if action == .format { button.set_menu(mut format_menu) }
+		button.set_tooltip(action.caption())
 		button.set_context(view)
 		button.changed, button.data = book_action, i64(action)
 		toolbar.add(mut button)
 	}
-	toolbar.add(mut mode); toolbar.add(mut multiple)
-	formula_row.add(mut address_label); formula_row.add(mut formula); formula_row.add(mut apply)
+	formula_row.add(mut address_label); formula_row.add(mut fx); formula_row.add(mut formula)
 	body.add(mut toolbar); body.add(mut formula_row); body.add(mut tabs); body.add(mut status)
 	window.add(mut body)
 	for sheet in view.book.sheets { view.add_sheet(sheet) }
@@ -380,7 +442,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 }
 
 pub fn launch(mut app vtk.App) {
-	_ := create_view(mut app, demo_book())
+	_ := create_view(mut app, blank_book())
 }
 
 pub fn open_file(mut app vtk.App, path string) {
@@ -394,7 +456,7 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 }
 
 fn book_for_request(request common.LaunchRequest) !Book {
-	path := request.first_path() or { return demo_book() }
+	path := request.first_path() or { return if '--chart' in request.args { demo_book() } else { blank_book() } }
 	return load_book(path)!
 }
 
