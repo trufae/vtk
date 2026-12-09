@@ -122,6 +122,18 @@ typedef bool (*vtk_close_callback)(vtk_control *window, void *userdata);
 typedef void (*vtk_destroy_callback)(void *userdata);
 typedef void (*vtk_timer_callback)(void *userdata);
 
+typedef void (*vtk_bar_widget_click_callback)(vtk_app *app, const vtk_event *event, void *userdata);
+typedef void (*vtk_bar_widget_configure_callback)(vtk_app *app, vtk_control *settings, void *userdata);
+
+typedef struct vtk_bar_widget_options {
+    const char *label;
+    const char *text;
+    bool default_disabled;
+    vtk_bar_widget_click_callback on_click;
+    vtk_bar_widget_configure_callback on_configure;
+    void *userdata;
+} vtk_bar_widget_options;
+
 /* Export vtk_plugin_open_v1 with this signature for VTK Desktop.
  * The desktop owns app and drives the event loop. The app handle remains
  * valid until desktop shutdown. argv and directory are valid for this call.
@@ -177,6 +189,18 @@ void vtk_app_set_focus(vtk_app *app, const vtk_control *control);
  * Cancel the timer before releasing its userdata. */
 int32_t vtk_app_every(vtk_app *app, int32_t interval_ms, vtk_timer_callback callback, void *userdata);
 void vtk_app_cancel_timer(vtk_app *app, int32_t id);
+/* Copies id, label and text. Keep userdata valid until unregistration or app
+ * shutdown. The click event and Settings owner are borrowed for the callback. */
+bool vtk_app_register_bar_widget(vtk_app *app, const char *id, const vtk_bar_widget_options *options);
+bool vtk_app_unregister_bar_widget(vtk_app *app, const char *id);
+/* An empty string or NULL temporarily hides the widget's display. */
+bool vtk_app_set_bar_widget_text(vtk_app *app, const char *id, const char *text);
+/* Returns false for an unknown ID. Pass NULL to check registration alone. */
+bool vtk_app_bar_widget_enabled(const vtk_app *app, const char *id, bool *enabled);
+bool vtk_app_set_bar_widget_enabled(vtk_app *app, const char *id, bool enabled);
+/* Replaces the click callback and its userdata. NULL clears the callback. */
+bool vtk_app_set_bar_widget_click(vtk_app *app, const char *id,
+    vtk_bar_widget_click_callback callback, void *userdata);
 void vtk_window_maximize(vtk_app *app, vtk_control *window);
 bool vtk_window_set_fullscreen(vtk_app *app, vtk_control *window, bool enabled);
 /* Return true to close the window. NULL clears the callback. */

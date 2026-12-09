@@ -143,6 +143,30 @@ plugin suffix for the platform. For animation, use `vtk_app_every` to schedule
 callbacks on the app thread and cancel the timer with `vtk_app_cancel_timer`
 when its owner is destroyed.
 
+### Register a desktop bar widget
+
+Register widgets with the desktop's supplied app handle. The ID should be
+stable across launches and contain only ASCII letters, digits, dots, hyphens,
+or underscores. The label appears in **Start → Settings → Bar widgets**.
+
+```c
+const vtk_bar_widget_options battery = {
+    .label = "Battery",
+    .text = "BAT 78%"
+};
+if (!vtk_app_register_bar_widget(app, "example.battery", &battery)) {
+    vtk_app_notify(app, "Could not register the battery widget", 3000);
+}
+```
+
+Update with `vtk_app_set_bar_widget_text` and remove with
+`vtk_app_unregister_bar_widget`. Save in Settings to keep visibility preferences
+across desktop sessions. Set `on_click` to receive mouse presses and
+`on_configure` to add a **Configure...** button. Pass the Settings control
+received by `on_configure` as the owner of any `vtk_dialog_*` calls. Keep
+callback data valid while its callbacks are registered. Cancel program timers
+before releasing the widget's userdata.
+
 ## Draw a canvas and handle input
 
 Use `vtk_control_on_keyboard` for key actions and focus changes. Its

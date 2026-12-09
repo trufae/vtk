@@ -149,7 +149,56 @@ static void test_canvas(void) {
 	assert(state.destroys == 2);
 }
 
+static void bar_click(vtk_app *app, const vtk_event *event, void *userdata) {
+	int *calls = userdata;
+	assert(event->kind == VTK_EVENT_MOUSE && event->pressed);
+	assert(event->button == VTK_MOUSE_RIGHT && event->x == 73 && event->y == 23);
+	assert(!vtk_app_free(app));
+	assert(vtk_app_set_bar_widget_text(app, "example.status", "Updated"));
+	++*calls;
+}
+
+static void test_bar_widget(void) {
+	vtk_app *app = vtk_app_new();
+	int clicks = 0;
+	char text[] = "Ready";
+	const vtk_bar_widget_options widget = {
+		.label = "Status",
+		.text = text,
+		.default_disabled = true,
+		.on_click = bar_click,
+		.userdata = &clicks,
+	};
+	assert(vtk_app_register_bar_widget(app, "example.status", &widget));
+	assert(!vtk_app_register_bar_widget(app, "example.status", &widget));
+	assert(!vtk_app_register_bar_widget(app, "missing-options", NULL));
+	text[0] = 'X';
+	bool enabled = true;
+	assert(vtk_app_bar_widget_enabled(app, "example.status", &enabled) && !enabled);
+	assert(vtk_app_set_bar_widget_enabled(app, "example.status", true));
+	assert(vtk_app_bar_widget_enabled(app, "example.status", &enabled) && enabled);
+	assert(vtk_app_init(app, true));
+	assert(vtk_app_window(app, "Widget SDK smoke test", 40, 8));
+	assert(vtk_app_step(app, 0));
+	char snapshot[8192];
+	assert(vtk_app_copy_snapshot(app, snapshot, sizeof(snapshot)) < sizeof(snapshot));
+	assert(strstr(snapshot, "Ready") != NULL);
+
+	const vtk_event press = {.kind = VTK_EVENT_MOUSE, .button = VTK_MOUSE_RIGHT,
+		.x = 73, .y = 23, .pressed = true};
+	vtk_app_dispatch(app, &press);
+	assert(clicks == 1);
+	assert(vtk_app_set_bar_widget_click(app, "example.status", NULL, NULL));
+	vtk_app_dispatch(app, &press);
+	assert(clicks == 1);
+	assert(vtk_app_unregister_bar_widget(app, "example.status"));
+	assert(!vtk_app_bar_widget_enabled(app, "example.status", NULL));
+	assert(!vtk_app_set_bar_widget_text(app, "example.status", "Removed"));
+	assert(vtk_app_free(app));
+}
+
 int main(void) {
+	test_bar_widget();
 	vtk_app *app = vtk_app_new();
 	vtk_app *other = vtk_app_new();
 	char title[] = "VTK";
