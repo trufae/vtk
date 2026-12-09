@@ -60,6 +60,8 @@ enum SlideAction {
 	edit_chart
 	shape_rect
 	shape_fillrect
+	shape_ellipse
+	shape_fill
 	background
 	shape_line
 	shape_circle
@@ -315,12 +317,12 @@ fn insert_image(mut deck Deck, mut app vtk.App) {
 
 fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 	geometry := match kind {
-		'rect', 'fillrect' { '58 22 36 42' }
+		'rect', 'fillrect', 'fillellipse' { '58 22 36 42' }
 		'line' { '15 75 85 75' }
 		else { '75 35 13' }
 	}
 	rgb := app.color_pick(deck.window, 'Shape color', 0x59adff) or { return }
-	fill := if kind == 'fillrect' { pick_fill_pattern(deck.window, rgb, mut app) or { return } } else { '' }
+	fill := if kind in ['fillrect', 'fillellipse'] { pick_fill_pattern(deck.window, rgb, mut app) or { return } } else { '' }
 	deck.add_object('${kind} ${geometry} #${rgb:06x}${fill}', mut app)
 }
 
@@ -551,6 +553,8 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.edit_chart { deck.edit_chart(mut app) }
 		.shape_rect { insert_shape(mut deck, 'rect', mut app) }
 		.shape_fillrect { insert_shape(mut deck, 'fillrect', mut app) }
+		.shape_ellipse { insert_shape(mut deck, 'fillellipse', mut app) }
+		.shape_fill { choose_shape_fill(mut deck, mut app) }
 		.background { choose_background(mut deck, mut app) }
 		.shape_line { insert_shape(mut deck, 'line', mut app) }
 		.shape_circle { insert_shape(mut deck, 'circle', mut app) }
@@ -709,6 +713,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	mut shapes := insert.add_menu('Shape')
 	menu_item(mut shapes, deck, 'Rectangle...', .shape_rect)
 	menu_item(mut shapes, deck, 'Filled rectangle...', .shape_fillrect)
+	menu_item(mut shapes, deck, 'Filled ellipse...', .shape_ellipse)
 	menu_item(mut shapes, deck, 'Line...', .shape_line)
 	menu_item(mut shapes, deck, 'Circle...', .shape_circle)
 	mut format := deck.window.add_menu('Format')
@@ -717,6 +722,8 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	menu_item(mut format, deck, 'Code', .code, shortcut: 'Ctrl-K')
 	menu_item(mut format, deck, 'Strikethrough', .strike)
 	menu_item(mut format, deck, 'Font...', .font)
+	format.menu_separator()
+	menu_item(mut format, deck, 'Shape fill...', .shape_fill)
 	mut slide_menu := deck.window.add_menu('Slide')
 	menu_item(mut slide_menu, deck, 'New slide...', .new_slide, shortcut: 'Ctrl-N')
 	menu_item(mut slide_menu, deck, 'Clone slide', .clone_slide)

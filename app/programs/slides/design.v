@@ -1,5 +1,6 @@
 module slides
 
+import math
 import vtk
 
 const background_prefix = '<!-- vtk:background '
@@ -25,34 +26,39 @@ fn slide_fill(pattern string, first int, second int) SlideFill {
 			'dots' { .dots }
 			else { .solid }
 		}
-		first: first
-		second: second
+		first:   first
+		second:  second
 	}
 }
 
 fn blend_rgb(first int, second int, row int, total int) int {
-	return vtk.color_rgb(
-		((first >> 16 & 255) * (total - row) + (second >> 16 & 255) * row) / total,
+	return vtk.color_rgb(((first >> 16 & 255) * (total - row) + (second >> 16 & 255) * row) / total,
 		((first >> 8 & 255) * (total - row) + (second >> 8 & 255) * row) / total,
 		((first & 255) * (total - row) + (second & 255) * row) / total)
 }
 
-fn draw_fill(mut screen vtk.Screen, area vtk.Rect, fill SlideFill) {
-	if fill.pattern == .solid {
+fn draw_fill(mut screen vtk.Screen, area vtk.Rect, fill SlideFill, ellipse bool) {
+	if !ellipse && fill.pattern == .solid {
 		screen.fill(area, ` `, fill.first, fill.first)
 		return
 	}
-	if fill.pattern == .gradient {
-		first, second := vtk.color_as_rgb(fill.first), vtk.color_as_rgb(fill.second)
-		for y in 0 .. area.h {
-			color := blend_rgb(first, second, y, if area.h > 1 { area.h - 1 } else { 1 })
-			screen.fill(vtk.Rect{area.x, area.y + y, area.w, 1}, ` `, color, color)
-		}
-		return
-	}
-	screen.fill(area, ` `, fill.first, fill.first)
+	first, second := vtk.color_as_rgb(fill.first), vtk.color_as_rgb(fill.second)
 	for y in 0 .. area.h {
-		for x in 0 .. area.w {
+		mut left, mut right := 0, area.w
+		if ellipse {
+			vertical := (2.0 * y + 1 - area.h) / area.h
+			half := int(math.ceil(math.sqrt(math.max(0.0, 1 - vertical * vertical)) * area.w / 2))
+			left = math.max(0, area.w / 2 - half)
+			right = math.min(area.w, area.w / 2 + half + area.w % 2)
+		}
+		color := if fill.pattern == .gradient {
+			blend_rgb(first, second, y, math.max(1, area.h - 1))
+		} else {
+			fill.first
+		}
+		screen.fill(vtk.Rect{area.x + left, area.y + y, right - left, 1}, ` `, color, color)
+		if fill.pattern !in [.checker, .dots] { continue }
+		for x in left .. right {
 			if fill.pattern == .checker && (x / 2 + y) % 2 == 1 {
 				screen.put(area.x + x, area.y + y, ` `, fill.second, fill.second, 0)
 			} else if fill.pattern == .dots && x % 3 == 1 && y % 2 == 0 {
@@ -105,10 +111,26 @@ fn accent_on(bg int) int {
 }
 
 fn pick_fill_pattern(owner &vtk.Ctl, rgb int, mut app vtk.App) ?string {
-	index := app.choice_for(owner, 'Rectangle fill', ['Solid', 'Gradient', 'Checker', 'Dots'], 2)
+	index := app.choice_for(owner, 'Shape fill', ['Solid', 'Gradient', 'Checker', 'Dots'], 2)
 	if index < 0 { return none }
 	if index == 0 { return '' }
 	second := app.color_pick(owner, 'Second fill color', rgb) or { return none }
 	name := ['solid', 'gradient', 'checker', 'dots'][index]
 	return ' ${name} #${second:06x}'
+}
+
+fn choose_shape_fill(mut deck Deck, mut app vtk.App) {
+	slide := deck.slides[deck.current] or { return }
+	fields := (slide.body.split('\n')[deck.selected_object] or { '' }).fields()
+	if fields.len < 5 || fields[0] !in ['rect', 'square', 'fillrect', 'fillellipse'] {
+		app.notify('Select a rectangle or filled ellipse on the slide', 2200)
+		return
+	}
+	kind := if fields[0] == 'fillellipse' { 'fillellipse' } else { 'fillrect' }
+	current := vtk.color_as_rgb(parse_color(fields[5] or { '' }, slide_accent()))
+	rgb := app.color_pick(deck.window, 'Fill color', current) or { return }
+	pattern := pick_fill_pattern(deck.window, rgb, mut app) or { return }
+	line := '${kind} ${fields[1..5].join(' ')} #${rgb:06x}${pattern}'
+	deck.replace_slide_body(replace_object_line(slide.body, deck.selected_object, line), mut app)
+	deck.focus_slide(mut app)
 }

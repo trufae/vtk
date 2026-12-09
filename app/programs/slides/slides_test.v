@@ -197,6 +197,11 @@ fn test_light_background_and_gradient_fill_render() {
 	assert cells[4 * 20 + 1].bg == vtk.color_rgb(255, 0, 0)
 	assert cells[7 * 20 + 1].bg == vtk.color_rgb(0, 0, 255)
 	assert screen.snapshot().contains('Cover')
+	screen.fill(vtk.Rect{0, 0, 20, 10}, ` `, vtk.white, vtk.black)
+	draw_fill(mut screen, vtk.Rect{0, 0, 20, 10}, slide_fill('gradient', vtk.red, vtk.blue), true)
+	filled := screen.cell_snapshot()
+	assert filled[0].bg == vtk.black
+	assert filled[10].bg == vtk.color_rgb(205, 0, 0)
 }
 
 fn test_two_column_template_renders_side_by_side() {

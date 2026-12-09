@@ -342,7 +342,7 @@ fn parse_shape(line string, area vtk.Rect, fallback int) ?Shape {
 		return none
 	}
 	mut color := fallback
-	if kind == 'rect' || kind == 'square' || kind == 'fillrect' {
+	if kind in ['rect', 'square', 'fillrect', 'fillellipse'] {
 		if fields.len < 5 {
 			return none
 		}
@@ -410,11 +410,11 @@ fn draw_shapes(mut screen vtk.Screen, text string, area vtk.Rect, bg int, option
 			'rect', 'square' {
 				screen.frame(r, false, shape.color, bg)
 			}
-			'fillrect' {
+			'fillrect', 'fillellipse' {
 				fields := line.fields()
 				pattern := fields[6] or { '' }
 				second := parse_color(fields[7] or { '' }, shape.color)
-				draw_fill(mut screen, r, slide_fill(pattern, shape.color, second))
+				draw_fill(mut screen, r, slide_fill(pattern, shape.color, second), shape.kind == 'fillellipse')
 			}
 			'line' {
 				glyph := if shape.b == shape.d {
