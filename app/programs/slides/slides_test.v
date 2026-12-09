@@ -239,6 +239,16 @@ fn test_drag_and_resize_objects_from_workspace() {
 	assert link.path == 'image (1).png'
 }
 
+fn test_chart_grid_serializes_to_editable_chart_block() {
+	cells := [['Category', 'Jan', 'Feb'], ['Revenue', '-4.5', '12'], ['Plan', '8', '9']]
+	block := chart_data_text('lines', 'Monthly results', cells) or { panic(err) }
+	charts := slide_charts('# Results\n\n${block}\n\nSource: planning grid')
+	assert charts.len == 1 && charts[0].first == 2
+	assert charts[0].data.kind == 'lines' && charts[0].data.title == 'Monthly results'
+	assert charts[0].data.labels == ['Jan', 'Feb']
+	assert charts[0].data.series[0] == [-4.5, 12.0]
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

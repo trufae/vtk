@@ -55,6 +55,7 @@ enum SlideAction {
 	chart_columns
 	chart_bars
 	chart_lines
+	edit_chart
 	shape_rect
 	shape_fillrect
 	background
@@ -310,11 +311,6 @@ fn insert_image(mut deck Deck, mut app vtk.App) {
 	deck.add_object('image 56 18 40 66 ![${alt}](${stored})', mut app)
 }
 
-fn insert_chart(mut deck Deck, kind string, mut app vtk.App) {
-	block := '```chart ${kind}|Chart title\n|A|B|C\nSeries 1|10|20|15\nSeries 2|8|14|18\n```'
-	insert_block(mut deck, block, mut app)
-}
-
 fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 	geometry := match kind {
 		'rect', 'fillrect' { '58 22 36 42' }
@@ -545,9 +541,10 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.strike { wrap_selection(mut deck, '~~', '~~', mut app) }
 		.font { choose_font(mut deck, mut app) }
 		.image { insert_image(mut deck, mut app) }
-		.chart_columns { insert_chart(mut deck, 'columns', mut app) }
-		.chart_bars { insert_chart(mut deck, 'bars', mut app) }
-		.chart_lines { insert_chart(mut deck, 'lines', mut app) }
+		.chart_columns { deck.insert_chart('columns', mut app) }
+		.chart_bars { deck.insert_chart('bars', mut app) }
+		.chart_lines { deck.insert_chart('lines', mut app) }
+		.edit_chart { deck.edit_chart(mut app) }
 		.shape_rect { insert_shape(mut deck, 'rect', mut app) }
 		.shape_fillrect { insert_shape(mut deck, 'fillrect', mut app) }
 		.background { choose_background(mut deck, mut app) }
@@ -701,6 +698,8 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	menu_item(mut charts, deck, 'Columns', .chart_columns)
 	menu_item(mut charts, deck, 'Bars', .chart_bars)
 	menu_item(mut charts, deck, 'Lines', .chart_lines)
+	charts.menu_separator()
+	menu_item(mut charts, deck, 'Edit chart data...', .edit_chart)
 	mut shapes := insert.add_menu('Shape')
 	menu_item(mut shapes, deck, 'Rectangle...', .shape_rect)
 	menu_item(mut shapes, deck, 'Filled rectangle...', .shape_fillrect)
