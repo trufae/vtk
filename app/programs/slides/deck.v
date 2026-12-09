@@ -60,6 +60,11 @@ mut:
 	images              ImageCache
 	presentation        ?&vtk.Ctl
 	presentation_index  int
+	presenter_view      bool
+	presenter_notes_top int
+	presentation_blank  bool
+	presentation_started i64
+	presentation_clock  int
 }
 
 fn prefs_file() string {

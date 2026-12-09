@@ -22,11 +22,15 @@ fn transition_label(transition SlideTransition) string {
 	return transition_names()[int(transition)]
 }
 
-fn present_slide(mut deck Deck, start int, mut app vtk.App) {
+fn present_slide(mut deck Deck, start int, presenter bool, mut app vtk.App) {
 	if deck.slides.len == 0 {
 		return
 	}
+	deck.stop_presentation(mut app)
 	deck.clear_transition(mut app)
+	deck.presenter_view = presenter
+	deck.presenter_notes_top = 0
+	deck.presentation_blank = false
 	deck.presentation_index = vtk.clamp(start, 0, deck.slides.len - 1)
 	width, height := app.size()
 	mut window := app.window('VTK Slides - presentation', width, height - 1, application_id: application_id)
@@ -34,32 +38,27 @@ fn present_slide(mut deck Deck, start int, mut app vtk.App) {
 	window.dismissable = true
 	window.set_context(&deck)
 	window.keyfn = presentation_key
-	window.closing = presentation_closing
+	window.destroy = presentation_destroy
 	mut canvas := vtk.canvas(width, height, paint_presentation)
 	canvas.expand = true
 	canvas.focusable = true
 	canvas.set_context(&deck)
 	canvas.keyfn = presentation_key
+	canvas.mousefn = presenter_pointer
 	window.add(mut canvas)
 	deck.presentation = window
-	app.maximize(mut window)
+	app.set_fullscreen(mut window, true)
+	deck.start_presenter_clock(mut app)
 	app.set_focus(canvas)
 	app.invalidate()
 }
 
-fn presentation_closing(mut w vtk.Ctl, mut app vtk.App) bool {
-	mut deck := w.context[Deck]() or { return true }
+fn presentation_destroy(mut w vtk.Ctl, mut app vtk.App) {
+	mut deck := w.context[Deck]() or { return }
+	if deck.presentation != ?&vtk.Ctl(&w) { return }
 	deck.clear_transition(mut app)
-	window := deck.presentation or {
-		deck.focus_slide(mut app)
-		return true
-	}
-	if window == &w {
-		deck.presentation = none
-
-	}
-	deck.focus_slide(mut app)
-	return true
+	deck.stop_presenter_clock(mut app)
+	deck.presentation = none
 }
 
 fn (deck &Deck) presentation_paint(index int) SlidePaint {
@@ -74,6 +73,14 @@ fn (deck &Deck) presentation_paint(index int) SlidePaint {
 
 fn paint_presentation(mut c vtk.Ctl, mut screen vtk.Screen) {
 	deck := c.context[Deck]() or { return }
+	if deck.presentation_blank {
+		screen.fill(c.rect(), ` `, vtk.white, vtk.black)
+		return
+	}
+	if deck.presenter_view {
+		paint_presenter(mut screen, c.rect(), deck)
+		return
+	}
 	area := fit_slide(c.rect())
 	screen.fill(c.rect(), ` `, slide_foreground(), slide_background())
 	clip := screen.set_clip(area)
@@ -204,7 +211,8 @@ fn (mut deck Deck) go_to(index int, mut app vtk.App) {
 	if target == deck.presentation_index {
 		return
 	}
-	if deck.transition == .none {
+	deck.presenter_notes_top = 0
+	if deck.transition == .none || deck.presenter_view {
 		deck.presentation_index = target
 		app.invalidate()
 	} else {
@@ -216,6 +224,23 @@ fn presentation_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut deck := c.context[Deck]() or { return false }
 	if e.key == int(vtk.Key.escape) || (e.key == `q` && !e.ctrl) {
 		deck.stop_presentation(mut app)
+		return true
+	}
+	if e.key == `p` && !e.ctrl && !e.alt {
+		deck.finish_transition(mut app)
+		deck.presenter_view = !deck.presenter_view
+		deck.presentation_blank = false
+		app.invalidate()
+		return true
+	}
+	if e.key == `b` && !e.ctrl && !e.alt {
+		deck.presentation_blank = !deck.presentation_blank
+		app.invalidate()
+		return true
+	}
+	if deck.presentation_blank {
+		deck.presentation_blank = false
+		app.invalidate()
 		return true
 	}
 	last := deck.slides.len - 1
@@ -248,9 +273,6 @@ fn presentation_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 
 fn (mut deck Deck) stop_presentation(mut app vtk.App) {
 	mut window := deck.presentation or { return }
-	deck.clear_transition(mut app)
-	deck.presentation = none
-
 	app.destroy_ctl(mut window)
 	deck.focus_slide(mut app)
 }

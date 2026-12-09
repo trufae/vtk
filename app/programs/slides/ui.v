@@ -46,6 +46,7 @@ enum SlideAction {
 	settings
 	present
 	present_start
+	presenter_view
 	bold
 	italic
 	code
@@ -449,7 +450,7 @@ fn slide_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		}
 	}
 	if e.key == int(vtk.Key.f5) {
-		deck.action(if e.shift { .present_start } else { .present }, mut app)
+		deck.action(if e.ctrl { .presenter_view } else if e.shift { .present_start } else { .present }, mut app)
 		return true
 	}
 	if e.key == int(vtk.Key.f9) {
@@ -533,8 +534,9 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.source { deck.toggle_editor(.source, mut app) }
 		.edit_text { deck.toggle_editor(.edit, mut app) }
 		.settings { settings_dialog(mut deck, mut app) }
-		.present { present_slide(mut deck, deck.current, mut app) }
-		.present_start { present_slide(mut deck, 0, mut app) }
+		.present { present_slide(mut deck, deck.current, false, mut app) }
+		.present_start { present_slide(mut deck, 0, false, mut app) }
+		.presenter_view { present_slide(mut deck, deck.current, true, mut app) }
 		.bold { wrap_selection(mut deck, '**', '**', mut app) }
 		.italic { wrap_selection(mut deck, '*', '*', mut app) }
 		.code { wrap_selection(mut deck, '`', '`', mut app) }
@@ -687,6 +689,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	menu_item(mut view, deck, 'Source / Slide', .source, shortcut: 'Ctrl-E')
 	view.menu_separator()
 	menu_item(mut view, deck, 'Present', .present, shortcut: 'F5')
+	menu_item(mut view, deck, 'Presenter view', .presenter_view, shortcut: 'Ctrl-F5')
 	mut insert := deck.window.add_menu('Insert')
 	insert_button.link = insert
 	menu_item(mut insert, deck, 'Image...', .image)

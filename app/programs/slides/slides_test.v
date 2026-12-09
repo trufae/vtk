@@ -249,6 +249,24 @@ fn test_chart_grid_serializes_to_editable_chart_block() {
 	assert charts[0].data.series[0] == [-4.5, 12.0]
 }
 
+fn test_presenter_view_keeps_notes_out_of_audience_view() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	deck.slides[0].notes = 'Private cue for the first slide.'
+	present_slide(mut deck, 0, true, mut app)
+	app.redraw()
+	assert app.snapshot().contains('00:00') && app.snapshot().contains('Next slide')
+	assert app.snapshot().contains('Private cue for the first slide.')
+	app.dispatch(vtk.Event{kind: .key, key: `p`})
+	app.redraw()
+	assert !app.snapshot().contains('Private cue')
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.escape)})
+	assert deck.presentation == none && deck.presentation_clock == 0
+	assert deck.canvas.has_focus()
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
