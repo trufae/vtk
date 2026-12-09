@@ -65,12 +65,21 @@ fn test_reader_filters_opens_and_jumps_within_the_same_window() ! {
 	os.mkdir(section)!
 	os.write_file(os.join_path(section, 'demo.1'), '.SH NAME\ndemo\n.SH EXAMPLES\nTry it.')!
 	os.write_file(os.join_path(section, 'other.1'), '.Sh NAME\nOther tool')!
+	os.mkdir(os.join_path(root, 'man3'))!
+	os.write_file(os.join_path(root, 'man3', 'demo.3'), '.SH NAME\nDemo library')!
 	mut app := vtk.new_app()
 	defer { app.fini() }
 	mut reader := open_reader(mut app, read_catalog([root]), '')
 	app.redraw()
 	assert reader.results.rect().x < reader.view.rect().x
+	assert reader.results.rect().y == reader.search.rect().y + 2
 	assert app.snapshot().contains('Section')
+	app.dispatch(vtk.Event{key: int(vtk.Key.tab)})
+	mut section_filter := app.focused_ctl() or { return error('Missing section filter') }
+	assert section_filter.kind == .combo
+	section_filter.set_value(1)
+	assert reader.results.row_count == 2
+	app.dispatch(vtk.Event{key: `f`, ctrl: true})
 	app.dispatch(vtk.Event{kind: .paste, text: 'demo'})
 	assert reader.results.row_count == 1
 	cell := reader.results.table_cell_rect(0, 0)

@@ -99,7 +99,6 @@ fn open_reader(mut app vtk.App, pages []Page, query string) &Reader {
 	search.add(mut reader.search)
 	sidebar.add(mut search)
 	mut section_filter := vtk.combo()
-	section_filter.expand = true
 	section_filter.add_item('All manual sections')
 	mut labels := map[string]bool{}
 	for page in pages { labels[page.section] = true }
