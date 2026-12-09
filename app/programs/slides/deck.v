@@ -33,6 +33,7 @@ mut:
 	sidebar_pane        &vtk.Ctl @[required]
 	sidebar             &vtk.Ctl @[required]
 	sidebar_list        &vtk.Ctl @[required]
+	canvas              &vtk.Ctl @[required]
 	editor              &vtk.Ctl @[required]
 	notes               &vtk.Ctl @[required]
 	notes_sep           &vtk.Ctl @[required]
@@ -43,9 +44,8 @@ mut:
 	dirty               bool
 	current             int
 	next_id             int = 1
-	source              bool
 	sidebar_visible     bool = true
-	notes_visible       bool = true
+	notes_visible       bool
 	transition          SlideTransition
 	transition_active   bool
 	transition_from     int

@@ -41,6 +41,7 @@ enum SlideAction {
 	toggle_sidebar
 	toggle_notes
 	source
+	edit_text
 	settings
 	present
 	present_start
@@ -86,13 +87,12 @@ fn (mut deck Deck) select(index int, mut app vtk.App) {
 	deck.editor.cursor = 0
 	deck.editor.anchor = -1
 	deck.editor.top = 0
-	deck.editor.set_markdown_mode(if deck.source { .source } else { .edit })
 	deck.notes.set_text(deck.slides[deck.current].notes)
 	deck.notes.cursor = 0
 	deck.notes.anchor = -1
 	deck.notes.top = 0
 	deck.refresh()
-	app.set_focus(deck.editor)
+	deck.focus_slide(mut app)
 	app.invalidate()
 }
 
@@ -104,11 +104,8 @@ fn (mut deck Deck) refresh() {
 		return
 	}
 	slide := deck.slides[deck.current]
-	mode := if deck.source { 'Source' } else { 'Edit' }
-	sidebar := if deck.sidebar_visible { 'Sidebar' } else { 'No sidebar' }
-	notes := if slide.notes.trim_space() == '' { '' } else { ' · notes' }
-	notes_view := if deck.notes_visible { 'Notes' } else { 'No notes' }
-	deck.status.set_text('Slide ${deck.current + 1}/${deck.slides.len} · ${plain_title(slide.body)} · ${slide.body.len} bytes${notes} · ${mode} · ${sidebar} · ${notes_view} · F5 present')
+	mode := if deck.editor.hidden { 'Slide' } else if deck.editor.markdown_mode() == .source { 'Source' } else { 'Edit text' }
+	deck.status.set_text('Slide ${deck.current + 1}/${deck.slides.len} · ${plain_title(slide.body)} · ${mode}')
 }
 
 fn (mut deck Deck) rebuild_thumbnails(mut app vtk.App) {
@@ -277,7 +274,7 @@ fn insert_text(mut deck Deck, text string, mut app vtk.App) {
 	}
 	deck.editor.replace_selection(text)
 	deck.editor.invalidate()
-	app.set_focus(deck.editor)
+	deck.reveal_editor(mut app)
 	app.invalidate()
 }
 
@@ -289,6 +286,7 @@ fn insert_block(mut deck Deck, text string, mut app vtk.App) {
 }
 
 fn wrap_selection(mut deck Deck, prefix string, suffix string, mut app vtk.App) {
+	deck.reveal_editor(mut app)
 	a, b := deck.editor.selection()
 	if a == b {
 		app.notify('Select text first', 1500)
@@ -303,6 +301,7 @@ fn wrap_selection(mut deck Deck, prefix string, suffix string, mut app vtk.App) 
 }
 
 fn choose_font(mut deck Deck, mut app vtk.App) {
+	deck.reveal_editor(mut app)
 	a, b := deck.editor.selection()
 	if a == b {
 		app.notify('Select text to restyle', 1600)
@@ -471,7 +470,7 @@ fn (mut deck Deck) toggle_sidebar(mut app vtk.App) {
 	deck.sidebar_visible = !deck.sidebar_visible
 	deck.sidebar_pane.hidden = !deck.sidebar_visible
 	if !deck.sidebar_visible {
-		app.set_focus(deck.editor)
+		deck.focus_slide(mut app)
 	}
 	deck.refresh()
 	app.invalidate()
@@ -482,55 +481,67 @@ fn (mut deck Deck) toggle_notes(mut app vtk.App) {
 	deck.notes_sep.hidden = !deck.notes_visible
 	deck.notes.hidden = !deck.notes_visible
 	if !deck.notes_visible {
-		app.set_focus(deck.editor)
+		deck.focus_slide(mut app)
+	} else {
+		app.set_focus(deck.notes)
 	}
 	deck.refresh()
 	app.invalidate()
 }
 
-fn (mut deck Deck) toggle_source(mut app vtk.App) {
-	deck.source = !deck.source
-	deck.editor.set_markdown_mode(if deck.source { .source } else { .edit })
+fn (deck &Deck) focus_slide(mut app vtk.App) {
+	app.set_focus(if deck.editor.hidden { deck.canvas } else { deck.editor })
+}
+
+fn (mut deck Deck) set_slide_view(mode ?vtk.MarkdownMode, mut app vtk.App) {
+	deck.editor.hidden = mode == none
+	deck.canvas.hidden = !deck.editor.hidden
+	if edit := mode { deck.editor.set_markdown_mode(edit) }
 	deck.refresh()
+	deck.focus_slide(mut app)
+	app.invalidate()
+}
+
+fn (mut deck Deck) toggle_editor(mode vtk.MarkdownMode, mut app vtk.App) {
+	if !deck.editor.hidden && deck.editor.markdown_mode() == mode {
+		deck.set_slide_view(none, mut app)
+	} else {
+		deck.set_slide_view(mode, mut app)
+	}
+}
+
+fn (mut deck Deck) reveal_editor(mut app vtk.App) {
+	if deck.editor.hidden { deck.set_slide_view(vtk.MarkdownMode.edit, mut app) }
 	app.set_focus(deck.editor)
-	app.invalidate()
 }
 
-fn window_key(mut w vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
-	mut deck := w.context[Deck]() or { return false }
-	if e.key == int(vtk.Key.f5) {
-		deck.action(if e.shift { .present_start } else { .present }, mut app)
-		return true
-	}
-	if e.key == int(vtk.Key.f9) {
-		deck.action(.toggle_sidebar, mut app)
-		return true
-	}
-	if !e.ctrl || e.alt {
-		return false
-	}
-	action := match e.key {
-		`n` {
-			if e.shift { SlideAction.toggle_notes } else { SlideAction.new_slide }
-		}
-		`o` { SlideAction.open }
-		`s` {
-			if e.shift { SlideAction.save_as } else { SlideAction.save }
-		}
-		`q` { SlideAction.quit }
-		`d` {
-			if e.shift { SlideAction.delete_slide } else { SlideAction.clone_slide }
-		}
-		`e` { SlideAction.source }
-		`,` { SlideAction.settings }
-		else { return false }
-	}
-	deck.action(action, mut app)
-	return true
-}
-
-fn editor_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+fn slide_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut deck := c.context[Deck]() or { return false }
+	if c == deck.canvas && !e.ctrl && !e.alt {
+		if e.key == int(vtk.Key.enter) {
+			deck.set_slide_view(vtk.MarkdownMode.edit, mut app)
+			return true
+		}
+		if e.key in [int(vtk.Key.up), int(vtk.Key.down), int(vtk.Key.page_up), int(vtk.Key.page_down)] {
+			step := if e.key in [int(vtk.Key.up), int(vtk.Key.page_up)] { -1 } else { 1 }
+			deck.select(deck.current + step, mut app)
+			return true
+		}
+	}
+	if c == deck.editor {
+		if e.key == int(vtk.Key.escape) {
+			deck.set_slide_view(none, mut app)
+			return true
+		}
+		if e.ctrl && !e.alt {
+			match e.key {
+				`b` { deck.action(.bold, mut app); return true }
+				`i` { deck.action(.italic, mut app); return true }
+				`k` { deck.action(.code, mut app); return true }
+				else {}
+			}
+		}
+	}
 	if e.key == int(vtk.Key.f5) {
 		deck.action(if e.shift { .present_start } else { .present }, mut app)
 		return true
@@ -554,12 +565,9 @@ fn editor_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		`d` {
 			if e.shift { SlideAction.delete_slide } else { SlideAction.clone_slide }
 		}
-		`b` { SlideAction.bold }
-		`i` { SlideAction.italic }
-		`k` { SlideAction.code }
 		`e` { SlideAction.source }
 		`,` { SlideAction.settings }
-		`z` { SlideAction.undo }
+		`z` { if e.shift { SlideAction.redo } else { SlideAction.undo } }
 		`y` { SlideAction.redo }
 		else { return false }
 	}
@@ -579,6 +587,12 @@ fn add_action_button(mut parent vtk.Ctl, deck &Deck, title string, action SlideA
 	button.data = i64(action)
 	button.changed = deck_action
 	parent.add(mut button)
+}
+
+fn open_insert_menu(mut c vtk.Ctl, mut app vtk.App) {
+	menu := c.link or { return }
+	area := c.rect()
+	app.open_menu(menu, area.x, area.y + area.h)
 }
 
 fn deck_action(mut c vtk.Ctl, mut app vtk.App) {
@@ -608,7 +622,8 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.move_down { deck.move(1, mut app) }
 		.toggle_sidebar { deck.toggle_sidebar(mut app) }
 		.toggle_notes { deck.toggle_notes(mut app) }
-		.source { deck.toggle_source(mut app) }
+		.source { deck.toggle_editor(.source, mut app) }
+		.edit_text { deck.toggle_editor(.edit, mut app) }
 		.settings { settings_dialog(mut deck, mut app) }
 		.present { present_slide(mut deck, deck.current, mut app) }
 		.present_start { present_slide(mut deck, 0, mut app) }
@@ -654,8 +669,9 @@ fn new_deck_state(window &vtk.Ctl) &Deck {
 		sidebar_pane: vtk.box(true)
 		sidebar: vtk.scroll()
 		sidebar_list: vtk.box(true)
+		canvas: vtk.canvas(1, 1, paint_workspace)
 		editor: vtk.markdown('')
-		notes_sep: vtk.separator()
+		notes_sep: vtk.label('Speaker notes')
 		notes: vtk.multiline('')
 		status: vtk.statusbar('')
 	}
@@ -683,46 +699,45 @@ fn new_deck(mut app vtk.App, path string) {
 	}
 	deck.window.set_context(deck)
 	deck.window.closing = closing
-	deck.window.keyfn = window_key
+	deck.window.keyfn = slide_key
 	mut body := vtk.box(true)
 	mut toolbar := vtk.toolbar()
-	add_action_button(mut toolbar, deck, '+ Slide', .new_slide)
-	add_action_button(mut toolbar, deck, 'Clone', .clone_slide)
-	add_action_button(mut toolbar, deck, 'Delete', .delete_slide)
-	add_action_button(mut toolbar, deck, '↑', .move_up)
-	add_action_button(mut toolbar, deck, '↓', .move_down)
+	add_action_button(mut toolbar, deck, '+ New slide', .new_slide)
+	add_action_button(mut toolbar, deck, 'Edit text', .edit_text)
+	mut insert_button := vtk.toolbutton('Insert')
+	insert_button.changed = open_insert_menu
+	toolbar.add(mut insert_button)
 	add_action_button(mut toolbar, deck, 'Present', .present)
-	add_action_button(mut toolbar, deck, 'Sidebar', .toggle_sidebar)
 	add_action_button(mut toolbar, deck, 'Notes', .toggle_notes)
 	add_action_button(mut toolbar, deck, 'Source', .source)
 	body.add(mut toolbar)
 	mut split := vtk.split(false, default_sidebar_share)
 	split.resizable = true
 	deck.sidebar_pane.min_w = 14
-	mut sidebar_tools := vtk.flow()
-	add_action_button(mut sidebar_tools, deck, '+', .new_slide)
-	add_action_button(mut sidebar_tools, deck, '⧉', .clone_slide)
-	add_action_button(mut sidebar_tools, deck, '✕', .delete_slide)
-	add_action_button(mut sidebar_tools, deck, '↑', .move_up)
-	add_action_button(mut sidebar_tools, deck, '↓', .move_down)
-	deck.sidebar_pane.add(mut sidebar_tools)
 	deck.sidebar.scrollbar = true
 	deck.sidebar.add(mut deck.sidebar_list)
 	deck.sidebar_pane.add(mut deck.sidebar)
 	split.add(mut deck.sidebar_pane)
 	deck.editor.set_context(deck)
 	deck.editor.changed = editor_changed
-	deck.editor.keyfn = editor_key
+	deck.editor.keyfn = slide_key
+	deck.editor.hidden = true
 	deck.editor.scrollbar = true
-	deck.editor.line_numbers = true
 	deck.editor.md.hide_status = true
 	deck.editor.set_wrap_mode(.word)
 	deck.editor.set_markdown_mode(.edit)
 	mut editor_pane := vtk.box(true)
+	deck.canvas.expand = true
+	deck.canvas.focusable = true
+	deck.canvas.set_context(deck)
+	deck.canvas.keyfn = slide_key
+	editor_pane.add(mut deck.canvas)
+	deck.notes_sep.hidden = true
 	editor_pane.add(mut deck.editor)
 	editor_pane.add(mut deck.notes_sep)
 	deck.notes.set_context(deck)
 	deck.notes.changed = notes_changed
+	deck.notes.hidden = true
 	deck.notes.expand = false
 	deck.notes.min_h = 4
 	deck.notes.scrollbar = true
@@ -757,10 +772,12 @@ fn new_deck(mut app vtk.App, path string) {
 	mut view := deck.window.add_menu('View')
 	menu_item(mut view, deck, 'Sidebar', .toggle_sidebar, shortcut: 'F9')
 	menu_item(mut view, deck, 'Speaker notes', .toggle_notes, shortcut: 'Ctrl-Shift-N')
-	menu_item(mut view, deck, 'Source mode', .source, shortcut: 'Ctrl-E')
+	menu_item(mut view, deck, 'Edit text / Slide', .edit_text)
+	menu_item(mut view, deck, 'Source / Slide', .source, shortcut: 'Ctrl-E')
 	view.menu_separator()
 	menu_item(mut view, deck, 'Present', .present, shortcut: 'F5')
 	mut insert := deck.window.add_menu('Insert')
+	insert_button.link = insert
 	menu_item(mut insert, deck, 'Image...', .image)
 	menu_item(mut insert, deck, 'Table', .table)
 	menu_item(mut insert, deck, 'Bullet list', .bullet)
@@ -797,7 +814,7 @@ fn new_deck(mut app vtk.App, path string) {
 	deck.select(0, mut app)
 	app.maximize(mut deck.window)
 	deck.refresh()
-	app.set_focus(deck.editor)
+	deck.focus_slide(mut app)
 	app.remember_recent_file(recent_scope, path)
 }
 

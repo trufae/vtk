@@ -134,6 +134,22 @@ fn test_deck_roundtrip() {
 	assert parsed[1].notes == 'Second note.'
 }
 
+fn test_slide_workspace_can_edit_source_and_return_to_preview() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	app.redraw()
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	assert deck.canvas.has_focus() && deck.editor.hidden && deck.notes.hidden
+	assert app.snapshot().contains('Press F5 to present.')
+	app.dispatch(vtk.Event{kind: .key, key: `e`, ctrl: true})
+	assert deck.editor.has_focus() && deck.canvas.hidden && deck.editor.markdown_mode() == .source
+	deck.editor.replace_range(0, deck.editor.text().len, '# Updated title')
+	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.escape)})
+	app.redraw()
+	assert deck.canvas.has_focus() && app.snapshot().contains('Updated title')
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

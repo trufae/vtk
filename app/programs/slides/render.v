@@ -944,6 +944,21 @@ fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, b
 	return at - first
 }
 
+fn fit_slide(area vtk.Rect) vtk.Rect {
+	width := math.min(area.w, area.h * thumbnail_columns / thumbnail_rows)
+	height := math.min(area.h, (width * thumbnail_rows + thumbnail_columns / 2) / thumbnail_columns)
+	return vtk.Rect{area.x + (area.w - width) / 2, area.y + (area.h - height) / 2, width, height}
+}
+
+fn paint_workspace(mut c vtk.Ctl, mut screen vtk.Screen) {
+	deck := c.context[Deck]() or { return }
+	area := c.content_rect()
+	screen.fill(area, ` `, slide_dim(), vtk.color_rgb(38, 45, 59))
+	slide := deck.slides[deck.current] or { return }
+	draw_slide(mut screen, fit_slide(area.inset(vtk.Insets{left: 2, right: 2, top: 1, bottom: 1})),
+		slide.body, SlidePaint{presentation: true, cache: &deck.images, base_dir: deck.base_dir()})
+}
+
 fn draw_slide(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePaint) {
 	if area.w < 2 || area.h < 2 {
 		return

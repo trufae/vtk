@@ -51,14 +51,14 @@ fn presentation_closing(mut w vtk.Ctl, mut app vtk.App) bool {
 	mut deck := w.context[Deck]() or { return true }
 	deck.clear_transition(mut app)
 	window := deck.presentation or {
-		app.set_focus(deck.editor)
+		deck.focus_slide(mut app)
 		return true
 	}
 	if window == &w {
 		deck.presentation = none
 
 	}
-	app.set_focus(deck.editor)
+	deck.focus_slide(mut app)
 	return true
 }
 
@@ -74,14 +74,18 @@ fn (deck &Deck) presentation_paint(index int) SlidePaint {
 
 fn paint_presentation(mut c vtk.Ctl, mut screen vtk.Screen) {
 	deck := c.context[Deck]() or { return }
+	area := fit_slide(c.rect())
+	screen.fill(c.rect(), ` `, slide_foreground(), slide_background())
+	clip := screen.set_clip(area)
+	defer { screen.restore_clip(clip) }
 	if deck.transition_active {
-		deck.draw_transition(mut screen, c.rect())
+		deck.draw_transition(mut screen, area)
 		return
 	}
 	if deck.presentation_index < 0 || deck.presentation_index >= deck.slides.len {
 		return
 	}
-	draw_slide(mut screen, c.rect(), deck.slides[deck.presentation_index].body,
+	draw_slide(mut screen, area, deck.slides[deck.presentation_index].body,
 		deck.presentation_paint(deck.presentation_index))
 }
 
@@ -248,5 +252,5 @@ fn (mut deck Deck) stop_presentation(mut app vtk.App) {
 	deck.presentation = none
 
 	app.destroy_ctl(mut window)
-	app.set_focus(deck.editor)
+	deck.focus_slide(mut app)
 }
