@@ -600,6 +600,15 @@ fn settings_apply(mut c Ctl, mut app App) {
 	app.dirty = true
 }
 
+fn add_settings_tab(mut strip Ctl, title string, mut form Ctl) {
+	form.measure()
+	mut viewport := scroll()
+	viewport.min_w = form.pw + int(viewport.scrollbar)
+	viewport.min_h = form.ph
+	viewport.add(mut form)
+	strip.add_tab(title, mut viewport)
+}
+
 pub fn (mut app App) settings_dialog() {
 	mut s := &Settings{
 		palette: app.theme
@@ -624,9 +633,11 @@ pub fn (mut app App) settings_dialog() {
 		desktops_plus: button('+')
 		desktops_label: label('')
 	}
-	mut form := box(true)
+	mut appearance := box(true)
+	mut desktop := box(true)
+	mut input := box(true)
 	mut spacer := label('')
-	form.add(mut spacer)
+	appearance.add(mut spacer)
 	s.theme.text_align = .center
 	for name in theme_names {
 		s.theme.add_item(name)
@@ -643,7 +654,7 @@ pub fn (mut app App) settings_dialog() {
 	theme_row.add(mut theme_label)
 	s.theme.expand = true
 	theme_row.add(mut s.theme)
-	form.add(mut theme_row)
+	appearance.add(mut theme_row)
 	mut desktop_row := box(false)
 	mut desktop_label := label('Desktop background:')
 	desktop_row.add(mut desktop_label)
@@ -652,7 +663,7 @@ pub fn (mut app App) settings_dialog() {
 	desktop_row.add(mut s.desktop)
 	desktop_row.add(mut s.desktop_preview)
 	s.update_desktop_color()
-	form.add(mut desktop_row)
+	appearance.add(mut desktop_row)
 	s.move.expand = false
 	s.move.col = 1
 	s.resize.expand = false
@@ -660,9 +671,16 @@ pub fn (mut app App) settings_dialog() {
 	s.resize.row = 1
 	s.wheel_lines.col = 1
 	s.wheel_lines.row = 2
-	mut controls := [s.bar, s.bar_top, s.clock, s.shadow, s.dim, s.gradient, s.macos_buttons,
-		s.mouse_cursor, s.mouse_cursor_transparent, s.vim]
-	for mut ctl in controls { form.add(mut ctl) }
+	appearance.add(mut s.shadow)
+	appearance.add(mut s.dim)
+	appearance.add(mut s.gradient)
+	appearance.add(mut s.macos_buttons)
+	desktop.add(mut s.bar)
+	desktop.add(mut s.bar_top)
+	desktop.add(mut s.clock)
+	input.add(mut s.mouse_cursor)
+	input.add(mut s.mouse_cursor_transparent)
+	input.add(mut s.vim)
 	mut desktop_count_row := box(false)
 	mut desktop_count_label := label('Virtual desktops:')
 	s.desktops_minus.set_context(s)
@@ -680,7 +698,7 @@ pub fn (mut app App) settings_dialog() {
 	desktop_count_row.add(mut s.desktops)
 	desktop_count_row.add(mut s.desktops_plus)
 	desktop_count_row.add(mut s.desktops_label)
-	form.add(mut desktop_count_row)
+	desktop.add(mut desktop_count_row)
 	mut fields := grid()
 	mut move_label := label('Move shortcut')
 	fields.add(mut move_label)
@@ -693,14 +711,14 @@ pub fn (mut app App) settings_dialog() {
 	wheel_label.row = 2
 	fields.add(mut wheel_label)
 	fields.add(mut s.wheel_lines)
-	form.add(mut fields)
-	form.measure()
-	mut viewport := scroll()
-	viewport.min_w = form.pw + int(viewport.scrollbar)
-	viewport.min_h = form.ph
-	viewport.add(mut form)
+	input.add(mut fields)
+	mut strip := tabs()
+	strip.set_tab_style(.button)
+	add_settings_tab(mut strip, 'Appearance', mut appearance)
+	add_settings_tab(mut strip, 'Desktop', mut desktop)
+	add_settings_tab(mut strip, 'Input', mut input)
 	mut body := box(true)
-	body.add(mut viewport)
+	body.add(mut strip)
 	mut row := button_bar()
 	for i, text in ['Apply', 'Save', 'Reset'] {
 		mut b := button(text)

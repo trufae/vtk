@@ -276,8 +276,8 @@ fn (mut c Ctl) layout(r Rect) {
 				}
 				if c.vertical {
 					cy := if child.bottom { bottom_at } else { at }
-					// A scroll pane can give up rows when the dock needs them.
-					if child.kind == .scroll && !child.bottom {
+					// Scroll panes and tabs can give up rows when the dock needs them.
+					if child.kind in [.scroll, .tabs] && !child.bottom {
 						size = min(size, max(0, c.y + c.h - dock - cy))
 					}
 					child.layout(Rect{c.x, cy, c.w, size})
