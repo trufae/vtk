@@ -31,7 +31,6 @@ pub fn (mut app App) init() ! {
 	app.screen.resize(app.width, app.height)
 	app.dirty = true
 }
-
 pub fn (mut app App) fini() {
 	if app.finishing { return }
 	app.finishing = true
@@ -44,6 +43,7 @@ pub fn (mut app App) fini() {
 	}
 	app.windows = []
 	app.clear_desktop_input()
+	app.active_window = none
 	app.focus = none
 	app.keyboard_target = none
 	app.keyboard_flags = 0
@@ -242,7 +242,7 @@ fn (mut app App) paint_band(band Rect) {
 	}
 	// A cursor is valid only if its cell remains visible in the top window.
 	if !area.contains(app.screen.cursor_x, app.screen.cursor_y) || app.popups.len > 0
-		|| (app.focus != none && !same_ctl(app.focus.owner_window(), app.top_window())) {
+		|| (app.focus != none && !same_ctl(app.focus.owner_window(), app.window_at(app.screen.cursor_x, app.screen.cursor_y))) {
 		app.screen.cursor_x = -1
 	}
 	app.draw_mouse_cursor()
@@ -311,6 +311,7 @@ pub fn (mut app App) dispatch(e Event) {
 		}
 		return
 	}
+	if app.window_shortcut(e) { return }
 	if mut c := app.sync_keyboard_focus() {
 		if !same_ctl(app.keyboard_target, c) || !same_ctl(app.keyboard_recipient(), c) { return }
 		if f := c.keyboardfn {
@@ -334,16 +335,6 @@ pub fn (mut app App) dispatch(e Event) {
 	key := lower_key(e.key)
 	window := app.input_window()
 	ctrl_only := e.ctrl && !e.alt && !e.shift
-	fullscreen_key := key == int(Key.f11) && !e.ctrl && !e.alt && !e.shift
-	if fullscreen_key || (ctrl_only && key == `0`) {
-		if mut w := app.fullscreen_window() {
-			if app.set_fullscreen(mut w, false) { return }
-		} else if fullscreen_key || !app.desktop {
-			if mut w := window {
-				if app.set_fullscreen(mut w, true) { return }
-			}
-		}
-	}
 	ctrl_start := ctrl_only && key == `s`
 	if app.desktop && ((ctrl_only && key in [int(Key.escape), int(Key.f10)])
 		|| (ctrl_start && app.popups.len > 0)) {
@@ -403,10 +394,6 @@ pub fn (mut app App) dispatch(e Event) {
 			return
 		}
 		if ctrl_only && key >= `1` && key <= `9` && app.tab_shortcut(w, key - int(`1`)) { return }
-	}
-	if e.ctrl && e.key == int(Key.tab) {
-		app.cycle_window(e.shift)
-		return
 	}
 	terminal_has_focus := app.focus != none && app.focus.kind == .terminal
 	if app.desktop && ((e.alt && key in [int(`a`), int(`s`), int(Key.f10)])
@@ -802,7 +789,7 @@ fn (mut app App) mouse(e Event) {
 		if e.pressed && !e.motion { app.raise(mut blocked) }
 		return
 	}
-	if e.pressed && !e.motion && !same_ctl(app.top_window(), w) { app.raise(mut w) }
+	if e.pressed && !e.motion && !same_ctl(app.input_window(), w) { app.raise(mut w) }
 	if w.on_frame(e.x, e.y) {
 		if e.button == .right && e.pressed && w.controls & window_menu != 0 {
 			app.window_menu(mut w, e.x, e.y)
@@ -1021,11 +1008,4 @@ fn (mut app App) placement_key(e Event) {
 		}
 	}
 	app.dirty = true
-}
-
-fn (mut app App) cycle_window(back bool) {
-	windows := app.windows.filter(it.desktop_id == app.active_desktop && !it.closed && !it.minimized && !it.hidden && app.blocker(it) == none)
-	if windows.len < 2 { return }
-	mut next := if back { windows[windows.len - 2] } else { windows[0] }
-	app.raise(mut next)
 }

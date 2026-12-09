@@ -60,11 +60,18 @@ fn (w &Ctl) on_frame(x int, y int) bool {
 }
 
 fn (app &App) input_window() ?&Ctl {
+	if w := app.active_window {
+		if app.accepts_window_input(w) { return w }
+	}
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
-		if app.paints_window(w) && !w.disabled && app.blocker(w) == none { return w }
+		if app.accepts_window_input(w) { return w }
 	}
 	return none
+}
+
+fn (app &App) accepts_window_input(w &Ctl) bool {
+	return app.paints_window(w) && !w.disabled && app.blocker(w) == none
 }
 
 fn (app &App) can_manage(w &Ctl) bool {
@@ -98,12 +105,13 @@ pub fn (mut app App) raise(mut w Ctl) {
 		}
 	}
 	app.windows.insert(at, &w)
+	app.active_window = &w
 	if previous < 0 { app.sources_dirty = true }
 	app.keep_window_reachable(mut w, app.work_area())
 	focus_window := if focus := app.focus { focus.owner_window() } else { ?&Ctl(none) }
 	focused_here := app.focus != none && app.focus.visible() && same_ctl(focus_window, &w)
 	if !focused_here {
-		if focused := focus_window { if focused.is_modal() { app.clear_focus() } }
+		app.clear_focus()
 		app.focus_first(&w)
 	}
 	app.dirty = true
@@ -497,7 +505,7 @@ fn (app &App) window_title_layout(w &Ctl) WindowTitleLayout {
 
 fn (mut app App) draw_window_frame(w &Ctl) {
 	t := app.theme
-	active := same_ctl(app.top_window(), w)
+	active := same_ctl(app.input_window(), w)
 	frame := if active || !app.dim_inactive { t.frame } else { t.dim }
 	title_fg := if active || !app.dim_inactive { t.title } else { t.inactive_title }
 	title_bg := if active || !app.dim_inactive { t.title_bg } else { t.inactive_title_bg }

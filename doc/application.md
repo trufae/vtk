@@ -54,9 +54,18 @@ Buttons keep their creation order when windows are raised, minimized or pinned.
 
 ## Keyboard shortcuts
 
-Tab and Shift-Tab cycle focus. Ctrl-Tab and Ctrl-Shift-Tab cycle windows.
+Tab and Shift-Tab cycle focus. F7 and F8 cycle windows forward and backward in
+creation order on the active desktop. Ctrl-Tab and Ctrl-Shift-Tab are aliases.
 F11 toggles fullscreen. Ctrl+0 also leaves fullscreen and toggles it in a
-standalone app that disables the desktop.
+standalone app that disables the desktop. Cycling away from a fullscreen
+window restores its placement before switching.
+
+Set `next_window_key`, `previous_window_key`, `fullscreen_key`, and
+`leave_fullscreen_key` in the `[vtk]` settings section or call
+`app.set_window_keys(...)`. Use comma-separated aliases or `None` to clear an
+action. Each supplied setting replaces that action's defaults. Conflicting
+bindings reject the shortcut update. These keys are reserved for the window
+manager even when an embedded terminal or custom keyboard callback has focus.
 Ctrl+1 through Ctrl+9 select tabs in their current order. The shortcut uses
 the tab strip containing focus, or the first visible strip in the active window.
 F10 opens the window menubar. Ctrl-W closes the focused pane in a

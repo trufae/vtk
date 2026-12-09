@@ -195,6 +195,7 @@ fn (mut app App) clear_wheel() {
 
 fn (mut app App) release_ctl(c &Ctl) {
 	app.clear_hover_within(c)
+	if same_ctl(app.active_window, c) { app.active_window = none }
 	for i, saved in app.desktop_focus {
 		if previous := saved {
 			if c.contains_ctl(previous) { app.desktop_focus[i] = none }

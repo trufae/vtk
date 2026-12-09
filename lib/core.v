@@ -500,6 +500,8 @@ pub mut:
 	resize_key       Binding = default_resize_key
 mut:
 	windows          []&Ctl
+	active_window    ?&Ctl
+	window_keys      WindowKeys = default_window_keymap()
 	focus            ?&Ctl
 	popups           []&Ctl
 	notices          []&Notice

@@ -467,7 +467,8 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 		item.link = &w
 		item.data = i64(i + 1)
 	}
-	mut fullscreen := menu.menu_item(if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' }, window_menu_action, shortcut: 'F11')
+	mut fullscreen := menu.menu_item(if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' },
+		window_menu_action, shortcut: app.window_key(.fullscreen))
 	fullscreen.link = &w
 	fullscreen.data = 11
 	fullscreen.disabled = w.is_modal()

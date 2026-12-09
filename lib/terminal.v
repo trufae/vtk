@@ -677,7 +677,7 @@ fn (mut app App) update_terminal_cursor(c &Ctl) {
 	x, y := area.x + math.min(area.w - 1, term.cx), area.y + term.cy
 	app.screen.cursor_x = -1
 	if c.disabled || term.exited || term.cursor_hidden || term.view_offset != 0 || app.popups.len > 0 || !area.contains(x, y)
-		|| !same_ctl(c.owner_window(), app.top_window()) || !app.visible_paint_rect(c).contains(x, y) { return }
+		|| !same_ctl(c.owner_window(), app.window_at(x, y)) || !app.visible_paint_rect(c).contains(x, y) { return }
 	app.screen.cursor_x, app.screen.cursor_y = x, y
 	app.screen.cursor_shape = .block
 }

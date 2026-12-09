@@ -36,8 +36,12 @@ pub fn (mut app App) switch_desktop(desktop_id int) bool {
 	app.clear_desktop_input()
 	app.active_desktop = desktop_id
 	app.bar_offset = 0
+	app.active_window = none
 	app.focus = none
-	if previous := app.desktop_focus[desktop_id - 1] { app.set_focus(previous) }
+	if previous := app.desktop_focus[desktop_id - 1] {
+		app.set_focus(previous)
+		if app.focus != none { app.active_window = previous.owner_window() }
+	}
 	app.enforce_modal_input()
 	app.dirty = true
 	return true

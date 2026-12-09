@@ -109,7 +109,7 @@ fn (mut app App) draw_bar() {
 	buttons := app.bar_buttons_rect()
 	mut x := buttons.x - app.bar_offset
 	old := app.screen.set_clip(buttons)
-	top := app.top_window()
+	top := app.input_window()
 	for w in app.bar_windows() {
 		text := '[= ${w.caption}] '
 		width := text_width(text)
@@ -320,6 +320,7 @@ fn (app &App) settings_filename() string {
 pub fn (mut app App) settings_load() ! {
 	text := os.read_file(app.settings_filename())!
 	mut move, mut resize := app.move_key, app.resize_key
+	mut shortcuts := map[WindowShortcut]string{}
 	mut in_section := false
 	mut has_wheel_lines := false
 	mut theme_fields := map[string]bool{}
@@ -333,6 +334,10 @@ pub fn (mut app App) settings_load() ! {
 		parts := trim.split_nth('=', 2)
 		if parts.len != 2 { continue }
 		key, value := parts[0].trim_space(), parts[1].trim_space()
+		if action := window_shortcut_setting(key) {
+			shortcuts[action] = value
+			continue
+		}
 		match key {
 			'move_key' { move = parse_binding(value) or { move } }
 			'resize_key' { resize = parse_binding(value) or { resize } }
@@ -388,8 +393,15 @@ pub fn (mut app App) settings_load() ! {
 	}
 	app.set_keys(move, resize)
 	app.dirty = true
+	app.set_window_keys(shortcuts)!
 }
 
+fn window_shortcut_setting(key string) ?WindowShortcut {
+	for action, _ in default_window_keys {
+		if key == '${action}_key' { return action }
+	}
+	return none
+}
 fn (mut app App) load_theme_field(name string, value int) {
 	$for field in Theme.fields {
 		$if field.typ is int {
@@ -415,6 +427,9 @@ pub fn (app &App) settings_save() ! {
 		'title_gradient = ${int(app.title_gradient)}',
 		'macos_buttons = ${int(app.macos_buttons)}',
 		'vim_mode = ${int(app.vim_mode)}', 'ascii = ${int(app.theme.ascii)}']
+	for action, _ in default_window_keys {
+		lines << '${action}_key = ${app.window_key(action)}'
+	}
 	$for field in Theme.fields {
 		$if field.typ is int {
 			value := app.theme.$(field.name)
@@ -442,6 +457,7 @@ pub fn (mut app App) settings_reset() ! {
 	app.wheel_lines = default_wheel_lines
 	app.move_key = default_move_key
 	app.resize_key = default_resize_key
+	app.window_keys = default_window_keymap()
 	app.vim_set(false)
 	if app.settings_saved() {
 		path := app.settings_filename()
