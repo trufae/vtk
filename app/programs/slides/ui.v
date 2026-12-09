@@ -2,7 +2,6 @@
 // full-screen presenting, and drawable shapes/charts/images inside Markdown.
 module slides
 
-import math
 import os
 import vtk
 import vtk.app.programs.common
@@ -30,6 +29,8 @@ const default_sidebar_share = 260
 
 enum SlideAction {
 	new_slide
+	new_deck
+	deck_template
 	open
 	save
 	save_as
@@ -66,11 +67,6 @@ enum SlideAction {
 	redo
 	help
 	about
-}
-
-struct TemplatePicker {
-mut:
-	picked int      = -1
 }
 
 struct SettingsDialog {
@@ -345,49 +341,6 @@ fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 	insert_block(mut deck, '```slide\n${directive}${fill}\n```', mut app)
 }
 
-fn new_slide_dialog(mut deck Deck, mut app vtk.App) {
-	picker := &TemplatePicker{}
-	mut body := vtk.box(true)
-	mut heading := vtk.label('Choose a template for the new slide:')
-	body.add(mut heading)
-	mut grid := vtk.grid()
-	items := templates()
-	for i, item in items {
-		mut button := vtk.button(item.name)
-		button.set_context(picker)
-		button.data = i64(i)
-		button.changed = template_pick
-		button.col = i % 2
-		button.row = i / 2
-		grid.add(mut button)
-	}
-	body.add(mut grid)
-	mut row := vtk.button_bar()
-	mut cancel := vtk.button('Cancel')
-	cancel.changed = template_cancel
-	row.add(mut cancel)
-	body.add(mut row)
-	mut window := app.dialog('New slide', mut body)
-	app.modal_for(mut window, deck.window)
-	picked := picker.picked
-	app.destroy_ctl(mut window)
-	if picked >= 0 && picked < items.len {
-		deck.insert_slide(items[picked].body, '', deck.current + 1, mut app)
-	}
-}
-
-fn template_pick(mut c vtk.Ctl, mut app vtk.App) {
-	mut picker := c.context[TemplatePicker]() or { return }
-	picker.picked = int(c.data)
-	mut window := c.owner_window() or { return }
-	app.close(mut window)
-}
-
-fn template_cancel(mut c vtk.Ctl, mut app vtk.App) {
-	mut window := c.owner_window() or { return }
-	app.close(mut window)
-}
-
 fn settings_ok(mut c vtk.Ctl, mut app vtk.App) {
 	mut dialog := c.context[SettingsDialog]() or { return }
 	dialog.deck.transition = SlideTransition.from(dialog.radio.get_value()) or { return }
@@ -578,7 +531,9 @@ fn open_recent_deck(mut window vtk.Ctl, path string, mut app vtk.App) {
 
 fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 	match action {
-		.new_slide { new_slide_dialog(mut deck, mut app) }
+		.new_slide { deck.new_slide_dialog(mut app) }
+		.new_deck { open_deck_window(mut app, '', [Slide{}]) }
+		.deck_template { deck.new_template_deck(mut app) }
 		.open { deck.open(none, mut app) }
 		.save { deck.save(false, mut app) }
 		.save_as { deck.save(true, mut app) }
@@ -644,7 +599,6 @@ fn new_deck_state(window &vtk.Ctl) &Deck {
 }
 
 fn new_deck(mut app vtk.App, path string) {
-	transition := load_prefs()
 	slides := if path == '' {
 		demo_deck()
 	} else {
@@ -654,15 +608,18 @@ fn new_deck(mut app vtk.App, path string) {
 		}
 		parse_deck(text)
 	}
+	open_deck_window(mut app, path, slides)
+}
+
+fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	width, height := app.size()
 	mut deck := new_deck_state(app.window('VTK Slides', if width > 20 { width } else { 100 },
 		if height > 10 { height - 1 } else { 30 }, application_id: application_id))
-	deck.slides = slides
+	deck.slides = slides.clone()
 	deck.path = path
-	deck.transition = transition
-	for slide in slides {
-		deck.next_id = math.max(deck.next_id, slide.id + 1)
-	}
+	deck.transition = load_prefs()
+	for i, mut slide in deck.slides { slide.id = i + 1 }
+	deck.next_id = deck.slides.len + 1
 	deck.window.set_context(deck)
 	deck.window.closing = closing
 	deck.window.keyfn = slide_key
@@ -716,7 +673,8 @@ fn new_deck(mut app vtk.App, path string) {
 	body.add(mut deck.status)
 	deck.window.add(mut body)
 	mut file := deck.window.add_menu('File')
-	menu_item(mut file, deck, 'New slide', .new_slide, shortcut: 'Ctrl-N')
+	menu_item(mut file, deck, 'New blank deck', .new_deck)
+	menu_item(mut file, deck, 'New deck from template...', .deck_template)
 	menu_item(mut file, deck, 'Open...', .open, shortcut: 'Ctrl-O')
 	file.add_recent_files(recent_scope, open_recent_deck)
 	menu_item(mut file, deck, 'Save', .save, shortcut: 'Ctrl-S')

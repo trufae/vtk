@@ -198,6 +198,19 @@ fn test_light_background_and_gradient_fill_render() {
 	assert screen.snapshot().contains('Cover')
 }
 
+fn test_two_column_template_renders_side_by_side() {
+	mut screen := vtk.Screen{}
+	screen.resize(52, 16)
+	mut cache := ImageCache{}
+	template := layout_templates().filter(it.name == 'Two columns')[0]
+	draw_slide(mut screen, vtk.Rect{0, 0, 52, 16}, template.slides[0].body, SlidePaint{cache: &cache})
+	assert screen.snapshot().split_into_lines().any(it.contains('First idea') && it.contains('Second idea'))
+	for preset in deck_templates() {
+		assert preset.slides.len > 1
+		assert plain_title(preset.slides[0].body) == preset.name
+	}
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

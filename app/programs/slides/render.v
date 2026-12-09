@@ -1022,6 +1022,15 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			content := if close > i + 1 { lines[i + 1..close].join('\n') } else { '' }
 			if lang in ['slide', 'shapes', 'shape', 'vtk'] {
 				draw_shapes(mut screen, content, area, bg, accent_on(bg))
+			} else if lang == 'columns' {
+				left, right := content.split_once('\n---\n') or { content, '' }
+				gutter := if area.w > 16 { 3 } else { 1 }
+				width := (area.w - gutter) / 2
+				render_slide_body(mut screen, vtk.Rect{area.x, y, width, bottom - y},
+					left, options, fg, bg)
+				render_slide_body(mut screen, vtk.Rect{area.x + width + gutter, y, area.w - width - gutter, bottom - y},
+					right, options, fg, bg)
+				y = bottom
 			} else if lang == 'chart' {
 				data := parse_chart(content)
 				height := if options.preview { math.min(7, bottom - y) } else { math.min(16, bottom - y) }

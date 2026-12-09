@@ -21,11 +21,6 @@ mut:
 	notes string
 }
 
-struct SlideTemplate {
-	name string
-	body string
-}
-
 @[heap]
 struct Deck {
 mut:
@@ -91,19 +86,6 @@ fn parse_prefs(text string) SlideTransition {
 
 fn save_prefs(deck &Deck) {
 	vtk.save_atomic(prefs_file(), 'transition = ${int(deck.transition)}\n') or { return }
-}
-
-fn templates() []SlideTemplate {
-	return [
-		SlideTemplate{'Title', '# New slide\n\nA subtitle or a short introduction.'},
-		SlideTemplate{'Title + bullets', '# Topic\n\n- First point\n- Second point\n- Third point'},
-		SlideTemplate{'Section', '# Section\n\nA short introduction to the next part.'},
-		SlideTemplate{'Quote', '> A memorable quote goes here.\n\n— Author'},
-		SlideTemplate{'Image', '# Image\n\n![Caption](image.png)'},
-		SlideTemplate{'Chart', '# Chart\n\n```chart columns|Quarterly results\n|Q1|Q2|Q3|Q4\nRevenue|12|18|15|24\nPlan|10|14|18|20\n```'},
-		SlideTemplate{'Shapes', '# Shapes\n\n```slide\nrect 8 12 40 34 #59adff\nline 8 78 92 78 #ffd114\ncircle 80 28 10 #79c942\n```'},
-		SlideTemplate{'Blank', ''},
-	]
 }
 
 fn plain_title(body string) string {
