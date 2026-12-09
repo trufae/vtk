@@ -196,7 +196,8 @@ pub fn (app &App) key_releases_available() bool {
 }
 
 fn (app &App) keyboard_recipient() ?&Ctl {
-	if !app.terminal_focused || app.popups.len != 0 || app.placement != none || app.finishing {
+	if !app.terminal_focused || app.popups.len != 0 || app.placement != none || app.finishing
+		|| app.manage_mode != .off {
 		return none
 	}
 	window := app.input_window() or { return none }

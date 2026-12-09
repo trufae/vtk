@@ -502,6 +502,9 @@ mut:
 	windows          []&Ctl
 	active_window    ?&Ctl
 	window_keys      WindowKeys = default_window_keymap()
+	manage_mode      ManageMode
+	manage_popup     bool
+	virtual_button   MouseButton
 	focus            ?&Ctl
 	popups           []&Ctl
 	notices          []&Notice

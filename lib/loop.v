@@ -36,6 +36,7 @@ pub fn (mut app App) fini() {
 	app.finishing = true
 	defer { app.finishing = false }
 	app.running = false
+	app.set_manage_mode(.off)
 	app.clear_mouse()
 	for app.windows.len > 0 {
 		mut w := app.windows.pop()
@@ -233,15 +234,18 @@ fn (mut app App) paint_band(band Rect) {
 	app.screen.restore_clip(workspace_clip)
 	app.draw_notices()
 	if band.contains(0, app.bar_y()) { app.draw_bar() }
+	if band.contains(0, app.bar_y()) {
+		status := app.manage_status()
+		if status != '' {
+			app.screen.fill(Rect{0, app.bar_y(), app.width, 1}, ` `, app.theme.bar_fg, app.theme.bar_bg)
+			app.screen.text(0, app.bar_y(), status, app.theme.bar_fg, app.theme.bar_bg, 0)
+		}
+	}
 	app.draw_popups()
 	app.draw_tooltip()
 	if paint := app.overlay { paint(mut app, mut app.screen) }
-	if app.placement != none && band.contains(0, app.bar_y()) {
-		app.screen.fill(Rect{0, app.bar_y(), app.width, 1}, ` `, app.theme.bar_fg, app.theme.bar_bg)
-		app.screen.text(0, app.bar_y(), (if app.placement_resize { 'Resize' } else { 'Move' }) + ': arrows / Shift+arrows, Enter accepts, Esc cancels', app.theme.bar_fg, app.theme.bar_bg, 0)
-	}
 	// A cursor is valid only if its cell remains visible in the top window.
-	if !area.contains(app.screen.cursor_x, app.screen.cursor_y) || app.popups.len > 0
+	if !area.contains(app.screen.cursor_x, app.screen.cursor_y) || app.popups.len > 0 || app.manage_mode != .off
 		|| (app.focus != none && !same_ctl(app.focus.owner_window(), app.window_at(app.screen.cursor_x, app.screen.cursor_y))) {
 		app.screen.cursor_x = -1
 	}
@@ -265,6 +269,7 @@ pub fn (mut app App) dispatch(e Event) {
 	if e.kind in [.focus_in, .focus_out] {
 		app.terminal_focused = e.kind == .focus_in
 		if e.kind == .focus_out {
+			app.set_manage_mode(.off)
 			app.clear_mouse()
 			if c := app.drag {
 				if c.mouse_capture { c.invalidate_paint() }
@@ -277,6 +282,7 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	if e.kind == .resize {
+		app.release_virtual_pointer()
 		if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
 		old_area := app.work_area()
 		app.width = max(1, e.width)
@@ -286,19 +292,19 @@ pub fn (mut app App) dispatch(e Event) {
 		app.resize_windows(old_area)
 		app.screen.resize(app.width, app.height)
 		app.layout_popups()
+		if app.manage_mode == .pointer { app.virtual_mouse(.none, false, true, 0, 0) }
 		app.sync_mouse_pointer()
 		app.dirty = true
 		return
 	}
 	app.enforce_modal_input()
 	if e.kind == .mouse {
-		app.move_pointer(e.x, e.y)
-		app.mouse(e)
-		app.update_hover()
-		app.sync_mouse_pointer()
+		app.release_virtual_pointer()
+		app.dispatch_mouse(e)
 		return
 	}
 	if e.kind == .paste {
+		if app.manage_mode != .off { return }
 		if mut c := app.focus {
 			if app.stop_after_keyfn(mut c, e) { return }
 			if c.kind == .terminal {
@@ -312,6 +318,7 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	if app.window_shortcut(e) { return }
+	if app.manage_key(e) { return }
 	if mut c := app.sync_keyboard_focus() {
 		if !same_ctl(app.keyboard_target, c) || !same_ctl(app.keyboard_recipient(), c) { return }
 		if f := c.keyboardfn {
@@ -987,24 +994,11 @@ fn (mut app App) placement_key(e Event) {
 		app.placement = none
 	} else {
 		step := if e.shift { 5 } else { 1 }
-		dx := if e.key == int(Key.left) {
-			-step
-		} else if e.key == int(Key.right) {
-			step
-		} else {
-			0
-		}
-		dy := if e.key == int(Key.up) {
-			-step
-		} else if e.key == int(Key.down) {
-			step
-		} else {
-			0
-		}
+		dx, dy := direction_step(e.key)
 		if app.placement_resize {
-			app.resize_window(mut w, w.w + dx, w.h + dy, false, false)
+			app.resize_window(mut w, w.w + dx * step, w.h + dy * step, false, false)
 		} else {
-			app.move(mut w, w.x + dx, w.y + dy)
+			app.move(mut w, w.x + dx * step, w.y + dy * step)
 		}
 	}
 	app.dirty = true

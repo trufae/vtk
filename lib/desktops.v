@@ -3,7 +3,7 @@ module vtk
 fn (app &App) on_desktop(w &Ctl) bool { return w.desktop_id == app.active_desktop }
 
 fn (mut app App) clear_desktop_input() {
-	if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
+	app.set_manage_mode(.off)
 	app.drag = none
 	app.scroll_drag = none
 	app.clear_wheel()

@@ -241,6 +241,7 @@ pub fn (mut app App) close_popups() {
 	app.popups = []
 	app.app_popup = none
 	app.popup_at_bar = false
+	app.manage_popup = false
 	app.dirty = true
 }
 
@@ -460,22 +461,31 @@ fn window_menu_action(mut item Ctl, mut app App) {
 pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 	if !app.can_manage(&w) || !app.on_desktop(&w) || w.hidden || w.closed || w.disabled || app.blocker(&w) != none { return }
 	mut menu := context_menu()
+	app.add_window_actions(mut menu, &w)
+	app.show_menu(menu, x, y)
+	if y == app.bar_y() && app.bar_height() > 0 && app.popups.len > 0 {
+		app.popup_at_bar = true
+		app.layout_popups()
+	}
+}
+
+fn (app &App) add_window_actions(mut menu Ctl, w &Ctl) {
 	names := ['Minimize', if w.maximized { 'Restore' } else { 'Maximize' }, 'Move', 'Resize',
 		(if w.always_on_top { '[x] ' } else { '[ ] ' }) + 'Always on top', 'Close']
 	for i, name in names {
 		mut item := menu.menu_item(name, window_menu_action)
-		item.link = &w
+		item.link = w
 		item.data = i64(i + 1)
 	}
 	mut fullscreen := menu.menu_item(if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' },
 		window_menu_action, shortcut: app.window_key(.fullscreen))
-	fullscreen.link = &w
+	fullscreen.link = w
 	fullscreen.data = 11
 	fullscreen.disabled = w.is_modal()
 	mut tile := menu.add_menu('Tile')
 	for i, name in ['Left', 'Right', 'Top', 'Bottom'] {
 		mut item := tile.menu_item(name, window_menu_action)
-		item.link = &w
+		item.link = w
 		item.data = i64(i + 7)
 	}
 	if app.desktop_count > 1 {
@@ -483,14 +493,9 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 		desktops.disabled = w.is_modal()
 		for desktop_id in 1 .. app.desktop_count + 1 {
 			mut item := desktops.menu_item('Desktop ${desktop_id}', window_desktop_action)
-			item.link = &w
+			item.link = w
 			item.data = desktop_id
 			item.disabled = desktop_id == w.desktop_id
 		}
-	}
-	app.show_menu(menu, x, y)
-	if y == app.bar_y() && app.bar_height() > 0 && app.popups.len > 0 {
-		app.popup_at_bar = true
-		app.layout_popups()
 	}
 }

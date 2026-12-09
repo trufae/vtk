@@ -5,6 +5,7 @@ pub enum WindowShortcut {
 	previous_window
 	fullscreen
 	leave_fullscreen
+	manage
 }
 
 const default_window_keys = {
@@ -12,6 +13,7 @@ const default_window_keys = {
 	WindowShortcut.previous_window: 'F8, Ctrl+Shift+Tab'
 	WindowShortcut.fullscreen:       'F11'
 	WindowShortcut.leave_fullscreen: 'Ctrl+0'
+	WindowShortcut.manage:           'F12, Ctrl+G'
 }
 
 struct WindowKeys {
@@ -67,21 +69,26 @@ pub fn (app &App) window_key(action WindowShortcut) string {
 fn (mut app App) window_shortcut(e Event) bool {
 	if e.key_action == .release { return false }
 	action := app.window_keys.actions[binding_index(e.key, e.ctrl, e.alt, e.shift)] or { return false }
-	if e.key_action == .repeat && action in [.fullscreen, .leave_fullscreen] { return true }
+	if e.key_action == .repeat && action in [.fullscreen, .leave_fullscreen, .manage] { return true }
 	match action {
 		.next_window, .previous_window { app.cycle_window(action == .previous_window) }
+		.manage {
+			app.release_virtual_pointer()
+			app.close_popups()
+			app.set_manage_mode(if app.manage_mode == .off { .window } else { .off })
+		}
 		.fullscreen, .leave_fullscreen {
-			if mut w := app.fullscreen_window() {
-				return app.set_fullscreen(mut w, false)
-			}
-			if action == .fullscreen || !app.desktop {
-				if mut w := app.input_window() {
-					return app.set_fullscreen(mut w, true)
-				}
-			}
-			return action == .fullscreen
+			if action == .leave_fullscreen && app.desktop && app.fullscreen_window() == none { return false }
+			app.release_virtual_pointer()
+			return app.toggle_window_fullscreen()
 		}
 	}
+	return true
+}
+
+fn (mut app App) toggle_window_fullscreen() bool {
+	if mut fullscreen := app.fullscreen_window() { return app.set_fullscreen(mut fullscreen, false) }
+	if mut w := app.input_window() { return app.set_fullscreen(mut w, true) }
 	return true
 }
 
@@ -100,9 +107,15 @@ fn (mut app App) cycle_window(back bool) {
 		}
 	}
 	mut next := nearest or { wrap or { return } }
+	app.activate_window(mut next)
+}
+
+fn (mut app App) activate_window(mut next Ctl) {
+	if !app.can_manage(&next) || !app.on_desktop(&next) || app.blocker(&next) != none { return }
+	app.release_virtual_pointer()
 	if app.placement != none { app.placement_key(Event{key: int(Key.escape)}) }
 	if mut fullscreen := app.fullscreen_window() {
-		if !same_ctl(fullscreen, next) && !app.set_fullscreen(mut fullscreen, false) { return }
+		if !same_ctl(fullscreen, &next) && !app.set_fullscreen(mut fullscreen, false) { return }
 	}
 	app.close_popups()
 	app.raise(mut next)

@@ -468,7 +468,8 @@ fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	field.cursor = field.text().len
 	mut input := Input{}
 	app.dispatch(input.feed('\x07')[0])
-	assert app.popups.len == 0
+	assert app.popups.len == 0 && app.manage_mode == .window
+	app.dispatch(input.feed('\x07')[0])
 	app.dispatch(input.feed('\x17')[0])
 	assert app.popups.len == 1
 	assert field.text() == 'two words'

@@ -58,10 +58,10 @@ fn (mut app App) begin_modal(mut dialog Ctl, owner ?&Ctl, scope ModalScope) bool
 		dialog.desktop_id = window_owner.desktop_id
 	}
 	if scope in [.desktop, .screen] || app.blocker(none) != none { dialog.desktop_id = app.active_desktop }
+	app.set_manage_mode(.off)
 	app.close_popups()
 	app.drag = none
 	app.scroll_drag = none
-	if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
 	app.title_click = none
 	app.clear_wheel()
 	app.next_modal_order++

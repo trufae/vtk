@@ -109,7 +109,7 @@ fn (mut app App) move_pointer(x int, y int) {
 fn (mut app App) invalidate_pointer() {
 	x, y := app.mouse_x, app.mouse_y
 	cell := Rect{x, y, 1, 1}
-	if app.mouse_cursor.enabled || (y == app.bar_y() && app.bar_height() > 0) {
+	if app.mouse_cursor.enabled || app.manage_mode == .pointer || (y == app.bar_y() && app.bar_height() > 0) {
 		app.invalidate_area(cell)
 	}
 	if c := app.hover {
@@ -202,8 +202,14 @@ fn (mut app App) release_ctl(c &Ctl) {
 		}
 	}
 	if c.contains_ctl(app.focus) { app.focus = none }
-	if c.contains_ctl(app.drag) { app.drag = none }
-	if c.contains_ctl(app.scroll_drag) { app.scroll_drag = none }
+	if c.contains_ctl(app.drag) {
+		app.drag = none
+		app.virtual_button = .none
+	}
+	if c.contains_ctl(app.scroll_drag) {
+		app.scroll_drag = none
+		app.virtual_button = .none
+	}
 	if same_ctl(app.wheel_window, c) { app.clear_wheel() }
 	if c.contains_ctl(app.placement) { app.placement = none }
 	if c.contains_ctl(app.title_click) { app.title_click = none }
@@ -244,7 +250,7 @@ fn (mut app App) clear_mouse() {
 
 fn (mut app App) draw_mouse_cursor() {
 	c := app.mouse_cursor
-	if !c.enabled { return }
+	if !c.enabled && app.manage_mode != .pointer { return }
 	x, y := app.mouse_x, app.mouse_y
 	mut s := &app.screen
 	if !c.transparent {

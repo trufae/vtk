@@ -66,6 +66,25 @@ Set `next_window_key`, `previous_window_key`, `fullscreen_key`, and
 action. Each supplied setting replaces that action's defaults. Conflicting
 bindings reject the shortcut update. These keys are reserved for the window
 manager even when an embedded terminal or custom keyboard callback has focus.
+
+F12 or Ctrl+G opens **Manage**. Set `manage_key` to change those aliases.
+Inside Manage, press Enter to browse commands or use the following keys.
+Escape backs out one layer. Press the Manage shortcut again to return directly
+to the application.
+
+| Key | Action |
+|---|---|
+| n / p / f | Next window, previous window, or fullscreen. |
+| w | Pick a window, including minimized windows. |
+| m / r | Move or resize with arrows or h/j/k/l. Enter commits. Escape cancels. |
+| v | Browse widgets with j/k, arrows, or Tab. Enter activates a button or hands input to the selected control. |
+| c | Move the software cursor with arrows or h/j/k/l. Enter clicks and Space starts or ends a left-button drag. |
+
+Pointer mode also accepts r for right click, b for middle click, x for double
+click, u/d for vertical scrolling, and bracket keys for horizontal scrolling.
+Press ? to browse pointer commands. Pointer mode works with the normal cursor
+setting off and releases a held button when you leave the mode.
+
 Ctrl+1 through Ctrl+9 select tabs in their current order. The shortcut uses
 the tab strip containing focus, or the first visible strip in the active window.
 F10 opens the window menubar. Ctrl-W closes the focused pane in a
