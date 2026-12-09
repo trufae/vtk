@@ -187,7 +187,10 @@ fn test_narrow_bar_does_not_activate_clipped_desktop_slots() {
 fn check_desktop_count_settings(mut app App) {
 	mut w := app.top_window() or { panic('expected a window') }
 	body := w.kids[0]
-	form := body.kids[0].kids[0]
+	strip := body.kids[0]
+	app.dispatch(Event{ key: int(`2`), ctrl: true })
+	assert strip.value == 1 && strip.kids[1].text() == 'Desktop' && !strip.kids[1].hidden
+	form := strip.kids[1].kids[0].kids[0]
 	mut rows := form.kids.filter(it.kind == .box && it.kids.len > 0 && it.kids[0].text() == 'Virtual desktops:')
 	assert rows.len == 1
 	mut row := rows[0]
