@@ -142,3 +142,26 @@ fn test_sort_filter_frozen_rows_and_width_survive_reopening() ! {
 	assert grid.table_row_at(0) == 0
 	assert !view.book.dirty()
 }
+
+fn test_formula_bar_draft_stays_with_its_cell_and_ctrl_arrow_jumps_data() {
+	mut app := vtk.new_app()
+	app.desktop = false
+	defer { app.fini() }
+	mut view := create_view(mut app, demo_book())
+	mut current := view.current() or { panic('missing sheet') }
+	mut grid := current.grid
+	grid.table_select(3, 1, 3, 1)
+	app.set_focus(view.formula)
+	view.formula.replace_range(0, view.formula.text().len, '=av')
+	app.dispatch(vtk.Event{key: int(vtk.Key.f4)})
+	assert view.formula.text() == '=AVG('
+	view.formula.replace_selection('B2:B4)')
+	grid.table_select(0, 1, 0, 1)
+	assert current.sheet.raw(1, 3) == '=AVG(B2:B4)'
+	assert current.sheet.raw(1, 0) == 'Notebook'
+	app.set_focus(grid)
+	app.dispatch(vtk.Event{key: int(vtk.Key.down), ctrl: true})
+	assert grid.get_value() == 5
+	_, direction := grid.table_sort_state()
+	assert direction == .none
+}

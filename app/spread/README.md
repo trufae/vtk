@@ -16,12 +16,13 @@ and Notes sheets with working formulas. New sheets start at 40 rows × 12 column
 CSV imports grow to fit, up to 1000 rows
 and 100 columns. The formula bar shows the active cell's original text; the grid
 shows its calculated value. Enter an address such as `B2` or `A1:D4` in the
-address box to navigate. F2 or Enter edits the cell in place, and typing replaces
+address box to navigate. F2, Enter, or double-click edits the cell in place, and typing replaces
 its content. Enter and Tab commit and move. Escape cancels. Use **[+]** beside
 the sheet tabs to add a sheet.
 
 Use the View menu to change selection mode. Drag or Shift-click / Shift-arrows to extend a selection;
-Ctrl-A selects all. Tab / Shift-Tab moves between cells; F6 leaves the grid for
+Ctrl-A selects all. Ctrl-arrow jumps across a run of populated or empty cells.
+Tab / Shift-Tab moves between cells; F6 leaves the grid for
 the toolbar. Ctrl-C copies values as TSV for other apps. Within VTK Sheets,
 Ctrl-V preserves formulas and adjusts relative references. Ctrl-Shift-V pastes
 values. Ctrl-D and Ctrl-R fill down and right. Paste applies one validated edit
@@ -74,7 +75,7 @@ references and cycles appear in the grid. Calculations keep full floating-point
 precision; the grid displays six decimal places. Use `Notes!A1` or
 `'January budget'!A1` to reference another sheet. Prefix a column or row with
 `$` to keep it fixed when pasting or filling a formula. While typing a function
-in the formula bar, Ctrl-Space inserts the first suggested function.
+in the formula bar, F4 inserts the first suggested function.
 
 Sorting, filtering, and manual row and column movement change the **view**.
 Cell addresses and formula references remain tied to the source data. Column
@@ -83,7 +84,7 @@ widths, sort and filter settings, frozen rows, and named views are saved in the
 Manual row and column moves apply to the current session.
 The File menu imports CSV as a new sheet and exports the current sheet's raw
 values/formulas in source order. Ctrl-S saves, Ctrl-Shift-S saves as, Ctrl-O opens,
-Ctrl-N creates a workbook, Ctrl-Shift-N adds a sheet, Ctrl+/ finds commands,
+Ctrl-N creates a workbook, Ctrl-Shift-N adds a sheet, F3 finds commands,
 and Ctrl-Q quits with an unsaved-change check.
 
 Unsaved edits are periodically checkpointed locally. After an interrupted

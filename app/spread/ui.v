@@ -34,6 +34,7 @@ mut:
 	window &vtk.Ctl
 	tabs &vtk.Ctl
 	formula &vtk.Ctl
+	formula_target ?FormulaTarget
 	address &vtk.Ctl
 	status &vtk.Ctl
 	format_menu &vtk.Ctl
@@ -52,6 +53,12 @@ mut:
 	grid &vtk.Ctl
 	chart_pane &vtk.Ctl
 	chart_view ?&ChartView
+}
+
+struct FormulaTarget {
+	grid &vtk.Ctl
+	row int
+	column int
 }
 
 fn sheet_cell(c &vtk.Ctl, row int, column int) string {
@@ -77,7 +84,7 @@ fn sheet_style(c &vtk.Ctl, row int, column int) vtk.TableCellStyle {
 	choices := context.sheet.dropdown(row, column)
 	if choices.len > 0 { style = vtk.TableCellStyle{...style, marker: '▾'} }
 	raw := context.sheet.raw(row, column)
-	if row < context.sheet.data.layout.headers && raw != '' { return vtk.TableCellStyle{...style, attr: style.attr | vtk.bold} }
+	if row < context.sheet.data.layout.headers && raw != '' { style = vtk.TableCellStyle{...style, attr: style.attr | vtk.bold} }
 	if raw.starts_with('=') && raw !in choices {
 		if context.sheet.display(row, column).starts_with('#') { return vtk.TableCellStyle{...style, fg: vtk.red, attr: style.attr | vtk.bold} }
 		return vtk.TableCellStyle{...style, align: .right}
@@ -116,7 +123,9 @@ fn (mut view BookView) update() {
 	grid := current.grid
 	view.window.set_text('VTK Sheets · ${if view.book.path == '' { 'Untitled' } else { os.file_name(view.book.path) }}${if view.modified { ' *' } else { '' }}')
 	range := grid.table_selection()
-	if range.x >= 0 {
+	if target := view.formula_target {
+		view.address.set_text(address(target.row, target.column))
+	} else if range.x >= 0 {
 		view.address.set_text(address(grid.get_value(), grid.table_selected_column()))
 		view.formula.set_text(current.sheet.raw(grid.get_value(), grid.table_selected_column()))
 	} else { view.address.set_text(''); view.formula.set_text('') }
@@ -139,7 +148,7 @@ fn (mut current SheetView) selection_summary(range vtk.TableRange) string {
 		'   ${current.grid.table_view_row_count()}/${current.grid.row_count} rows'
 	} else { '' }
 	if range.x < 0 { return 'No selection${shown}' }
-	if range.x == range.x2 && range.y == range.y2 { return 'F2 Edit   Ctrl+/ Commands${shown}' }
+	if range.x == range.x2 && range.y == range.y2 { return 'F2 Edit   F3 Commands${shown}' }
 	mut count, mut numeric := 0, 0
 	mut sum := f64(0)
 	mut visiting := map[string]bool{}
@@ -161,8 +170,13 @@ fn (mut current SheetView) selection_summary(range vtk.TableRange) string {
 	}) + shown
 }
 
-fn sheet_selected(mut c vtk.Ctl, mut _ vtk.App) {
+fn sheet_selected(mut c vtk.Ctl, mut app vtk.App) {
 	mut context := c.context[SheetView]() or { return }
+	context.view.commit_formula() or {
+		app.notify(err.msg(), 3000)
+		app.set_focus(context.view.formula)
+		return
+	}
 	context.view.update()
 }
 
@@ -170,8 +184,14 @@ fn sheet_changed(mut c vtk.Ctl, mut app vtk.App) {
 	sheet_selected(mut c, mut app)
 }
 
-fn sheet_tab_changed(mut c vtk.Ctl, mut _ vtk.App) {
+fn sheet_tab_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut view := c.context[BookView]() or { return }
+	view.commit_formula() or {
+		app.notify(err.msg(), 3000)
+		app.set_focus(view.formula)
+		return
+	}
+	if mut current := view.current() { current.grid.table_data_changed() }
 	view.update()
 }
 
@@ -186,12 +206,13 @@ fn sheet_tab_moved(mut c vtk.Ctl, from int, to int, mut _ vtk.App) {
 fn formula_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 	mut view := c.context[BookView]() or { return false }
 	if event.key == int(vtk.Key.escape) {
+		view.formula_target = none
 		view.update()
 		if current := view.current() { app.set_focus(current.grid) }
 		return true
 	}
-	if event.ctrl && event.key in [int(`z`), int(`y`)] { return false }
-	if c == view.formula && event.ctrl && event.key == int(vtk.Key.space) {
+	if event.ctrl && event.key_id() in [int(`z`), int(`y`)] { return false }
+	if c == view.formula && (event.key == int(vtk.Key.f4) || (event.ctrl && event.key == int(vtk.Key.space))) {
 		prefix, names := formula_suggestions(c.text())
 		if names.len > 0 { c.replace_range(c.text().len - prefix.len, c.text().len, names[0] + '(') }
 		return true
@@ -201,11 +222,25 @@ fn formula_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 
 fn formula_changed(mut c vtk.Ctl, mut _ vtk.App) {
 	mut view := c.context[BookView]() or { return }
+	if view.formula_target == none {
+		current := view.current() or { return }
+		if current.grid.table_selection().x < 0 { view.update(); return }
+		view.formula_target = FormulaTarget{grid: current.grid, row: current.grid.get_value(), column: current.grid.table_selected_column()}
+	}
 	_, names := formula_suggestions(c.text())
 	if names.len > 0 {
-		view.status.set_text('${names.join("  ")}   Ctrl+Space completes first match')
+		view.status.set_text('${names.join("  ")}   F4 completes first match')
 	} else if mut current := view.current() {
 		view.status.set_text(current.selection_summary(current.grid.table_selection()))
+	}
+}
+
+fn (mut view BookView) commit_formula() ! {
+	mut target := view.formula_target or { return }
+	view.formula_target = none
+	target.grid.table_apply([vtk.TableCellEdit{row: target.row, column: target.column, value: view.formula.text()}]) or {
+		view.formula_target = target
+		return err
 	}
 }
 
@@ -249,6 +284,7 @@ fn sheet_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 			return true
 		}
 		if event.ctrl {
+			if !event.alt && context.jump_cells(event) { return true }
 			action := match event.key_id() {
 				`v` { if event.shift { SheetAction.paste_values } else { SheetAction.paste } }
 				`d` { SheetAction.fill_down }
@@ -264,7 +300,40 @@ fn sheet_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 	return context.view.key(event, mut app)
 }
 
+fn (mut current SheetView) jump_cells(event vtk.Event) bool {
+	dx, dy := match event.key {
+		int(vtk.Key.left) { -1, 0 }
+		int(vtk.Key.right) { 1, 0 }
+		int(vtk.Key.up) { 0, -1 }
+		int(vtk.Key.down) { 0, 1 }
+		else { return false }
+	}
+	mut grid := current.grid
+	x, y := grid.table_view_column(grid.table_selected_column()), grid.table_view_row(grid.get_value())
+	if x < 0 || y < 0 { return true }
+	mut next_x, mut next_y := x, y
+	rows, columns := grid.table_view_row_count(), current.sheet.columns()
+	if x + dx < 0 || x + dx >= columns || y + dy < 0 || y + dy >= rows { return true }
+	in_data := current.sheet.raw(grid.table_row_at(y), grid.table_column_at(x)) != ''
+		&& current.sheet.raw(grid.table_row_at(y + dy), grid.table_column_at(x + dx)) != ''
+	for next_x + dx >= 0 && next_x + dx < columns && next_y + dy >= 0 && next_y + dy < rows {
+		value := current.sheet.raw(grid.table_row_at(next_y + dy), grid.table_column_at(next_x + dx))
+		if in_data && value == '' { break }
+		next_x, next_y = next_x + dx, next_y + dy
+		if !in_data && value != '' { break }
+	}
+	range := grid.table_selection()
+	anchor_x := if event.shift { if x == range.x { range.x2 } else { range.x } } else { next_x }
+	anchor_y := if event.shift { if y == range.y { range.y2 } else { range.y } } else { next_y }
+	grid.table_select(anchor_x, anchor_y, next_x, next_y)
+	return true
+}
+
 fn (mut view BookView) key(event vtk.Event, mut app vtk.App) bool {
+	if event.key == int(vtk.Key.f3) {
+		view.action(.commands, mut app)
+		return true
+	}
 	if !event.ctrl { return false }
 	action := match event.key_id() {
 		`s` { if event.shift { SheetAction.save_as } else { SheetAction.save } }
@@ -297,6 +366,7 @@ fn (mut view BookView) may_replace_workbook(mut app vtk.App) bool {
 }
 
 fn (mut view BookView) finish_edits(mut app vtk.App) bool {
+	view.commit_formula() or { app.notify(err.msg(), 3000); return false }
 	for page in view.tabs.children() {
 		if mut context := page.context[SheetView]() {
 			context.grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return false }
@@ -387,6 +457,7 @@ fn (mut view BookView) save(as_new bool, mut app vtk.App) bool {
 	view.clear_checkpoint() or { app.notify(err.msg(), 3500) }
 	view.modified = false
 	view.update()
+	app.remember_recent_file(recent_scope, path)
 	app.notify('Saved ${path}', 1500)
 	return true
 }
@@ -412,6 +483,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 	}
 	mut current := view.current() or { return }
 	mut grid := current.grid
+	view.commit_formula() or { app.notify(err.msg(), 3000); app.set_focus(view.formula); return }
 	if action != .edit {
 		grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return }
 	}
@@ -471,10 +543,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			}
 			grid.invalidate()
 		}
-		.apply {
-			if grid.table_selection().x < 0 { app.notify('Select a cell first', 1500); return }
-			grid.table_apply([vtk.TableCellEdit{row: grid.get_value(), column: grid.table_selected_column(), value: view.formula.text()}]) or { app.notify(err.msg(), 3000) }
-		}
+		.apply {}
 		.copy { app.set_focus(grid); app.copy_focus() }
 		.paste, .paste_values { current.paste(action == .paste_values, app) or { app.notify(err.msg(), 3000) } }
 		.fill_down, .fill_right { current.fill(action == .fill_right) or { app.notify(err.msg(), 3000) } }
@@ -544,7 +613,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			current.sheet.record(changes)
 			grid.invalidate()
 		}
-		.help { app.msgbox_for(view.window, 'VTK Sheets', 'Type to replace a cell or press F2 to edit it. Enter or Tab commits; Escape cancels.\nDrag to select a range. Click row or column headers to select them.\nEnter A1 or A1:C5 in the address box to jump to a range.\nCtrl+/ finds commands. Ctrl-S saves. Ctrl-O opens. Ctrl-N starts a new workbook.\nCtrl-click a column header to sort. Drag a boundary to resize; double-click to fit.') }
+		.help { app.msgbox_for(view.window, 'VTK Sheets', 'Type to replace a cell or press F2 to edit it. Enter or Tab commits; Escape cancels.\nDrag to select a range. Click row or column headers to select them.\nEnter A1 or A1:C5 in the address box to jump to a range.\nF3 finds commands. Ctrl-S saves. Ctrl-O opens. Ctrl-N starts a new workbook.\nCtrl-click a column header to sort. Drag a boundary to resize; double-click to fit.') }
 	}
 	if action in [.new_sheet, .import_csv, .undo, .redo, .color, .clear_color, .insert_row, .insert_column,
 		.format_general, .format_currency, .format_percent, .format_date, .add_dropdown, .clear_dropdown,

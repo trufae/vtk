@@ -30,7 +30,13 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 	}
 	if e.button != .left || !e.pressed || e.motion { return false }
 	if c.scrollbar && e.x == c.x + c.w - 1 { return false }
-	if c.table_editing() {
+	if mut draft := c.table.draft {
+		if draft.rect().contains(e.x, e.y) {
+			app.set_focus(&c)
+			draft.editor_mouse(e, mut app)
+			c.invalidate_paint()
+			return true
+		}
 		c.table_finish_edit(true) or { app.notify(err.msg(), 3000); return true }
 		if c.destroyed || !same_app(c.root().app, &app) || !c.visible() { return true }
 	}
@@ -96,6 +102,13 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 		c.table_select(0, ay, c.kids.len - 1, y)
 	} else { c.table_select_to(x, y, e.shift) }
 	if c.destroyed || !same_app(c.root().app, &app) || !c.visible() { return true }
+	if c.table.inline_edit && column >= 0 && !e.shift && !e.ctrl && !e.alt {
+		c.count_click(e, app.now())
+		if c.click_count == 2 {
+			c.table_edit_cell(none, mut app)
+			return true
+		}
+	}
 	if c.table.multi_select { c.table.drag = .range; app.drag = &c }
 	return true
 }

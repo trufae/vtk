@@ -39,6 +39,24 @@ fn grid_click(mut app App, x int, y int, ctrl bool) {
 	app.dispatch(Event{kind: .mouse, button: .left, x: x, y: y, ctrl: ctrl})
 }
 
+fn test_double_click_edits_inline_and_enter_moves_to_the_next_row() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut grid, data := grid_setup(mut app)
+	grid.table.selection = .cells
+	grid.table.inline_edit = true
+	grid.table.editable = true
+	grid.table.edit = grid_edit
+	cell := grid.table_cell_rect(0, 0)
+	grid_click(mut app, cell.x, cell.y, false)
+	grid_click(mut app, cell.x, cell.y, false)
+	assert grid.table_editing() && app.window_list().len == 1
+	app.dispatch(Event{key: `s`})
+	app.dispatch(Event{key: int(Key.enter)})
+	assert !grid.table_editing() && data.cells[0][0] == 'pears'
+	assert grid.get_value() == 1
+}
+
 fn test_table_defaults_and_stable_sort_keep_source_ids() {
 	mut app := new_app()
 	mut grid, _ := grid_setup(mut app)

@@ -71,6 +71,12 @@ source column ID. `set_value(source_row)` keeps its existing meaning and collaps
 the row anchor. Custom mouse handlers that calculate a display row must translate
 it before calling `set_value` or accessing application data.
 
+Set `table.row_filter` to a source-row predicate and call
+`table_data_changed()` to apply it. Use `table_view_row_count()` for visible row
+indexes and `row_count` for backing data. Hidden rows return `-1` from
+`table_view_row`. `table.frozen_rows` keeps the leading visible rows on screen
+when the body scrolls.
+
 Click to select. Shift-click, Shift-arrows, and dragging extend ranges when enabled.
 In Cells mode, clicking/dragging the row-number gutter selects complete rows.
 In Columns mode, drag headers to select columns. Ctrl-drag moves a column.
@@ -93,6 +99,9 @@ With `sortable` enabled, ordinary row-mode header clicks cycle ascending,
 descending and source order. Other selection modes use Ctrl-click to sort,
 leaving ordinary header clicks available for selection. Ctrl-Up/Down sorts the
 active column. `table_sort_state()` returns the source column and direction.
+`table.sort_header_rows` keeps leading rows out of sorts.
+`table_sort_range(column, direction, first, last)` sorts an inclusive interval
+of view rows, using complete rows and leaving the backing data untouched.
 
 `table_move_row(from_view_row, to_view_row)` and
 `table_move_column(from_view_column, to_view_column)` move view entries without
@@ -108,10 +117,10 @@ moving entries collapse range anchors while preserving the active source cell.
 notifications use the usual control/app callback. They may close or destroy the
 control. `changed` remains the selection notification.
 
-Call `table_refresh()` after replacing or changing source data. It resets manual
-row order and reapplies any active sort. VTK detects changes to `row_count` automatically.
-Editing automatically reapplies active sorting, while retaining manual row order
-when no sort is active. Simple unsorted tables allocate no per-row view mapping.
+Call `table_data_changed()` after editing source data to update the sort and
+filter while keeping the current row order where possible. `table_refresh()`
+also resets manual order. VTK detects changes to `row_count` automatically.
+Simple unsorted, unfiltered tables allocate no per-row view mapping.
 Shift-wheel and horizontal wheel events scroll columns while keeping row numbers fixed.
 
 ## Editing and clipboard
@@ -139,6 +148,12 @@ target and calls `table.edit` **once**, then refreshes sorting and emits
 application data and leave it unchanged on error. It can record the batch as
 one undo action.
 
+Set `table.inline_edit = true` to edit in the active cell with F2, Enter,
+typing, or a double-click. Enter and Tab apply the edit before moving.
+Escape cancels. `table_editing()` reports an active inline draft and
+`table_finish_edit(commit)` applies or cancels it. A rejected edit leaves the
+draft available for correction.
+
 `table_selection_text()` and `app.copy_focus()` copy the selected rectangle as
 TSV in view order, quoting tabs, newlines and quotes. `table.copyable` defaults to
 true and can disable this. `table_paste(text)` applies TSV at the selection's
@@ -147,6 +162,8 @@ paste use it when enabled. Out-of-bounds, read-only and malformed input reject t
 whole batch before the callback. Delete/Backspace clears the selected cells in
 one batch. `parse_table_data(text, delimiter)` provides the same strict quoted
 CSV/TSV parser for importers.
+`table.copy_range` can override copying to attach application-specific data
+with `app.clipboard_set_with()`.
 
 ## Cell colors
 
@@ -166,6 +183,10 @@ palette/truecolor encoding as the rest of VTK. A callback's explicit colors
 override stored cell styles. Unset fields inherit them. `table_clear_cell_styles()`
 clears stored styles, retaining the callback. Selection colors take precedence to
 keep the selected area readable. The active cell also receives bold underline.
+Use `align` to override a cell's column alignment and `marker` to draw a suffix
+at the right edge. Clicking the marker selects the cell and calls
+`table.marker_pressed` when supplied. Enable `table.accent_headers` to mark the
+headers that intersect the selection.
 
 The [spreadsheet example](../app/spread/README.md) demonstrates this API
 with formulas, undo/redo, workbook persistence, editable colors and sheet tabs.

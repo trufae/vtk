@@ -44,7 +44,7 @@ fn (view &BookView) add_command(mut menu vtk.Ctl, action SheetAction) {
 		.open { 'Ctrl+O' }
 		.save { 'Ctrl+S' }
 		.edit { 'F2' }
-		.commands { 'Ctrl+/' }
+		.commands { 'F3' }
 		.paste_values { 'Ctrl+Shift+V' }
 		.fill_down { 'Ctrl+D' }
 		.fill_right { 'Ctrl+R' }

@@ -37,10 +37,11 @@ fn (c &Ctl) table_row_at_offset(offset int) int {
 pub fn (c &Ctl) table_cell_rect(row int, column int) Rect {
 	r := c.table_column_rect(column)
 	view := c.table_view_row(row)
+	frozen := c.table_frozen_height()
 	mut offset := view
-	if view >= c.table_frozen_height() {
+	if view >= frozen {
 		offset -= c.top
-		if offset < c.table_frozen_height() { return Rect{} }
+		if frozen > 0 && offset < frozen { return Rect{} }
 	}
 	return if r.w > 0 && view >= 0 { Rect{r.x, c.y + 1 + offset, r.w, 1} } else { Rect{} }
 }
