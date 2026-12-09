@@ -18,7 +18,7 @@ fn configure_bundled_test_programs(mut app vtk.App) ! {
 	configure_programs(mut app, catalog, none)
 }
 
-fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
+fn test_spreadsheet_launched_from_desktop_dispatches_grid_and_menu_actions() ! {
 	mut app := vtk.new_app()
 	defer { app.fini() }
 	app.start_programs = true
@@ -31,11 +31,19 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
 	sheets := app.top_window() or { panic('missing Sheets window') }
 	mut grid := app.focused_ctl() or { panic('missing sheet grid') }
 	assert grid.kind == .table && grid.table_select(1, 1, 1, 1)
-	app.redraw()
-	sheet_body := sheets.children().filter(it.kind == .box)[0]
-	sort := sheet_body.children()[0].children().filter(it.text() == 'Sort ↑')[0].rect()
-	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: sort.x, y: sort.y})
-	assert grid.table_row_at(0) != 0
+	app.dispatch(vtk.Event{kind: .paste, text: '2\n1'})
+	data_menu := sheets.children().filter(it.kind == .menu && it.text() == 'Data')[0]
+	mut sort := data_menu.children().filter(it.text() == 'Sort ascending')[0]
+	sort.fire()
+	assert grid.table_row_at(0) == 0 && grid.table_row_at(1) == 2
+}
+
+fn test_slides_launched_from_desktop_dispatches_toolbar_and_menu_actions() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.start_programs = true
+	app.dispatch(vtk.Event{kind: .resize, width: 120, height: 40})
+	configure_bundled_test_programs(mut app)!
 	app.app_menu(0, 39)
 	for _ in 0 .. 2 { app.dispatch(vtk.Event{key: int(vtk.Key.right)}) }
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
@@ -55,7 +63,7 @@ fn test_apps_launched_from_desktop_dispatch_toolbar_and_menu_actions() ! {
 	file_menu := slides.children().filter(it.kind == .menu && it.text() == 'File')[0]
 	mut present := file_menu.children().filter(it.text() == 'Present')[0]
 	present.fire()
-	assert app.window_list().len == 3
+	assert app.window_list().len == 2
 }
 
 fn test_program_windows_open_and_quit_on_shared_desktop() ! {
