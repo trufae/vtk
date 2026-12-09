@@ -1,5 +1,6 @@
 module slides
 
+import os
 import vtk
 
 fn test_parse_chart() {
@@ -265,6 +266,23 @@ fn test_presenter_view_keeps_notes_out_of_audience_view() {
 	app.dispatch(vtk.Event{kind: .key, key: int(vtk.Key.escape)})
 	assert deck.presentation == none && deck.presentation_clock == 0
 	assert deck.canvas.has_focus()
+}
+
+fn test_html_export_includes_all_slides_and_omits_speaker_notes() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := new_deck_state(app.window('Slides', 40, 12))
+	deck.slides = [Slide{body: '# First & <second>', notes: 'Private presenter cue'}, Slide{body: '# Another slide'}]
+	path := os.join_path(os.temp_dir(), 'vtk-slides-html-${os.getpid()}.html')
+	defer { os.rm(path) or {} }
+	mut out := os.create(path) or { panic(err) }
+	write_deck_html(mut out, deck) or { panic(err) }
+	out.close()
+	html := os.read_file(path) or { panic(err) }
+	assert html.contains('First &amp; &lt;second&gt;')
+	assert html.contains('Another slide') && html.contains('aria-label="Slide 2" hidden')
+	assert !html.contains('Private presenter cue')
+	assert html.contains('@media print') && html.contains('function showSlide(index)')
 }
 
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {

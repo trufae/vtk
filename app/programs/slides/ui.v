@@ -34,6 +34,7 @@ enum SlideAction {
 	open
 	save
 	save_as
+	export_html
 	quit
 	clone_slide
 	delete_slide
@@ -521,6 +522,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.open { deck.open(none, mut app) }
 		.save { deck.save(false, mut app) }
 		.save_as { deck.save(true, mut app) }
+		.export_html { deck.export_html(mut app) }
 		.quit {
 			app.close(mut deck.window)
 			return
@@ -667,6 +669,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	file.add_recent_files(recent_scope, open_recent_deck)
 	menu_item(mut file, deck, 'Save', .save, shortcut: 'Ctrl-S')
 	menu_item(mut file, deck, 'Save as...', .save_as, shortcut: 'Ctrl-Shift-S')
+	menu_item(mut file, deck, 'Export HTML...', .export_html)
 	file.menu_separator()
 	menu_item(mut file, deck, 'Settings...', .settings, shortcut: 'Ctrl-,')
 	file.menu_separator()
