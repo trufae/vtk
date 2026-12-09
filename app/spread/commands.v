@@ -29,6 +29,9 @@ fn (view &BookView) add_command(mut menu vtk.Ctl, action SheetAction) {
 		.save { 'Ctrl+S' }
 		.edit { 'F2' }
 		.commands { 'Ctrl+/' }
+		.paste_values { 'Ctrl+Shift+V' }
+		.fill_down { 'Ctrl+D' }
+		.fill_right { 'Ctrl+R' }
 		else { '' }
 	}
 	mut item := menu.menu_item(action.caption(), book_action, shortcut: shortcut)
@@ -46,7 +49,7 @@ mut:
 
 const searchable_actions = [
 	SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv,
-	.edit, .copy, .paste, .undo, .redo, .ascending, .descending, .reset,
+	.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .undo, .redo, .ascending, .descending, .reset,
 	.color, .clear_color, .chart, .select_cells, .select_rows, .select_columns, .help, .demo,
 ]
 

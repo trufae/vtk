@@ -80,3 +80,18 @@ fn test_csv_and_addresses_handle_quotes_unicode_and_bounds() ! {
 		assert rejected
 	}
 }
+
+fn test_cross_sheet_references_recalculate_and_preserve_anchor_semantics() ! {
+	mut book := demo_book()
+	mut budget := book.sheets[0]
+	mut notes := book.sheets[1]
+	notes.apply([vtk.TableCellEdit{row: 0, column: 1, value: "=AVERAGE('Budget'!\$D2:\$D4)"}])!
+	assert notes.display(0, 1) == '10.166667'
+	budget.apply([vtk.TableCellEdit{row: 1, column: 1, value: '1'}])!
+	assert notes.display(0, 1) == '6.666667'
+	budget.apply([vtk.TableCellEdit{row: 1, column: 1, value: '=Notes!B1'}])!
+	assert notes.display(0, 1) == '#CYCLE!'
+	assert translate_formula("=SUM(\$A1,B\$2,\$C\$3,'Budget'!D4,1E10)", 1, 2) ==
+		"=SUM(\$A2,D\$2,\$C\$3,'Budget'!F5,1E10)"
+	assert translate_formula('=A1', -1, 0) == '=#REF!'
+}

@@ -18,7 +18,7 @@ const recent_scope = 'sheets'
 
 enum SheetAction {
 	new_book demo new_sheet open save save_as import_csv export_csv quit edit
-	apply copy paste undo redo ascending descending reset color clear_color
+	apply copy paste paste_values fill_down fill_right undo redo ascending descending reset color clear_color
 	chart commands format select_cells select_rows select_columns help about
 }
 
@@ -188,7 +188,24 @@ fn book_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 
 fn sheet_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
 	mut context := c.context[SheetView]() or { return false }
-	if c.table_editing() && event.ctrl && event.key in [int(`z`), int(`y`)] { return false }
+	if !c.table_editing() {
+		if event.kind == .paste {
+			context.paste_text(event.text) or { app.notify(err.msg(), 3000) }
+			return true
+		}
+		if event.ctrl {
+			action := match event.key_id() {
+				`v` { if event.shift { SheetAction.paste_values } else { SheetAction.paste } }
+				`d` { SheetAction.fill_down }
+				`r` { SheetAction.fill_right }
+				else { return context.view.key(event, mut app) }
+			}
+			context.view.action(action, mut app)
+			return true
+		}
+	} else if event.ctrl && event.key_id() in [int(`z`), int(`y`)] {
+		return false
+	}
 	return context.view.key(event, mut app)
 }
 
@@ -235,6 +252,7 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table.pasteable = true
 	grid.table.tab_navigation = true
 	grid.table.edit = sheet_edit
+	grid.table.copy_range = copy_sheet_range
 	grid.table.edit_value = sheet_raw
 	grid.table.cell_style = sheet_style
 	grid.table.compare = sheet_compare
@@ -304,6 +322,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			for sheet in view.book.sheets { id = math.max(id, sheet.data.id + 1) }
 			sheet := new_sheet(id, name.trim_space(), 40, 12)
 			view.book.sheets << sheet
+			view.book.link_sheets()
 			view.add_sheet(sheet)
 			view.tabs.set_value(view.tabs.children().len - 1)
 		}
@@ -319,6 +338,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			for sheet in view.book.sheets { id = math.max(id, sheet.data.id + 1) }
 			sheet := import_csv(id, os.file_name(path), text) or { app.notify(err.msg(), 4000); return }
 			view.book.sheets << sheet
+			view.book.link_sheets()
 			view.add_sheet(sheet)
 			view.tabs.set_value(view.tabs.children().len - 1)
 		}
@@ -350,7 +370,8 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			grid.table_apply([vtk.TableCellEdit{row: grid.get_value(), column: grid.table_selected_column(), value: view.formula.text()}]) or { app.notify(err.msg(), 3000) }
 		}
 		.copy { app.set_focus(grid); app.copy_focus() }
-		.paste { grid.table_paste(app.clipboard_text()) or { app.notify(err.msg(), 3000) } }
+		.paste, .paste_values { current.paste(action == .paste_values, app) or { app.notify(err.msg(), 3000) } }
+		.fill_down, .fill_right { current.fill(action == .fill_right) or { app.notify(err.msg(), 3000) } }
 		.undo, .redo { if current.sheet.undo_edit(action == .redo) { grid.table_refresh() } }
 		.ascending, .descending { grid.table_sort(grid.table_selected_column(), if action == .ascending { .ascending } else { .descending }) }
 		.reset { grid.table_sort(grid.table_selected_column(), .none) }
@@ -409,7 +430,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	address_label.submit, address_label.keyfn = select_address, formula_key
 	for title, actions in {
 		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
-		'Edit': [SheetAction.edit, .copy, .paste, .undo, .redo]
+		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .undo, .redo]
 		'Data': [SheetAction.ascending, .descending, .reset, .chart]
 		'View': [SheetAction.select_cells, .select_rows, .select_columns]
 		'Help': [SheetAction.commands, .help, .demo, .about]

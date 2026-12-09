@@ -70,3 +70,25 @@ fn test_blank_book_address_range_and_inline_cancel() {
 	assert current.sheet.raw(2, 2) == ''
 	assert !view.book.dirty()
 }
+
+fn test_clipboard_and_fill_distinguish_formulas_from_values() {
+	mut app := vtk.new_app()
+	app.desktop = false
+	app.ctrl_c = .copy
+	defer { app.fini() }
+	mut view := create_view(mut app, demo_book())
+	mut current := view.current() or { panic('missing sheet') }
+	mut grid := current.grid
+	grid.table_select(3, 1, 3, 1)
+	app.dispatch(vtk.Event{key: `c`, ctrl: true})
+	assert app.clipboard_text() == '14'
+	grid.table_select(3, 2, 3, 2)
+	app.dispatch(vtk.Event{key: `v`, ctrl: true})
+	assert current.sheet.raw(2, 3) == '=B3*C3'
+	app.dispatch(vtk.Event{key: `v`, ctrl: true, shift: true})
+	assert current.sheet.raw(2, 3) == '14'
+	grid.table_select(3, 1, 3, 3)
+	app.dispatch(vtk.Event{key: `d`, ctrl: true})
+	assert current.sheet.raw(2, 3) == '=B3*C3'
+	assert current.sheet.raw(3, 3) == '=B4*C4'
+}

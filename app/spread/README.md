@@ -21,8 +21,10 @@ its content. Enter and Tab commit and move. Escape cancels.
 
 Use the View menu to change selection mode. Drag or Shift-click / Shift-arrows to extend a selection;
 Ctrl-A selects all. Tab / Shift-Tab moves between cells; F6 leaves the grid for
-the toolbar. Ctrl-C copies selected cells as TSV. Ctrl-V or bracketed paste applies
-one validated edit batch, and Delete clears the selection. The Edit menu also
+the toolbar. Ctrl-C copies values as TSV for other apps. Within VTK Sheets,
+Ctrl-V preserves formulas and adjusts relative references. Ctrl-Shift-V pastes
+values. Ctrl-D and Ctrl-R fill down and right. Paste applies one validated edit
+batch, and Delete clears the selection. The Edit menu also
 provides Copy and Paste. Undo/redo covers cell edits, bulk paste, deletion and
 background colors; Ctrl-Z / Ctrl-Y operate on the current sheet.
 
@@ -51,13 +53,14 @@ In Columns mode, ordinary header dragging selects columns; Alt-drag still moves
 them. Row numbers and the formula bar always identify the original source cell.
 
 Formulas support arithmetic (`+ - * /`), parentheses, unary signs, decimal and
-exponential numbers, A1 references, and `SUM`, `AVG`, `MIN`, `MAX`, `COUNT` with
+exponential numbers, A1 references, and `SUM`, `AVERAGE` (also `AVG`), `MIN`,
+`MAX`, and `COUNT` with
 comma-separated expressions or ranges, for example `=SUM(D2:D8)*1.2`.
 Ranges ignore blank and text cells. Errors such as division by zero, invalid
 references and cycles appear in the grid. Calculations keep full floating-point
-precision; the grid displays six decimal places. Formulas refer to cells within
-their own sheet; cross-sheet references and formula translation on copy are not
-implemented in this example.
+precision; the grid displays six decimal places. Use `Notes!A1` or
+`'January budget'!A1` to reference another sheet. Prefix a column or row with
+`$` to keep it fixed when pasting or filling a formula.
 
 Sorting and manual row/column movement reorder the **view**, retaining source
 cell addresses and formula references. They do not rewrite the source data.

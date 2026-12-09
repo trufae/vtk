@@ -69,6 +69,7 @@ pub mut:
 	inline_edit bool
 	pasteable bool
 	copyable bool = true
+	copy_range ?Callback
 	tab_navigation bool
 	compare ?TableCompareCallback
 	cell_style ?TableStyleCallback

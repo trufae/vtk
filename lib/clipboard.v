@@ -29,7 +29,7 @@ pub fn (app &App) clipboard_data[T]() ?&T {
 }
 
 pub fn (mut app App) copy_focus() bool {
-	c := app.focus or { return false }
+	mut c := app.focus or { return false }
 	if !app.can_access(c) || !c.visible() { return false }
 	editor := if draft := c.table.draft { draft } else { c }
 	if editor.kind in [.entry, .multiline, .markdown] && !editor.secret {
@@ -41,6 +41,10 @@ pub fn (mut app App) copy_focus() bool {
 		return false
 	}
 	if c.kind == .table && c.table.copyable && c.table_selection().x >= 0 {
+		if copy := c.table.copy_range {
+			copy(mut c, mut app)
+			return true
+		}
 		app.clipboard_set(c.table_selection_text())
 		return true
 	}

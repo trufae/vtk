@@ -43,14 +43,6 @@ fn (mut p Formula) product() !f64 {
 	return value
 }
 
-fn (mut p Formula) reference() !(int, int) {
-	p.space()
-	start := p.pos
-	for p.pos < p.text.len && ((p.text[p.pos] >= `A` && p.text[p.pos] <= `Z`) || (p.text[p.pos] >= `a` && p.text[p.pos] <= `z`)) { p.pos++ }
-	for p.pos < p.text.len && p.text[p.pos] >= `0` && p.text[p.pos] <= `9` { p.pos++ }
-	return cell_address(p.text[start..p.pos])!
-}
-
 fn (mut p Formula) factor() !f64 {
 	p.space()
 	p.depth++
@@ -63,14 +55,19 @@ fn (mut p Formula) factor() !f64 {
 		if !p.take(`)`) { return error('#SYNTAX!') }
 		return value
 	}
+	if p.text[p.pos..].starts_with('#REF!') { return error('#REF!') }
 	start := p.pos
-	for p.pos < p.text.len && ((p.text[p.pos] >= `A` && p.text[p.pos] <= `Z`) || (p.text[p.pos] >= `a` && p.text[p.pos] <= `z`)) { p.pos++ }
+	for p.pos < p.text.len && reference_letter(p.text[p.pos]) { p.pos++ }
 	if p.pos > start {
 		name := p.text[start..p.pos].to_upper()
 		if p.take(`(`) { return p.function(name)! }
 		p.pos = start
-		row, column := p.reference()!
-		return p.sheet.number(row, column, mut p.visiting)!
+	}
+	if p.pos < p.text.len && (reference_letter(p.text[p.pos]) || p.text[p.pos] in [u8(39), `$`]) {
+		reference := parse_reference(p.text, p.pos)!
+		p.pos = reference.end
+		mut sheet := p.sheet.reference_sheet(reference.sheet_name)!
+		return sheet.number(reference.row, reference.column, mut p.visiting)!
 	}
 	for p.pos < p.text.len && ((p.text[p.pos] >= `0` && p.text[p.pos] <= `9`) || p.text[p.pos] == `.`) { p.pos++ }
 	if p.pos < p.text.len && p.text[p.pos] in [`e`, `E`] {
@@ -83,22 +80,27 @@ fn (mut p Formula) factor() !f64 {
 }
 
 fn (mut p Formula) function(name string) !f64 {
-	if name !in ['SUM', 'AVG', 'MIN', 'MAX', 'COUNT'] { return error('#NAME?') }
+	if name !in ['SUM', 'AVG', 'AVERAGE', 'MIN', 'MAX', 'COUNT'] { return error('#NAME?') }
 	mut values := []f64{}
 	if !p.take(`)`) {
 		for {
 			start := p.pos
 			mut is_range := false
-			if row, column := p.reference() {
+			if first := parse_reference(p.text, start) {
+				p.pos = first.end
 				if p.take(`:`) {
-					last_row, last_column := p.reference()!
-					if last_row >= p.sheet.data.cells.len || last_column >= p.sheet.columns() || row >= p.sheet.data.cells.len || column >= p.sheet.columns() { return error('#REF!') }
-					for r in math.min(row, last_row) .. math.max(row, last_row) + 1 {
-						for c in math.min(column, last_column) .. math.max(column, last_column) + 1 {
-							raw := p.sheet.raw(r, c).trim_space()
+					p.space()
+					last := parse_reference(p.text, p.pos)!
+					p.pos = last.end
+					mut sheet := p.sheet.reference_sheet(first.sheet_name)!
+					if last.sheet_name != '' && p.sheet.reference_sheet(last.sheet_name)! != sheet { return error('#REF!') }
+					if math.max(first.row, last.row) >= sheet.data.cells.len || math.max(first.column, last.column) >= sheet.columns() { return error('#REF!') }
+					for r in math.min(first.row, last.row) .. math.max(first.row, last.row) + 1 {
+						for c in math.min(first.column, last.column) .. math.max(first.column, last.column) + 1 {
+							raw := sheet.raw(r, c).trim_space()
 							if raw == '' { continue }
 							if !raw.starts_with('=') { strconv.atof64(raw) or { continue } }
-							values << p.sheet.number(r, c, mut p.visiting)!
+							values << sheet.number(r, c, mut p.visiting)!
 						}
 					}
 					is_range = true
@@ -119,6 +121,6 @@ fn (mut p Formula) function(name string) !f64 {
 			else { result + value }
 		}
 	}
-	return if name == 'AVG' { result / values.len } else { result }
+	return if name in ['AVG', 'AVERAGE'] { result / values.len } else { result }
 }
 

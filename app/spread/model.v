@@ -37,6 +37,7 @@ struct Change {
 struct Sheet {
 mut:
 	data SheetData
+	directory ?&SheetDirectory
 	cache map[string]string
 	undo [][]Change
 	redo [][]Change
@@ -45,8 +46,29 @@ mut:
 struct Book {
 mut:
 	sheets []&Sheet
+	directory &SheetDirectory = &SheetDirectory{}
 	path string
 	saved string
+}
+
+@[heap]
+struct SheetDirectory {
+mut:
+	sheets []&Sheet
+}
+
+fn (mut book Book) link_sheets() {
+	book.directory.sheets = book.sheets.clone()
+	for mut sheet in book.sheets {
+		sheet.directory = book.directory
+	}
+}
+
+fn (mut sheet Sheet) invalidate_formulas() {
+	if mut directory := sheet.directory {
+		for mut member in directory.sheets { member.cache = {} }
+	}
+	sheet.cache = {}
 }
 
 fn column_name(column int) string {
@@ -106,14 +128,15 @@ fn display_number(value f64) string {
 fn (mut sheet Sheet) number(row int, column int, mut visiting map[string]bool) !f64 {
 	if row < 0 || row >= sheet.data.cells.len || column < 0 || column >= sheet.columns() { return error('#REF!') }
 	key := address(row, column)
-	if visiting[key] { return error('#CYCLE!') }
+	visit := '${sheet.data.id}:${key}'
+	if visiting[visit] { return error('#CYCLE!') }
 	if visiting.len >= 128 { return error('#DEPTH!') }
 	raw := sheet.raw(row, column).trim_space()
 	if raw == '' { return 0 }
 	if !raw.starts_with('=') { return strconv.atof64(raw) or { return error('#VALUE!') } }
 	if cached := sheet.cache[key] { return strconv.atof64(cached) or { return error(cached) } }
-	visiting[key] = true
-	defer { visiting.delete(key) }
+	visiting[visit] = true
+	defer { visiting.delete(visit) }
 	mut formula := Formula{sheet: &sheet, text: raw[1..], visiting: visiting}
 	value := formula.expression()!
 	formula.space()
@@ -141,7 +164,7 @@ fn (mut sheet Sheet) record(changes []Change) {
 	for change in changes { sheet.apply_change(change, false) }
 	sheet.undo << changes
 	sheet.redo = []
-	sheet.cache = map[string]string{}
+	sheet.invalidate_formulas()
 }
 
 fn (mut sheet Sheet) apply_change(change Change, reverse bool) {
@@ -163,7 +186,7 @@ fn (mut sheet Sheet) undo_edit(redo bool) bool {
 		for i := changes.len - 1; i >= 0; i-- { sheet.apply_change(changes[i], true) }
 		sheet.redo << changes
 	}
-	sheet.cache = map[string]string{}
+	sheet.invalidate_formulas()
 	return true
 }
 
@@ -208,12 +231,14 @@ fn load_book(path string) !Book {
 		if columns == 0 || columns > max_columns || item.cells.any(it.len != columns) { return error('Invalid sheet dimensions') }
 		book.sheets << &Sheet{data: item}
 	}
+	book.link_sheets()
 	book.saved = book.snapshot()
 	return book
 }
 
 fn blank_book() Book {
 	mut book := Book{sheets: [new_sheet(1, 'Sheet 1', 40, 12)]}
+	book.link_sheets()
 	book.saved = book.snapshot()
 	return book
 }
@@ -234,6 +259,7 @@ fn demo_book() Book {
 	notes.data.cells[1][0] = 'F2 / Enter edits. Shift-arrows or drag selects a rectangle.'
 	notes.data.cells[2][0] = 'Ctrl-click a header sorts. Drag headers to reorder columns.'
 	mut book := Book{sheets: [budget, notes]}
+	book.link_sheets()
 	book.saved = book.snapshot()
 	return book
 }
