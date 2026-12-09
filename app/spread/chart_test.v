@@ -1,6 +1,8 @@
 module spread
 
 import math
+import io.util
+import os
 import vtk
 
 fn test_chart_keeps_numeric_data_in_a_row_with_text() ! {
@@ -100,5 +102,33 @@ fn test_chart_dialog_changes_styles_titles_bounds_and_restores_sheet_focus() {
 	view.action(.chart, mut app)
 	assert app.window_list().len == 1
 	assert app.focused_ctl()? == current.grid
-	assert !view.book.dirty()
+	assert view.book.dirty()
+	assert current.sheet.data.charts[0].title == 'Budget overview'
+}
+
+fn test_chart_pane_recalculates_and_saved_chart_reopens_with_its_source() ! {
+	mut app := vtk.new_app()
+	app.desktop = false
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 130, height: 32})
+	mut view := create_view(mut app, demo_book())
+	mut sheet := view.current() or { panic('missing sheet') }
+	sheet.grid.table_select(0, 0, 3, 3)
+	view.action(.chart, mut app)
+	assert app.window_list().len == 1
+	assert !sheet.chart_pane.hidden
+	chart := sheet.chart_view or { panic('missing chart') }
+	assert chart.plot.chart.series[2].values[0] == 14
+	sheet.grid.table_apply([vtk.TableCellEdit{row: 1, column: 1, value: '10'}])!
+	assert chart.plot.chart.series[2].values[0] == 35
+	root := util.temp_dir(pattern: 'vtk-sheet-chart-')!
+	defer { os.rmdir_all(root) or {} }
+	file := os.join_path(root, 'chart.vtksheet')
+	view.book.save(file)!
+	view.replace_book(load_book(file)!, mut app)
+	sheet = view.current() or { panic('missing sheet') }
+	sheet.open_chart(mut app)
+	reopened := sheet.chart_view or { panic('missing saved chart') }
+	assert reopened.source.text() == 'A1:D4'
+	assert reopened.plot.chart.series[2].values[0] == 35
 }

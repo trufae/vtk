@@ -44,9 +44,12 @@ The chart dialog lets you change its type, chart title, X/Y axis titles, value
 minimum/maximum and each series' RGB color. Press Apply (or Enter in a field) to
 update titles and bounds. Blank bounds use automatic scaling, including zero;
 switching to bars swaps the category and value axes. Escape closes the chart.
-Charts are previews of the selected values at opening time; their settings are
-not saved in the workbook. `--chart` opens a chart of the first four rows and
-columns on startup. Build with `-d vtk_snapshot` for a headless chart preview.
+Charts use the selected cells as a live source range and update as their values
+change. Change the range in the chart settings. On a wide terminal the editor
+opens next to the grid. On a narrow terminal it opens in a focused chart view.
+Use Data → Open chart to return to a chart saved in the workbook. `--chart`
+opens a chart of the first four rows and columns on startup. Build with
+`-d vtk_snapshot` for a headless chart preview.
 
 Ctrl-click a column header cycles ascending, descending and source order. The
 Data menu sorts the active column within a selected range or across the sheet

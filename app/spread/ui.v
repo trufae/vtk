@@ -20,7 +20,7 @@ const recent_scope = 'sheets'
 enum SheetAction {
 	new_book demo new_sheet open save save_as import_csv export_csv quit edit
 	apply copy paste paste_values fill_down fill_right undo redo ascending descending reset color clear_color
-	chart commands format select_cells select_rows select_columns help about
+	chart open_chart commands format select_cells select_rows select_columns help about
 	find insert_row insert_column format_general format_currency format_percent format_date
 	filter_rows clear_filter freeze_rows unfreeze_rows toggle_heading save_view open_view
 }
@@ -44,6 +44,8 @@ mut:
 	view &BookView
 	sheet &Sheet
 	grid &vtk.Ctl
+	chart_pane &vtk.Ctl
+	chart_view ?&ChartView
 }
 
 fn sheet_cell(c &vtk.Ctl, row int, column int) string {
@@ -114,6 +116,11 @@ fn (mut view BookView) update() {
 
 fn (mut view BookView) workbook_changed() {
 	view.modified = view.book.dirty()
+	for page in view.tabs.children() {
+		if context := page.context[SheetView]() {
+			if mut chart := context.chart_view { chart.refresh() }
+		}
+	}
 	view.update()
 }
 
@@ -294,12 +301,18 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table.cell_style = sheet_style
 	grid.table.compare = sheet_compare
 	grid.table.edited = sheet_changed
-	mut context := &SheetView{view: &view, sheet: sheet, grid: grid}
+	mut pane := vtk.box(true)
+	pane.hidden = true
+	mut workspace := vtk.split(false, 600)
+	workspace.resizable = true
+	workspace.add(mut grid)
+	workspace.add(mut pane)
+	mut context := &SheetView{view: &view, sheet: sheet, grid: grid, chart_pane: pane}
 	grid.set_context(context)
 	context.apply_layout()
 	grid.table.sorted, grid.table.column_resized = sheet_sort_changed, sheet_width_changed
 	grid.changed, grid.keyfn = sheet_selected, sheet_key
-	mut page := view.tabs.add_tab(sheet.data.name, mut grid)
+	mut page := view.tabs.add_tab(sheet.data.name, mut workspace)
 	page.set_context(context)
 	grid.table_select(0, 0, 0, 0)
 }
@@ -432,7 +445,18 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		.copy { app.set_focus(grid); app.copy_focus() }
 		.paste, .paste_values { current.paste(action == .paste_values, app) or { app.notify(err.msg(), 3000) } }
 		.fill_down, .fill_right { current.fill(action == .fill_right) or { app.notify(err.msg(), 3000) } }
-		.undo, .redo { if current.sheet.undo_edit(action == .redo) { view.refresh_tables() } }
+		.undo, .redo {
+			if current.sheet.undo_edit(action == .redo) {
+				view.refresh_tables()
+				for page in view.tabs.children() {
+					if mut sheet_view := page.context[SheetView]() {
+						if chart := sheet_view.chart_view {
+							if chart.index >= sheet_view.sheet.data.charts.len { sheet_view.hide_chart(mut app) }
+						}
+					}
+				}
+			}
+		}
 		.find { current.show_search(mut app) }
 		.insert_row, .insert_column {
 			column := action == .insert_column
@@ -461,6 +485,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			current.layout_action(action, mut app)
 		}
 		.chart { current.show_chart(mut app) }
+		.open_chart { current.open_chart(mut app) }
 		.color, .clear_color {
 			range := grid.table_selection()
 			if range.x < 0 { return }
@@ -520,7 +545,7 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
 		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .find, .undo, .redo]
 		'Insert': [SheetAction.insert_row, .insert_column]
-		'Data': [SheetAction.ascending, .descending, .reset, .filter_rows, .clear_filter, .chart]
+		'Data': [SheetAction.ascending, .descending, .reset, .filter_rows, .clear_filter, .chart, .open_chart]
 		'View': [SheetAction.freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view,
 			.select_cells, .select_rows, .select_columns]
 		'Help': [SheetAction.commands, .help, .demo, .about]

@@ -20,6 +20,7 @@ mut:
 	layout SheetLayout
 	views []NamedSheetLayout
 	widths []int
+	charts []SavedChart
 }
 
 struct SavedBook {

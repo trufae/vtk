@@ -6,6 +6,7 @@ struct SheetShape {
 	cells [][]string
 	styles map[string]vtk.TableCellStyle
 	formats map[string]CellFormat
+	charts []SavedChart
 }
 
 struct ShapeChange {
@@ -20,6 +21,12 @@ mut:
 	sheet &Sheet
 	edits []Change
 	shapes []ShapeChange
+	charts ?ChartHistory
+}
+
+struct ChartHistory {
+	before []SavedChart
+	after []SavedChart
 }
 
 @[heap]
@@ -30,7 +37,12 @@ mut:
 }
 
 fn (sheet &Sheet) shape() SheetShape {
-	return SheetShape{cells: sheet.data.cells.map(it.clone()), styles: sheet.data.styles.clone(), formats: sheet.data.formats.clone()}
+	return SheetShape{
+		cells: sheet.data.cells.map(it.clone())
+		styles: sheet.data.styles.clone()
+		formats: sheet.data.formats.clone()
+		charts: sheet.data.charts.clone()
+	}
 }
 
 fn (mut batch EditBatch) apply(reverse bool) {
@@ -39,11 +51,15 @@ fn (mut batch EditBatch) apply(reverse bool) {
 		change.sheet.data.cells = shape.cells.map(it.clone())
 		change.sheet.data.styles = shape.styles.clone()
 		change.sheet.data.formats = shape.formats.clone()
+		change.sheet.data.charts = shape.charts.clone()
 	}
 	if reverse {
 		for i := batch.edits.len - 1; i >= 0; i-- { batch.sheet.apply_change(batch.edits[i], true) }
 	} else {
 		for edit in batch.edits { batch.sheet.apply_change(edit, false) }
+	}
+	if charts := batch.charts {
+		batch.sheet.data.charts = if reverse { charts.before.clone() } else { charts.after.clone() }
 	}
 	batch.sheet.invalidate_formulas()
 }
@@ -122,7 +138,19 @@ fn (mut sheet Sheet) insert_at(index int, column bool) ! {
 		mut formats := map[string]CellFormat{}
 		for key, style in peer.data.styles { styles[if target { inserted_address(key, index, column) } else { key }] = style }
 		for key, format in peer.data.formats { formats[if target { inserted_address(key, index, column) } else { key }] = format }
-		shapes << ShapeChange{sheet: peer, before: peer.shape(), after: SheetShape{cells: cells, styles: styles, formats: formats}}
+		mut charts := peer.data.charts.clone()
+		if target {
+			for mut chart in charts {
+				if column {
+					chart.columns = chart.columns.map(it + int(it >= index))
+				} else {
+					chart.rows = chart.rows.map(it + int(it >= index))
+				}
+			}
+		}
+		shapes << ShapeChange{sheet: peer, before: peer.shape(), after: SheetShape{
+			cells: cells, styles: styles, formats: formats, charts: charts
+		}}
 	}
 	sheet.record_batch(EditBatch{sheet: &sheet, shapes: shapes})
 }

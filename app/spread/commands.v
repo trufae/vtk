@@ -61,7 +61,7 @@ mut:
 const searchable_actions = [
 	SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv,
 	.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .undo, .redo, .ascending, .descending, .reset,
-	.color, .clear_color, .chart, .select_cells, .select_rows, .select_columns, .help, .demo,
+	.color, .clear_color, .chart, .open_chart, .select_cells, .select_rows, .select_columns, .help, .demo,
 	.find, .insert_row, .insert_column, .format_general, .format_currency, .format_percent, .format_date,
 	.filter_rows, .clear_filter, .freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view,
 ]
