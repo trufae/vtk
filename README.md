@@ -34,4 +34,9 @@ Open **Start → Programs** to browse the bundled apps by category or open Termi
 Choose **Start → Run...** to enter a command. For a tour of the toolkit, run
 `v run examples/widgets.v`.
 
+Open **Start → Programs → Utilities → Manpages** to browse the installed manual
+pages. You can also launch it directly with `v run app/manpages.v 'ls(1)'`.
+Search by page name, optionally filter by manual section, and select a result.
+Use **On this page** to jump to a heading.
+
 [Documentation](doc/README.md) · [Contributing](doc/contributing.md) · [License](COPYING)
