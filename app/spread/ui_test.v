@@ -1,5 +1,7 @@
 module spread
 
+import io.util
+import os
 import vtk
 
 fn test_spreadsheet_uses_table_api_for_ranges_paste_sort_edit_and_undo() ! {
@@ -105,5 +107,37 @@ fn test_pasting_grows_both_axes_and_undo_restores_the_dimensions() {
 	assert current.sheet.raw(40, 12) == '4'
 	view.action(.undo, mut app)
 	assert current.grid.row_count == 40 && current.sheet.columns() == 12
+	assert !view.book.dirty()
+}
+
+fn test_sort_filter_frozen_rows_and_width_survive_reopening() ! {
+	mut app := vtk.new_app()
+	app.desktop = false
+	defer { app.fini() }
+	path := util.temp_dir(pattern: 'vtk-sheet-views-')!
+	defer { os.rmdir_all(path) or {} }
+	mut view := create_view(mut app, demo_book())
+	mut current := view.current() or { panic('missing sheet') }
+	mut grid := current.grid
+	grid.table_sort(1, .ascending)
+	assert grid.table_row_at(0) == 0
+	assert grid.table_row_at(1) == 1
+	grid.table_set_column_width(0, 27)
+	current.sheet.data.layout.filter_text = 'o'
+	current.sheet.data.layout.frozen = 1
+	current.apply_layout()
+	assert grid.table_view_row_count() == 4
+	assert grid.table_row_at(0) == 0
+	current.sheet.data.views << NamedSheetLayout{name: 'Filtered items', layout: current.sheet.data.layout}
+	file := os.join_path(path, 'views.vtksheet')
+	view.book.save(file)!
+	view.replace_book(load_book(file)!, mut app)
+	current = view.current() or { panic('missing sheet') }
+	grid = current.grid
+	assert grid.table.frozen_rows == 1
+	assert grid.table_view_row_count() == 4
+	assert grid.table_column_width(0) == 27
+	assert current.sheet.data.views[0].name == 'Filtered items'
+	assert grid.table_row_at(0) == 0
 	assert !view.book.dirty()
 }

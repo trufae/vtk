@@ -32,7 +32,7 @@ fn test_selected_cells_chart_calculates_formulas_and_follows_view_order() ! {
 	sorted := current.selection_chart()!
 	assert sorted.labels == ['Pencils', 'Folders', 'Notebook']
 	assert sorted.series[2].values == [f64(9), 7.5, 14]
-	assert !view.book.dirty()
+	assert view.book.dirty()
 }
 
 fn test_chart_handles_single_column_missing_values_and_empty_selection() ! {

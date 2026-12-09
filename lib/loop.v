@@ -686,7 +686,7 @@ fn (mut app App) mouse(e Event) {
 			return
 		}
 		inset := if c.kind == .table {
-			1
+			1 + c.table_frozen_height()
 		} else if c.kind == .markdown {
 			int(c.md.ruler_top)
 		} else {
@@ -945,7 +945,8 @@ fn (mut app App) mouse(e Event) {
 			app.scroll_drag = c
 			app.scroll_total = total
 			app.scroll_view = view
-			top := clamp((e.y - c.y) * max(0, total - view) / max(1, view - 1), 0, total - view)
+			inset := if c.kind == .table { 1 + c.table_frozen_height() } else { 0 }
+			top := clamp((e.y - c.y - inset) * max(0, total - view) / max(1, view - 1), 0, total - view)
 			c.scroll_rows(top - c.scroll_position(), total, view)
 			return
 		}

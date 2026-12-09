@@ -47,6 +47,7 @@ pub type TableStyleCallback = fn (&Ctl, int, int) TableCellStyle
 // data; returning an error must leave that data unchanged.
 pub type TableEditCallback = fn (mut Ctl, []TableCellEdit) !
 pub type TableCompareCallback = fn (&Ctl, int, int, int) int
+pub type TableRowFilter = fn (&Ctl, int) bool
 pub type TableMoveCallback = fn (mut Ctl, int, int, mut App)
 
 @[heap]
@@ -66,12 +67,16 @@ pub mut:
 	reorderable_rows bool
 	row_numbers bool
 	grid_lines bool
+	accent_headers bool
 	editable bool
 	inline_edit bool
 	pasteable bool
 	copyable bool = true
 	copy_range ?Callback
 	tab_navigation bool
+	sort_header_rows int
+	frozen_rows int
+	row_filter ?TableRowFilter
 	compare ?TableCompareCallback
 	cell_style ?TableStyleCallback
 	edit_value ?CellCallback
@@ -83,11 +88,14 @@ pub mut:
 	row_reordered ?TableMoveCallback
 mut:
 	rows []int
+	filtered_rows []int
 	column_order []int
 	known_rows int = -1
 	known_columns int = -1
 	sort_column int = -1
 	sort_direction TableSortDirection
+	sort_first int
+	sort_last int = -1
 	column int
 	anchor_row int = -1
 	anchor_column int = -1
@@ -179,9 +187,14 @@ fn (mut c Ctl) table_columns_changed(index int, removed bool) {
 
 // Source IDs are callback coordinates; top/left and TableRange are view coordinates.
 pub fn (c &Ctl) table_row_at(view_row int) int {
+	if c.table.row_filter != none { return c.table.filtered_rows[view_row] or { -1 } }
 	if view_row < 0 || view_row >= c.row_count { return -1 }
 	if c.table.rows.len == c.row_count { return c.table.rows[view_row] }
 	return view_row
+}
+
+pub fn (c &Ctl) table_view_row_count() int {
+	return if c.table.row_filter != none { c.table.filtered_rows.len } else { c.row_count }
 }
 
 pub fn (c &Ctl) table_column_at(view_column int) int {
@@ -192,6 +205,7 @@ pub fn (c &Ctl) table_column_at(view_column int) int {
 
 pub fn (c &Ctl) table_view_row(source_row int) int {
 	if source_row < 0 || source_row >= c.row_count { return -1 }
+	if c.table.row_filter != none { return c.table.filtered_rows.index(source_row) }
 	return if c.table.rows.len == c.row_count { c.table.rows.index(source_row) } else { source_row }
 }
 
@@ -215,6 +229,12 @@ pub fn (c &Ctl) table_sort_state() (int, TableSortDirection) {
 	return c.table.sort_column, c.table.sort_direction
 }
 
+// Bounds refer to the unfiltered order, with an exclusive end. A negative end
+// means the full remainder of the sheet.
+pub fn (c &Ctl) table_sort_bounds() (int, int) {
+	return c.table.sort_first, c.table.sort_last
+}
+
 fn (mut c Ctl) table_sync() {
 	if c.table.known_columns != c.kids.len {
 		c.table.column_order = []int{len: c.kids.len, init: index}
@@ -224,6 +244,20 @@ fn (mut c Ctl) table_sync() {
 	}
 	if c.table.known_rows != c.row_count {
 		c.table_refresh()
+	}
+}
+
+fn (mut c Ctl) table_filter_rows() {
+	if filter := c.table.row_filter {
+		c.table.filtered_rows = []int{cap: c.row_count}
+		for i in 0 .. c.row_count {
+			row := if c.table.rows.len == c.row_count { c.table.rows[i] } else { i }
+			if filter(c, row) { c.table.filtered_rows << row }
+		}
+		if c.table_view_row(c.value) < 0 { c.value = c.table_row_at(0) }
+		if c.table_view_row(c.table.anchor_row) < 0 { c.table.anchor_row, c.table.anchor_column = -1, -1 }
+	} else if c.table.filtered_rows.len > 0 {
+		c.table.filtered_rows = []
 	}
 }
 
@@ -239,6 +273,7 @@ pub fn (mut c Ctl) table_refresh() {
 		c.table.rows = []int{len: math.max(0, c.row_count), init: index}
 		c.table_sort_rows()
 	}
+	c.table_filter_rows()
 	c.invalidate()
 }
 
@@ -246,8 +281,9 @@ pub fn (mut c Ctl) table_refresh() {
 // are unchanged, and update any active sort using the new values.
 pub fn (mut c Ctl) table_data_changed() {
 	if c.kind != .table || c.destroyed { return }
-	if c.table.known_rows != c.row_count { c.table_sync() }
+	if c.table.known_rows != c.row_count { c.table_sync(); return }
 	if c.table.sort_direction != .none { c.table_sort_rows() }
+	c.table_filter_rows()
 	c.invalidate()
 }
 
@@ -274,11 +310,14 @@ fn (c &Ctl) table_compare_rows(a int, b int) int {
 }
 
 fn (mut c Ctl) table_sort_rows() {
-	mut buffer := []int{len: c.table.rows.len}
+	first := clamp(c.table.sort_first, 0, c.table.rows.len)
+	last := if c.table.sort_last < 0 { c.table.rows.len } else { clamp(c.table.sort_last, first, c.table.rows.len) }
+	if last - first < 2 { return }
+	mut buffer := c.table.rows.clone()
 	mut width := 1
-	for width < c.table.rows.len {
-		for start := 0; start < c.table.rows.len; start += width * 2 {
-			middle, end := math.min(start + width, c.table.rows.len), math.min(start + width * 2, c.table.rows.len)
+	for width < last - first {
+		for start := first; start < last; start += width * 2 {
+			middle, end := math.min(start + width, last), math.min(start + width * 2, last)
 			mut a, mut b := start, middle
 			for target in start .. end {
 				if a < middle && (b >= end || c.table_compare_rows(c.table.rows[a], c.table.rows[b]) <= 0) {
@@ -292,11 +331,32 @@ fn (mut c Ctl) table_sort_rows() {
 }
 
 pub fn (mut c Ctl) table_sort(column int, direction TableSortDirection) bool {
+	return c.table_sort_rows_between(column, direction, c.table.sort_header_rows, -1)
+}
+
+// Sort a contiguous interval in the current view, with an inclusive last row.
+pub fn (mut c Ctl) table_sort_range(column int, direction TableSortDirection, first_view int, last_view int) bool {
+	first_row, last_row := c.table_row_at(first_view), c.table_row_at(last_view)
+	if first_row < 0 || last_row < 0 || first_view > last_view { return false }
+	first := if c.table.rows.len > 0 { c.table.rows.index(first_row) } else { first_row }
+	last := if c.table.rows.len > 0 { c.table.rows.index(last_row) } else { last_row }
+	return c.table_sort_rows_between(column, direction, math.max(first, c.table.sort_header_rows), last + 1)
+}
+
+fn (mut c Ctl) table_sort_rows_between(column int, direction TableSortDirection, first int, last int) bool {
 	if c.kind != .table || c.destroyed || column < 0 || column >= c.kids.len { return false }
 	c.table_sync()
 	c.table.sort_column, c.table.sort_direction = column, direction
-	c.table.rows = []int{}
-	if direction != .none { c.table.rows = []int{len: math.max(0, c.row_count), init: index}; c.table_sort_rows() }
+	c.table.sort_first, c.table.sort_last = first, last
+	if direction == .none {
+		c.table.rows = []
+	} else {
+		if last < 0 || c.table.rows.len != c.row_count {
+			c.table.rows = []int{len: math.max(0, c.row_count), init: index}
+		}
+		c.table_sort_rows()
+	}
+	c.table_filter_rows()
 	c.table.anchor_row, c.table.anchor_column = -1, -1
 	c.scroll_hold = false
 	c.invalidate()
@@ -308,7 +368,7 @@ pub fn (mut c Ctl) table_sort(column int, direction TableSortDirection) bool {
 pub fn (mut c Ctl) table_select(x int, y int, x2 int, y2 int) bool {
 	if c.kind != .table || c.destroyed || c.table.selection == .none { return false }
 	c.table_sync()
-	if x < 0 || y < 0 || x2 < 0 || y2 < 0 || x >= c.kids.len || x2 >= c.kids.len || y >= c.row_count || y2 >= c.row_count { return false }
+	if x < 0 || y < 0 || x2 < 0 || y2 < 0 || x >= c.kids.len || x2 >= c.kids.len || y >= c.table_view_row_count() || y2 >= c.table_view_row_count() { return false }
 	if !c.table.multi_select && (x != x2 || y != y2) { return false }
 	changed := c.table.anchor_row != c.table_row_at(y) || c.table.anchor_column != c.table_column_at(x)
 		|| c.value != c.table_row_at(y2) || c.table.column != c.table_column_at(x2)
@@ -322,13 +382,14 @@ pub fn (mut c Ctl) table_select(x int, y int, x2 int, y2 int) bool {
 pub fn (c &Ctl) table_selection() TableRange {
 	if c.kind != .table || c.table.selection == .none || c.value < 0 || c.value >= c.row_count || c.kids.len == 0 { return TableRange{} }
 	x, y := c.table_view_column(c.table.column), c.table_view_row(c.value)
+	if x < 0 || y < 0 { return TableRange{} }
 	ax := if c.table.multi_select && c.table.anchor_column >= 0 && c.table.anchor_column < c.kids.len { c.table_view_column(c.table.anchor_column) } else { x }
-	ay := if c.table.multi_select && c.table.anchor_row >= 0 && c.table.anchor_row < c.row_count { c.table_view_row(c.table.anchor_row) } else { y }
+	ay := if c.table.multi_select && c.table_view_row(c.table.anchor_row) >= 0 { c.table_view_row(c.table.anchor_row) } else { y }
 	return TableRange{
 		x: if c.table.selection == .rows { 0 } else { math.min(ax, x) }
 		x2: if c.table.selection == .rows { c.kids.len - 1 } else { math.max(ax, x) }
 		y: if c.table.selection == .columns { 0 } else { math.min(ay, y) }
-		y2: if c.table.selection == .columns { c.row_count - 1 } else { math.max(ay, y) }
+		y2: if c.table.selection == .columns { c.table_view_row_count() - 1 } else { math.max(ay, y) }
 	}
 }
 
@@ -346,7 +407,7 @@ pub fn (mut c Ctl) table_move_column(from int, to int) bool {
 }
 
 pub fn (mut c Ctl) table_move_row(from int, to int) bool {
-	if c.kind != .table || c.destroyed || from < 0 || to < 0 || from >= c.row_count || to >= c.row_count { return false }
+	if c.kind != .table || c.destroyed || c.table.row_filter != none || from < 0 || to < 0 || from >= c.row_count || to >= c.row_count { return false }
 	c.table_sync()
 	if from == to { return true }
 	if c.table.rows.len != c.row_count { c.table.rows = []int{len: math.max(0, c.row_count), init: index} }
@@ -421,7 +482,7 @@ pub fn (mut c Ctl) table_paste(text string) ! {
 	for dy, row in data {
 		for dx, value in row {
 			x, y := range.x + dx, range.y + dy
-			if x >= c.kids.len || y >= c.row_count { return error('Paste extends past the table') }
+			if x >= c.kids.len || y >= c.table_view_row_count() { return error('Paste extends past the table') }
 			edits << TableCellEdit{ row: c.table_row_at(y), column: c.table_column_at(x), value: value }
 		}
 	}

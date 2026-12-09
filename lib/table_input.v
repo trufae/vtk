@@ -57,7 +57,7 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 			}
 		}
 		if column < 0 { return true }
-		if c.table.selection == .columns && !e.ctrl && !e.alt && c.row_count > 0 {
+		if c.table.selection == .columns && !e.ctrl && !e.alt && c.table_view_row_count() > 0 {
 			c.table_select_to(c.table_view_column(column), max(0, c.table_view_row(c.value)), e.shift)
 			if c.destroyed || !same_app(c.root().app, &app) || !c.visible() { return true }
 			if c.table.multi_select { c.table.drag = .range; app.drag = &c }
@@ -69,8 +69,8 @@ fn (mut c Ctl) table_mouse(e Event, mut app App) bool {
 		app.drag_x, app.drag_y, app.drag = e.x, e.y, &c
 		return true
 	}
-	if e.y <= c.y || c.row_count == 0 || c.kids.len == 0 { return true }
-	y := clamp(c.top + e.y - c.y - 1, 0, c.row_count - 1)
+	if e.y <= c.y || c.table_view_row_count() == 0 || c.kids.len == 0 { return true }
+	y := clamp(c.table_row_at_offset(e.y - c.y - 1), 0, c.table_view_row_count() - 1)
 	if e.x < c.x + c.table_gutter() && (e.alt || (e.ctrl && !e.shift)) && c.table.reorderable_rows {
 		c.table.drag, c.table.drag_id = .row, c.table_row_at(y)
 		app.drag = &c
@@ -113,22 +113,22 @@ fn (mut c Ctl) table_drag(e Event, mut app App) {
 				if (to > from && e.x >= r.x + r.w / 2) || (to < from && e.x < r.x + r.w / 2) { c.table_move_column(from, to) }
 			} else if !e.pressed && e.y == c.y && c.table.drag_id >= 0 && c.table.drag_id < c.kids.len {
 				if c.table.sortable && (c.table.selection == .rows || e.ctrl) { c.table.column = c.table.drag_id; c.table_cycle_sort(c.table.drag_id); return }
-				if c.row_count > 0 {
+				if c.table_view_row_count() > 0 {
 					x := c.table_view_column(c.table.drag_id)
-					if c.table.multi_select && c.table.selection == .cells { c.table_select(x, 0, x, c.row_count - 1) }
+					if c.table.multi_select && c.table.selection == .cells { c.table_select(x, 0, x, c.table_view_row_count() - 1) }
 					else { c.table_select_to(x, max(0, c.table_view_row(c.value)), e.shift) }
 				}
 			}
 		}
 		.range, .row {
-			if c.row_count == 0 || c.kids.len == 0 { app.drag = none; return }
+			if c.table_view_row_count() == 0 || c.kids.len == 0 { app.drag = none; return }
 			if c.table.drag == .range && (!c.table.multi_select || c.table.selection == .none) { app.drag = none; return }
 			if c.table.drag == .row && !c.table.reorderable_rows { app.drag = none; return }
 			if c.table.selection != .columns {
 				if e.y <= c.y { c.top = max(0, c.top - 1) }
-				if e.y >= c.y + c.h { c.top = clamp(c.top + 1, 0, c.row_count - max(1, c.h - 1)) }
+				if e.y >= c.y + c.h { c.top = clamp(c.top + 1, 0, c.table_view_row_count() - max(1, c.h - 1)) }
 			}
-			y := if c.table.selection == .columns { max(0, c.table_view_row(c.value)) } else { clamp(c.top + clamp(e.y - c.y - 1, 0, max(0, c.h - 2)), 0, c.row_count - 1) }
+			y := if c.table.selection == .columns { max(0, c.table_view_row(c.value)) } else { clamp(c.table_row_at_offset(clamp(e.y - c.y - 1, 0, max(0, c.h - 2))), 0, c.table_view_row_count() - 1) }
 			if c.table.drag == .row { c.table_move_row(c.table_view_row(c.table.drag_id), y); return }
 			if e.x < c.x + c.table_gutter() { c.table_scroll_horizontal(-3) }
 			else if e.x >= c.x + c.w - int(c.scrollbar) { c.table_scroll_horizontal(3) }
@@ -163,13 +163,13 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 		c.table_paste(app.clipboard_text()) or { app.notify(err.msg(), 3000) }
 		return true
 	}
-	if c.row_count <= 0 || c.kids.len == 0 || c.table.selection == .none { return false }
+	if c.table_view_row_count() <= 0 || c.kids.len == 0 || c.table.selection == .none { return false }
 	mut x, mut y := max(0, c.table_view_column(c.table.column)), c.table_view_row(c.value)
 	if (e.alt || (e.ctrl && !e.shift)) && e.key in [int(Key.up), int(Key.down)] && c.table.sortable {
 		c.table_sort(c.table.column, if e.key == int(Key.up) { .ascending } else { .descending })
 		return true
 	}
-	if e.ctrl && lower_key(e.key) == `a` && c.table.multi_select { c.table_select(0, 0, c.kids.len - 1, c.row_count - 1); return true }
+	if e.ctrl && lower_key(e.key) == `a` && c.table.multi_select { c.table_select(0, 0, c.kids.len - 1, c.table_view_row_count() - 1); return true }
 	if e.key in [int(Key.f2), int(Key.enter)] && c.table.editable && !c.is_readonly() {
 		c.table_edit_cell(none, mut app)
 		return true
@@ -208,10 +208,10 @@ fn (mut c Ctl) table_key(e Event, mut app App) bool {
 		if c.table.selection == .cells { x += if e.key == int(Key.left) { -1 } else { 1 }; y = max(0, y) }
 		else { y += if e.key == int(Key.left) { -1 } else { 1 } }
 	} else if e.key in [int(Key.home), int(Key.end)] {
-		if c.table.selection == .rows || e.ctrl { y = if e.key == int(Key.home) { 0 } else { c.row_count - 1 } }
+		if c.table.selection == .rows || e.ctrl { y = if e.key == int(Key.home) { 0 } else { c.table_view_row_count() - 1 } }
 		if c.table.selection == .cells { x = if e.key == int(Key.home) { 0 } else { c.kids.len - 1 }; y = max(0, y) }
 	} else { return false }
-	c.table_select_to(clamp(x, 0, c.kids.len - 1), clamp(y, 0, c.row_count - 1), e.shift && e.key != int(Key.tab))
+	c.table_select_to(clamp(x, 0, c.kids.len - 1), clamp(y, 0, c.table_view_row_count() - 1), e.shift && e.key != int(Key.tab))
 	return true
 }
 

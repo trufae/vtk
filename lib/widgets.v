@@ -374,7 +374,7 @@ fn (c &Ctl) scroll_position() int {
 
 fn (mut c Ctl) scroll_dimensions() (int, int) {
 	match c.kind {
-		.table { return c.row_count, max(1, c.h - 1) }
+		.table { return c.table_view_row_count() - c.table_frozen_height(), max(1, c.h - 1 - c.table_frozen_height()) }
 		.tree { return c.tree_layout().height(), c.h }
 		.multiline, .markdown { return c.editor_rows().len, c.editor_height() }
 		.terminal {

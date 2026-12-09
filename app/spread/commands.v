@@ -22,6 +22,9 @@ fn (action SheetAction) caption() string {
 		.format_currency { 'Currency ($)' }
 		.format_percent { 'Percentage' }
 		.format_date { 'Date (YYYY-MM-DD)' }
+		.filter_rows { 'Filter by active column' }
+		.freeze_rows { 'Freeze through active row' }
+		.toggle_heading { 'Toggle first row as heading' }
 		.import_csv { 'Import CSV' }
 		.export_csv { 'Export CSV' }
 		else { action.str().replace('_', ' ').capitalize() }
@@ -60,6 +63,7 @@ const searchable_actions = [
 	.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .undo, .redo, .ascending, .descending, .reset,
 	.color, .clear_color, .chart, .select_cells, .select_rows, .select_columns, .help, .demo,
 	.find, .insert_row, .insert_column, .format_general, .format_currency, .format_percent, .format_date,
+	.filter_rows, .clear_filter, .freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view,
 ]
 
 fn command_label(c &vtk.Ctl, row int, _ int) string {

@@ -17,6 +17,9 @@ mut:
 	cells [][]string
 	styles map[string]vtk.TableCellStyle
 	formats map[string]CellFormat
+	layout SheetLayout
+	views []NamedSheetLayout
+	widths []int
 }
 
 struct SavedBook {

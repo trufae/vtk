@@ -26,10 +26,23 @@ pub fn (c &Ctl) table_column_rect(column int) Rect {
 	return Rect{}
 }
 
+fn (c &Ctl) table_frozen_height() int {
+	return clamp(c.table.frozen_rows, 0, min(c.table_view_row_count(), max(0, c.h - 2)))
+}
+
+fn (c &Ctl) table_row_at_offset(offset int) int {
+	return if offset < c.table_frozen_height() { offset } else { c.top + offset }
+}
+
 pub fn (c &Ctl) table_cell_rect(row int, column int) Rect {
 	r := c.table_column_rect(column)
 	view := c.table_view_row(row)
-	return if r.w > 0 && view >= 0 { Rect{r.x, c.y + 1 + view - c.top, r.w, 1} } else { Rect{} }
+	mut offset := view
+	if view >= c.table_frozen_height() {
+		offset -= c.top
+		if offset < c.table_frozen_height() { return Rect{} }
+	}
+	return if r.w > 0 && view >= 0 { Rect{r.x, c.y + 1 + offset, r.w, 1} } else { Rect{} }
 }
 
 fn (c &Ctl) table_hit_column(x int) int {
@@ -56,8 +69,11 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 	defer { app.screen.restore_clip(padding_clip) }
 	c.table_sync()
 	if c.kids.len == 0 { return }
-	if c.value >= 0 { c.scroll_into_view(c.table_view_row(c.value), c.h - 1) }
-	c.top = clamp(c.top, 0, c.row_count - max(1, c.h - 1))
+	frozen := c.table_frozen_height()
+	rows := c.table_view_row_count()
+	active_row := c.table_view_row(c.value)
+	if active_row >= frozen { c.scroll_into_view(active_row - frozen, c.h - 1 - frozen) }
+	c.top = clamp(c.top, 0, rows - max(1, c.h - 1))
 	if !c.table.left_hold && c.table.selection in [.cells, .columns] && (!same_ctl(app.drag, c) || c.table.drag == .range) {
 		r := c.table_column_rect(c.table.column)
 		left, right := c.x + c.table_gutter(), c.x + c.w - int(c.scrollbar)
@@ -68,13 +84,16 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 	range := c.table_selection()
 	active := same_ctl(app.focus, c) && !c.disabled
 	t := app.theme
+	line_color := if c.table.accent_headers { color_blend(color_as_rgb(bg), color_as_rgb(fg), 1, 4) } else { t.dim }
 	selected_fg, selected_bg := if active { t.focus_fg } else { t.sel_fg }, if active { t.focus_bg } else { t.sel_bg }
 	app.fill_ctl(c, fg, bg)
-	first := c.top + max(0, max(app.screen.paint_y, app.screen.clip.y) - c.y - 1)
-	last := min(c.row_count, c.top + min(c.h - 1, min(app.screen.paint_end, app.screen.clip.y + app.screen.clip.h) - c.y - 1))
-	for y in first .. last {
+	first := max(0, max(app.screen.paint_y, app.screen.clip.y) - c.y - 1)
+	last := min(c.h - 1, min(app.screen.paint_end, app.screen.clip.y + app.screen.clip.h) - c.y - 1)
+	for offset in first .. last {
+		y := c.table_row_at_offset(offset)
+		if y >= rows { break }
 		if c.table.selection == .rows && range.x >= 0 && y >= range.y && y <= range.y2 {
-			app.screen.fill(Rect{c.x, c.y + y - c.top + 1, c.w, 1}, ` `, selected_fg, selected_bg)
+			app.screen.fill(Rect{c.x, c.y + offset + 1, c.w, 1}, ` `, selected_fg, selected_bg)
 		}
 	}
 	body := Rect{c.x + c.table_gutter(), c.y, max(0, c.w - int(c.scrollbar) - c.table_gutter()), c.h}
@@ -92,12 +111,14 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 			&& !(same_ctl(app.drag, c) && c.table.drag == .header && c.table.drag_moved && c.table.reorderable_columns && c.table.drag_id == column) {
 			app.draw_table_header(c, column, r.x, fg, bg)
 		}
-		for y in first .. last {
+		for offset in first .. last {
+			y := c.table_row_at_offset(offset)
+			if y >= rows { break }
 			row := c.table_row_at(y)
 			style := c.table_cell_style(row, column)
 			selected := range.x >= 0 && x >= range.x && x <= range.x2 && y >= range.y && y <= range.y2
 			cell_fg := if selected { selected_fg } else if c.disabled { t.dim } else if style.fg >= 0 { style.fg } else { fg }
-			cy := c.y + y - c.top + 1
+			cy := c.y + offset + 1
 			cell_rect := Rect{r.x, cy, r.w, 1}
 			base := if selected { selected_bg } else if style.bg >= 0 { style.bg } else { bg }
 			cell_bg := hover_background(base, cell_fg, app.hovers(c, cell_rect))
@@ -106,7 +127,7 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 			attr := style.attr | if selected && c.table.selection == .cells && row == c.value && column == c.table.column { bold | underline } else { 0 }
 			app.screen.aligned_text(r.x, cy, max(0, r.w - 1), c.table_cell(row, column).replace('\n', ' ').replace('\r', ''), style.align or { c.table_options(column).align }, cell_fg, cell_bg, attr)
 			app.screen.restore_clip(cell_clip)
-			if c.table.grid_lines { app.screen.put(r.x + r.w - 1, cy, `│`, t.dim, cell_bg, 0) }
+			if c.table.grid_lines { app.screen.put(r.x + r.w - 1, cy, `│`, line_color, cell_bg, 0) }
 		}
 	}
 	if same_ctl(app.drag, c) && c.table.drag == .header && c.table.drag_moved && c.table.reorderable_columns {
@@ -128,24 +149,34 @@ fn (mut app App) draw_table(mut c Ctl, fg int, bg int) {
 	}
 	if c.table_gutter() > 0 {
 		app.screen.fill(Rect{c.x, c.y, c.table_gutter(), c.h}, ` `, t.dim, bg)
-		for y in first .. last {
-			app.screen.aligned_text(c.x, c.y + y - c.top + 1, c.table_gutter() - 1, (c.table_row_at(y) + 1).str(), .right, t.dim, bg, 0)
+		for offset in first .. last {
+			y := c.table_row_at_offset(offset)
+			if y >= rows { break }
+			marked := c.table.accent_headers && range.y >= 0 && y >= range.y && y <= range.y2
+			row_bg := if marked { t.sel_bg } else { bg }
+			row_fg := if marked { t.sel_fg } else { t.dim }
+			app.screen.aligned_text(c.x, c.y + offset + 1, c.table_gutter() - 1, (c.table_row_at(y) + 1).str(), .right, row_fg, row_bg, if marked { bold } else { 0 })
 		}
 	}
-	app.draw_scrollbar(c, c.row_count, max(1, c.h - 1), 1)
+	app.draw_scrollbar(c, rows - frozen, max(1, c.h - 1 - frozen), 1 + frozen)
 }
 
 fn (mut app App) draw_table_header(c &Ctl, column int, x int, fg int, background int) {
 	width := c.table_column_width(column)
 	rect := Rect{x, c.y, width, 1}
-	bg := hover_background(background, fg, app.hovers(c, rect))
+	range := c.table_selection()
+	view_column := c.table_view_column(column)
+	t := app.theme
+	selected := c.table.accent_headers && range.x >= 0 && view_column >= range.x && view_column <= range.x2
+	text_color := if selected { t.sel_fg } else { fg }
+	bg := hover_background(if selected { t.sel_bg } else { background }, text_color, app.hovers(c, rect))
 	marked := c.table.sort_column == column && c.table.sort_direction != .none
 	text := c.kids[column].text() + if marked {
 		if c.table.sort_direction == .ascending { ' ▲' } else { ' ▼' }
 	} else { '' }
-	app.screen.fill(rect, ` `, fg, bg)
+	app.screen.fill(rect, ` `, text_color, bg)
 	clip := app.screen.set_clip(Rect{x, c.y, max(0, width - 1), 1})
-	app.screen.aligned_text(x, c.y, max(0, width - 1), text, c.table_options(column).align, fg, bg, bold | underline)
+	app.screen.aligned_text(x, c.y, max(0, width - 1), text, c.table_options(column).align, text_color, bg, bold | underline)
 	app.screen.restore_clip(clip)
 	if c.table.grid_lines { app.screen.put(x + width - 1, c.y, `│`, app.theme.dim, bg, 0) }
 }

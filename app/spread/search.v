@@ -17,7 +17,7 @@ fn find_cell(mut c vtk.Ctl, mut _ vtk.App) {
 	if query == '' { search.message.set_text('Enter text to find'); return }
 	mut grid := search.current.grid
 	columns := search.current.sheet.columns()
-	total := grid.row_count * columns
+	total := grid.table_view_row_count() * columns
 	x := grid.table_view_column(grid.table_selected_column())
 	y := grid.table_view_row(grid.get_value())
 	start := y * columns + x

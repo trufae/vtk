@@ -49,7 +49,10 @@ not saved in the workbook. `--chart` opens a chart of the first four rows and
 columns on startup. Build with `-d vtk_snapshot` for a headless chart preview.
 
 Ctrl-click a column header cycles ascending, descending and source order. The
-toolbar also sorts the active column. Drag headers to reorder columns; drag their
+Data menu sorts the active column within a selected range or across the sheet
+and filters by text in the active column. The first row is treated as a heading
+by default. Use View to change that setting, freeze rows or save a named view.
+Drag headers to reorder columns; drag their
 right boundaries to resize, or double-click a boundary to fit its contents.
 Alt-drag a row number to reorder rows. Drag sheet tabs to reorder the workbook.
 In Columns mode, ordinary header dragging selects columns; Alt-drag still moves
@@ -66,10 +69,11 @@ precision; the grid displays six decimal places. Use `Notes!A1` or
 `$` to keep it fixed when pasting or filling a formula. While typing a function
 in the formula bar, Ctrl-Space inserts the first suggested function.
 
-Sorting and manual row/column movement reorder the **view**, retaining source
-cell addresses and formula references. They do not rewrite the source data.
-View ordering and column widths reset on reopen. Sheet tab order, raw cell values,
-formulas and chosen background colors are saved in the `.vtksheet` JSON workbook.
+Sorting, filtering, and manual row and column movement change the **view**.
+Cell addresses and formula references remain tied to the source data. Column
+widths, sort and filter settings, frozen rows, and named views are saved in the
+`.vtksheet` workbook along with tab order, cell values, formulas, and formatting.
+Manual row and column moves apply to the current session.
 The File menu imports CSV as a new sheet and exports the current sheet's raw
 values/formulas in source order. Ctrl-S saves, Ctrl-Shift-S saves as, Ctrl-O opens,
 Ctrl-N creates a workbook, Ctrl-Shift-N adds a sheet, Ctrl+/ finds commands,

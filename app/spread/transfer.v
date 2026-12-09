@@ -69,10 +69,11 @@ fn (mut current SheetView) paste_rows(rows [][]CopiedCell) ! {
 	range := grid.table_selection()
 	if range.x < 0 { return error('Select a cell first') }
 	mut row_count, mut columns := grid.row_count, current.sheet.columns()
+	visible_rows := grid.table_view_row_count()
 	mut edits := []vtk.TableCellEdit{}
 	for dy, cells in rows {
 		y := range.y + dy
-		row := if y < grid.row_count { grid.table_row_at(y) } else { y }
+		row := if y < visible_rows { grid.table_row_at(y) } else { grid.row_count + y - visible_rows }
 		row_count = vtk.clamp(row + 1, row_count, max_rows + 1)
 		for dx, cell in cells {
 			x := range.x + dx

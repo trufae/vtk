@@ -22,6 +22,7 @@ enum SheetAction {
 	apply copy paste paste_values fill_down fill_right undo redo ascending descending reset color clear_color
 	chart commands format select_cells select_rows select_columns help about
 	find insert_row insert_column format_general format_currency format_percent format_date
+	filter_rows clear_filter freeze_rows unfreeze_rows toggle_heading save_view open_view
 }
 
 @[heap]
@@ -65,7 +66,7 @@ fn sheet_style(c &vtk.Ctl, row int, column int) vtk.TableCellStyle {
 	mut context := c.context[SheetView]() or { return vtk.TableCellStyle{} }
 	style := context.sheet.data.styles[address(row, column)] or { vtk.TableCellStyle{} }
 	raw := context.sheet.raw(row, column)
-	if row == 0 && raw != '' { return vtk.TableCellStyle{...style, attr: style.attr | vtk.bold} }
+	if row < context.sheet.data.layout.headers && raw != '' { return vtk.TableCellStyle{...style, attr: style.attr | vtk.bold} }
 	if raw.starts_with('=') {
 		if context.sheet.display(row, column).starts_with('#') { return vtk.TableCellStyle{...style, fg: vtk.red, attr: style.attr | vtk.bold} }
 		return vtk.TableCellStyle{...style, align: .right}
@@ -76,6 +77,12 @@ fn sheet_style(c &vtk.Ctl, row int, column int) vtk.TableCellStyle {
 
 fn sheet_compare(c &vtk.Ctl, left int, right int, column int) int {
 	mut context := c.context[SheetView]() or { return 0 }
+	left_blank := context.sheet.raw(left, column).trim_space() == ''
+	right_blank := context.sheet.raw(right, column).trim_space() == ''
+	if left_blank || right_blank {
+		_, direction := c.table_sort_state()
+		return (int(left_blank) - int(right_blank)) * if direction == .descending { -1 } else { 1 }
+	}
 	mut visiting := map[string]bool{}
 	a := context.sheet.number(left, column, mut visiting) or {
 		context.sheet.number(right, column, mut visiting) or {
@@ -111,8 +118,11 @@ fn (mut view BookView) workbook_changed() {
 }
 
 fn (mut current SheetView) selection_summary(range vtk.TableRange) string {
-	if range.x < 0 { return 'No selection' }
-	if range.x == range.x2 && range.y == range.y2 { return 'F2 Edit   Ctrl+/ Commands' }
+	shown := if current.grid.table_view_row_count() < current.grid.row_count {
+		'   ${current.grid.table_view_row_count()}/${current.grid.row_count} rows'
+	} else { '' }
+	if range.x < 0 { return 'No selection${shown}' }
+	if range.x == range.x2 && range.y == range.y2 { return 'F2 Edit   Ctrl+/ Commands${shown}' }
 	mut count, mut numeric := 0, 0
 	mut sum := f64(0)
 	mut visiting := map[string]bool{}
@@ -129,9 +139,9 @@ fn (mut current SheetView) selection_summary(range vtk.TableRange) string {
 		}
 	}
 	size := '${range.y2 - range.y + 1} × ${range.x2 - range.x + 1}   Count ${count}'
-	return if numeric == 0 { size } else {
+	return (if numeric == 0 { size } else {
 		'${size}   Sum ${display_number(sum)}   Average ${display_number(sum / numeric)}'
-	}
+	}) + shown
 }
 
 fn sheet_selected(mut c vtk.Ctl, mut _ vtk.App) {
@@ -264,7 +274,7 @@ fn book_closing(mut c vtk.Ctl, mut app vtk.App) bool {
 
 fn (mut view BookView) add_sheet(sheet &Sheet) {
 	mut grid := vtk.table(sheet_cell, sheet.data.cells.len)
-	for column in 0 .. sheet.columns() { add_grid_column(mut grid, column) }
+	for column in 0 .. sheet.columns() { add_grid_column(mut grid, column, sheet.data.widths) }
 	grid.table.selection = .cells
 	grid.table.multi_select = true
 	grid.table.sortable = true
@@ -273,6 +283,7 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table.reorderable_rows = true
 	grid.table.row_numbers = true
 	grid.table.grid_lines = true
+	grid.table.accent_headers = true
 	grid.table.editable = true
 	grid.table.inline_edit = true
 	grid.table.pasteable = true
@@ -282,17 +293,20 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	grid.table.edit_value = sheet_raw
 	grid.table.cell_style = sheet_style
 	grid.table.compare = sheet_compare
-	grid.table.edited, grid.table.sorted = sheet_changed, sheet_changed
-	context := &SheetView{view: &view, sheet: sheet, grid: grid}
+	grid.table.edited = sheet_changed
+	mut context := &SheetView{view: &view, sheet: sheet, grid: grid}
 	grid.set_context(context)
+	context.apply_layout()
+	grid.table.sorted, grid.table.column_resized = sheet_sort_changed, sheet_width_changed
 	grid.changed, grid.keyfn = sheet_selected, sheet_key
 	mut page := view.tabs.add_tab(sheet.data.name, mut grid)
 	page.set_context(context)
 	grid.table_select(0, 0, 0, 0)
 }
 
-fn add_grid_column(mut grid vtk.Ctl, column int) {
-	grid.table_column(column_name(column), width: if column == 0 { 22 } else { 13 }, min_width: 4, numeric: true)
+fn add_grid_column(mut grid vtk.Ctl, column int, widths []int) {
+	width := widths[column] or { if column == 0 { 22 } else { 13 } }
+	grid.table_column(column_name(column), width: vtk.clamp(width, 4, 10000), min_width: 4, numeric: true)
 }
 
 fn (mut view BookView) refresh_tables() {
@@ -301,7 +315,7 @@ fn (mut view BookView) refresh_tables() {
 		mut grid := current.grid
 		headers := grid.children()
 		columns := current.sheet.columns()
-		for column in headers.len .. columns { add_grid_column(mut grid, column) }
+		for column in headers.len .. columns { add_grid_column(mut grid, column, current.sheet.data.widths) }
 		if columns < headers.len {
 			for mut header in headers[columns..] { header.detach() }
 		}
@@ -435,8 +449,17 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			}
 			current.set_number_format(format)
 		}
-		.ascending, .descending { grid.table_sort(grid.table_selected_column(), if action == .ascending { .ascending } else { .descending }) }
+		.ascending, .descending {
+			direction := if action == .ascending { vtk.TableSortDirection.ascending } else { .descending }
+			range := grid.table_selection()
+			if range.y >= 0 && range.y2 > range.y {
+				grid.table_sort_range(grid.table_selected_column(), direction, range.y, range.y2)
+			} else { grid.table_sort(grid.table_selected_column(), direction) }
+		}
 		.reset { grid.table_sort(grid.table_selected_column(), .none) }
+		.filter_rows, .clear_filter, .freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view {
+			current.layout_action(action, mut app)
+		}
 		.chart { current.show_chart(mut app) }
 		.color, .clear_color {
 			range := grid.table_selection()
@@ -497,8 +520,9 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
 		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .find, .undo, .redo]
 		'Insert': [SheetAction.insert_row, .insert_column]
-		'Data': [SheetAction.ascending, .descending, .reset, .chart]
-		'View': [SheetAction.select_cells, .select_rows, .select_columns]
+		'Data': [SheetAction.ascending, .descending, .reset, .filter_rows, .clear_filter, .chart]
+		'View': [SheetAction.freeze_rows, .unfreeze_rows, .toggle_heading, .save_view, .open_view,
+			.select_cells, .select_rows, .select_columns]
 		'Help': [SheetAction.commands, .help, .demo, .about]
 	} {
 		mut menu := window.add_menu(title)
@@ -563,6 +587,7 @@ pub fn run_args(args []string) {
 	if common.forward_launch('spreadsheet', args) { return }
 	book := book_for_request(common.LaunchRequest{ args: args }) or { eprintln(err); return }
 	mut app := vtk.new_app()
+	app.theme = vtk.theme_preset(.modern)
 	app.ctrl_c = .copy
 	app.native_clipboard = true
 	common.run(mut app, fn [book, args] (mut app vtk.App) {
