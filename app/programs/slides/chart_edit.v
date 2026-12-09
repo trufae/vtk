@@ -13,26 +13,27 @@ struct ChartBlock {
 fn slide_charts(body string) []ChartBlock {
 	lines := body.split('\n')
 	mut charts := []ChartBlock{}
-	mut marker := ''
+	mut fence := DeckFence{}
 	mut first := -1
+	mut header := ''
 	for i, line in lines {
 		trimmed := line.trim_space()
-		if marker != '' {
-			if trimmed.starts_with(marker) {
-				if first >= 0 {
-					header := lines[first].trim_space()[3..].trim_space()
-					content := header[5..].trim_space() + '\n' + lines[first + 1..i].join('\n')
-					charts << ChartBlock{ first: first, last: i, data: parse_chart(content) }
-				}
-				marker = ''
-				first = -1
+		was_open := fence.marker != 0
+		if !fence.code_line(trimmed) { continue }
+		if !was_open {
+			directive := trimmed[fence.width..].trim_space()
+			if directive.all_before(' ').to_lower() == 'chart' {
+				first = i
+				header = directive[5..].trim_space()
 			}
-			continue
-		}
-		if trimmed.starts_with('```') || trimmed.starts_with('~~~') {
-			marker = trimmed[..3]
-			lang := trimmed[3..].trim_space()
-			if lang == 'chart' || lang.starts_with('chart ') { first = i }
+		} else if fence.marker == 0 && first >= 0 {
+			content := header + '\n' + lines[first + 1..i].join('\n')
+			charts << ChartBlock{
+				first: first
+				last:  i
+				data:  parse_chart(content)
+			}
+			first = -1
 		}
 	}
 	return charts
@@ -211,11 +212,16 @@ fn chart_editor(owner &vtk.Ctl, data ChartData, mut app vtk.App) ?string {
 
 fn (mut deck Deck) insert_chart(kind string, mut app vtk.App) {
 	slide := deck.slides[deck.current] or { return }
-	data := ChartData{ kind: kind, labels: ['A', 'B', 'C'], names: ['Series 1'], series: [[
-		10.0,
-		20.0,
-		15.0,
-	]] }
+	data := ChartData{
+		kind:   kind
+		labels: ['A', 'B', 'C']
+		names:  ['Series 1']
+		series: [[
+			10.0,
+			20.0,
+			15.0,
+		]]
+	}
 	block := chart_editor(deck.window, data, mut app) or { return }
 	body := slide.body.trim_right('\n')
 	deck.replace_slide_body(if body == '' { block } else { body + '\n\n' + block }, mut app)

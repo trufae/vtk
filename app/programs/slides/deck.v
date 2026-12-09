@@ -1,5 +1,6 @@
 module slides
 
+import encoding.base64
 import math
 import os
 import strconv
@@ -13,6 +14,8 @@ const slide_separator_written = '\n\n<!-- slide -->\n\n'
 const notes_open = '<!-- vtk:speaker-notes -->'
 
 const notes_close = '<!-- /vtk:speaker-notes -->'
+
+const encoded_text_prefix = '<!-- vtk:escaped-text '
 
 struct Slide {
 mut:
@@ -97,9 +100,10 @@ fn save_prefs(deck &Deck) {
 
 fn plain_title(body string) string {
 	_, content := split_background(body)
+	mut fence := DeckFence{}
 	for line in content.split_into_lines() {
 		mut trim := line.trim_space()
-		if trim == '' || trim.starts_with('```') || trim.starts_with('~~~') {
+		if trim == '' || fence.code_line(trim) {
 			continue
 		}
 		if trim.starts_with('#') {
@@ -125,8 +129,8 @@ fn find_slide(deck &Deck, id int) int {
 fn (deck &Deck) text() string {
 	mut parts := []string{cap: deck.slides.len}
 	for slide in deck.slides {
-		body := slide.body.trim('\n')
-		notes := slide.notes.trim('\n')
+		body := deck_field(slide.body, false)
+		notes := deck_field(slide.notes, true)
 		if notes == '' {
 			parts << body
 		} else {
@@ -142,42 +146,72 @@ fn fence_length(line string, marker u8) int {
 	return length
 }
 
+struct DeckFence {
+mut:
+	marker u8
+	width  int
+}
+
+// Returns true for the opening, contents, and closing line of a code fence.
+fn (mut fence DeckFence) code_line(trimmed string) bool {
+	if fence.marker != 0 {
+		length := fence_length(trimmed, fence.marker)
+		if length >= fence.width && trimmed[length..].trim_space() == '' { fence.marker = 0 }
+		return true
+	}
+	if trimmed.len == 0 || trimmed[0] !in [u8(`\``), u8(`~`)] { return false }
+	length := fence_length(trimmed, trimmed[0])
+	if length < 3 { return false }
+	fence.marker = trimmed[0]
+	fence.width = length
+	return true
+}
+
+// Escape only text that could be mistaken for deck structure.
+fn deck_field(text string, speaker_notes bool) string {
+	body := text.trim('\n')
+	mut fence := DeckFence{}
+	for line in body.split_into_lines() {
+		trimmed := line.trim_space()
+		if !speaker_notes && fence.code_line(trimmed) { continue }
+		if trimmed.starts_with(encoded_text_prefix) || (speaker_notes && trimmed == notes_close)
+			|| (!speaker_notes && trimmed in [slide_separator, notes_open]) {
+			return encoded_text_prefix + base64.encode_str(body) + ' -->'
+		}
+	}
+	return if fence.marker != 0 { encoded_text_prefix + base64.encode_str(body) + ' -->' } else { body }
+}
+
+fn read_deck_field(lines []string) string {
+	text := lines.join('\n').trim('\n')
+	if text.starts_with(encoded_text_prefix) && text.ends_with(' -->') && !text.contains('\n') {
+		encoded := text[encoded_text_prefix.len..text.len - 4]
+		decoded := base64.decode_str(encoded)
+		if base64.encode_str(decoded) == encoded { return decoded }
+	}
+	return text
+}
+
 fn parse_deck(text string) []Slide {
 	mut slides := []Slide{}
 	mut body := []string{}
 	mut notes := []string{}
 	mut in_notes := false
-	mut fence := u8(0)
-	mut fence_width := 0
+	mut fence := DeckFence{}
 	for line in text.replace('\r\n', '\n').split('\n') {
 		trimmed := line.trim_space()
-		if !in_notes {
-			if fence != 0 {
-				length := fence_length(trimmed, fence)
-				if length >= fence_width && trimmed[length..].trim_space() == '' { fence = 0 }
-				body << line
-				continue
-			}
-			if trimmed.len > 0 && trimmed[0] in [u8(`\``), u8(`~`)] {
-				length := fence_length(trimmed, trimmed[0])
-				if length >= 3 {
-					fence = trimmed[0]
-					fence_width = length
-				}
-			}
-			if trimmed == slide_separator {
-				slides << Slide{id: slides.len + 1, body: body.join('\n').trim('\n'), notes: notes.join('\n').trim('\n')}
-				body = []
-				notes = []
-			} else if trimmed == notes_open {
-				in_notes = true
-			} else {
-				body << line
-			}
-		} else if trimmed == notes_close {
-			in_notes = false
+		if in_notes {
+			if trimmed == notes_close { in_notes = false } else { notes << line }
+		} else if fence.code_line(trimmed) {
+			body << line
+		} else if trimmed == slide_separator {
+			slides << Slide{id: slides.len + 1, body: read_deck_field(body), notes: read_deck_field(notes)}
+			body = []
+			notes = []
+		} else if trimmed == notes_open {
+			in_notes = true
 		} else {
-			notes << line
+			body << line
 		}
 	}
 	if in_notes {
@@ -185,7 +219,7 @@ fn parse_deck(text string) []Slide {
 		body << notes
 		notes = []
 	}
-	slides << Slide{id: slides.len + 1, body: body.join('\n').trim('\n'), notes: notes.join('\n').trim('\n')}
+	slides << Slide{id: slides.len + 1, body: read_deck_field(body), notes: read_deck_field(notes)}
 	return slides
 }
 

@@ -164,6 +164,19 @@ fn test_blank_final_slide_and_fenced_separator_roundtrip() {
 	assert parsed[1].body == ''
 }
 
+fn test_incomplete_fence_cannot_hide_following_slides_or_notes() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := new_deck_state(app.window('Slides', 40, 12))
+	body := '# Draft\n\n```text\nstill typing'
+	notes := 'Keep this example:\n<!-- /vtk:speaker-notes -->'
+	deck.slides = [Slide{id: 1, body: body, notes: notes}, Slide{id: 2, body: '# Next slide'}]
+	parsed := parse_deck(deck.text())
+	assert parsed.len == 2
+	assert parsed[0].body == body && parsed[0].notes == notes
+	assert parsed[1].body == '# Next slide'
+}
+
 fn test_deck_undo_crosses_slide_edits_and_reordering() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

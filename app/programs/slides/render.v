@@ -889,19 +889,14 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			i++
 			continue
 		}
-		if trim.starts_with('```') || trim.starts_with('~~~') {
-			marker := if trim.starts_with('```') { '```' } else { '~~~' }
-			directive := trim.trim_left('`').trim_left('~').trim_space()
-			mut lang := directive.to_lower()
-			if space := lang.index(' ') {
-				lang = lang[..space]
-			}
+		mut fence := DeckFence{}
+		if fence.code_line(trim) {
+			directive := trim[fence.width..].trim_space()
+			lang := directive.all_before(' ').to_lower()
 			mut close := i + 1
 			for close < lines.len {
-				next := lines[close].trim_space()
-				if next.starts_with(marker) {
-					break
-				}
+				fence.code_line(lines[close].trim_space())
+				if fence.marker == 0 { break }
 				close++
 			}
 			content := if close > i + 1 { lines[i + 1..close].join('\n') } else { '' }

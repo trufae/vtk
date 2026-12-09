@@ -5,20 +5,20 @@ import strconv
 import vtk
 
 struct SlideObject {
-	index int
-	line string
-	bounds vtk.Rect
+	index    int
+	line     string
+	bounds   vtk.Rect
 	handle_x int
 	handle_y int
 }
 
 struct ObjectDrag {
 	object SlideObject
-	x int
-	y int
+	x      int
+	y      int
 	resize bool
 mut:
-	line string
+	line    string
 	guide_x int = -1
 	guide_y int = -1
 }
@@ -28,28 +28,23 @@ fn positioned_image(line string, area vtk.Rect) ?(ImageLink, vtk.Rect) {
 	fields := line[..at].fields()
 	if fields.len != 5 || fields[0] != 'image' { return none }
 	link := image_line(line[at..]) or { return none }
-	return link, vtk.Rect{
-		area.x + percent(fields[1], area.w), area.y + percent(fields[2], area.h),
-		percent_size(fields[3], area.w), percent_size(fields[4], area.h),
-	}
+	return link, vtk.Rect{area.x + percent(fields[1], area.w), area.y + percent(fields[2], area.h), percent_size(fields[3], area.w), percent_size(fields[4], area.h)}
 }
 
 fn slide_objects(body string, area vtk.Rect) []SlideObject {
 	mut objects := []SlideObject{}
-	mut marker := ''
+	mut fence := DeckFence{}
 	mut shape_block := false
 	for i, line in body.split('\n') {
 		trimmed := line.trim_space()
-		if marker != '' && trimmed.starts_with(marker) {
-			marker = ''
-			shape_block = false
+		was_open := fence.marker != 0
+		if !fence.code_line(trimmed) { continue }
+		if !was_open {
+			shape_block = trimmed[fence.width..].trim_space().to_lower() in ['slide', 'shapes',
+				'shape', 'vtk']
 			continue
 		}
-		if marker == '' && (trimmed.starts_with('```') || trimmed.starts_with('~~~')) {
-			marker = trimmed[..3]
-			shape_block = trimmed[3..].trim_space() in ['slide', 'shapes', 'shape', 'vtk']
-			continue
-		}
+		if fence.marker == 0 { continue }
 		if !shape_block { continue }
 		mut bounds := vtk.Rect{}
 		mut end_x, mut end_y := -1, -1
@@ -65,11 +60,13 @@ fn slide_objects(body string, area vtk.Rect) []SlideObject {
 				'circle' { vtk.Rect{x - shape.c, y - shape.c, shape.c * 2 + 1, shape.c * 2 + 1} }
 				else { vtk.Rect{x, y, shape.c, shape.d} }
 			}
-		} else { continue }
+		} else {
+			continue
+		}
 		objects << SlideObject{
-			index: i
-			line: line
-			bounds: bounds
+			index:    i
+			line:     line
+			bounds:   bounds
 			handle_x: if end_x >= 0 { end_x } else { bounds.x + bounds.w - 1 }
 			handle_y: if end_y >= 0 { end_y } else { bounds.y + bounds.h - 1 }
 		}
@@ -113,8 +110,16 @@ fn transform_object(line string, dx int, dy int, resize bool) string {
 		coords[2] += move_x
 		coords[3] += move_y
 	} else {
-		coords[0] = vtk.clamp(coords[0] + dx, 0, if kind == 'circle' { 100 } else { 100 - coords[2] })
-		coords[1] = vtk.clamp(coords[1] + dy, 0, if kind == 'circle' { 100 } else { 100 - coords[3] })
+		coords[0] = vtk.clamp(coords[0] + dx, 0, if kind == 'circle' {
+			100
+		} else {
+			100 - coords[2]
+		})
+		coords[1] = vtk.clamp(coords[1] + dy, 0, if kind == 'circle' {
+			100
+		} else {
+			100 - coords[3]
+		})
 	}
 	for i, coordinate in coords { fields[i + 1] = coordinate.str() }
 	return fields.join(' ') + if suffix == '' { '' } else { ' ![' + suffix }
@@ -155,7 +160,7 @@ fn (mut drag ObjectDrag) update(e vtk.Event, area vtk.Rect, objects []SlideObjec
 }
 
 fn workspace_area(c &vtk.Ctl) vtk.Rect {
-	return fit_slide(c.content_rect().inset(vtk.Insets{left: 2, right: 2, top: 1, bottom: 1}))
+	return fit_slide(c.content_rect().inset(vtk.Insets{ left: 2, right: 2, top: 1, bottom: 1 }))
 }
 
 fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
@@ -180,7 +185,7 @@ fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 			if !area.contains(e.x, e.y) || !object.bounds.contains(e.x, e.y) { continue }
 			resize := deck.selected_object == object.index && e.x == object.handle_x && e.y == object.handle_y
 			deck.selected_object = object.index
-			deck.object_drag = ObjectDrag{object: object, x: e.x, y: e.y, line: object.line, resize: resize}
+			deck.object_drag = ObjectDrag{ object: object, x: e.x, y: e.y, line: object.line, resize: resize }
 			return true
 		}
 		deck.selected_object = -1
