@@ -102,6 +102,7 @@ pub mut:
 	keyboardfn    ?KeyCallback
 	scrollfn      ?ScrollCallback
 	closing       ?CloseCallback
+	on_closed     ?Callback
 	destroy       ?Callback
 	cellfn        ?CellCallback
 	paint         ?PaintCallback

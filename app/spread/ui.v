@@ -24,6 +24,7 @@ enum SheetAction {
 	find insert_row insert_column format_general format_currency format_percent format_date
 	filter_rows clear_filter freeze_rows unfreeze_rows toggle_heading save_view open_view
 	add_dropdown clear_dropdown choose_dropdown conditional_format clear_conditions
+	recover remove_recovery
 }
 
 @[heap]
@@ -37,6 +38,10 @@ mut:
 	status &vtk.Ctl
 	format_menu &vtk.Ctl
 	modified bool
+	recovery_path string
+	recovery_hook int
+	recovery_pending bool
+	recovery_failed bool
 }
 
 @[heap]
@@ -120,6 +125,7 @@ fn (mut view BookView) update() {
 
 fn (mut view BookView) workbook_changed() {
 	view.modified = view.book.dirty()
+	view.recovery_pending = view.recovery_path != ''
 	for page in view.tabs.children() {
 		if context := page.context[SheetView]() {
 			if mut chart := context.chart_view { chart.refresh() }
@@ -174,8 +180,7 @@ fn sheet_tab_moved(mut c vtk.Ctl, from int, to int, mut _ vtk.App) {
 	sheet := view.book.sheets[from]
 	view.book.sheets.delete(from)
 	view.book.sheets.insert(to, sheet)
-	view.modified = view.book.dirty()
-	view.update()
+	view.workbook_changed()
 }
 
 fn formula_key(mut c vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
@@ -278,12 +283,25 @@ fn (mut view BookView) key(event vtk.Event, mut app vtk.App) bool {
 
 fn book_closing(mut c vtk.Ctl, mut app vtk.App) bool {
 	mut view := c.context[BookView]() or { return true }
+	return view.may_replace_workbook(mut app)
+}
+
+fn (mut view BookView) may_replace_workbook(mut app vtk.App) bool {
+	if !view.finish_edits(mut app) { return false }
+	if !view.book.dirty() { return true }
+	return match common.ask_unsaved(mut app, view.window, 'Unsaved workbook') {
+		.save { view.save(false, mut app) }
+		.discard { true }
+		.cancel { false }
+	}
+}
+
+fn (mut view BookView) finish_edits(mut app vtk.App) bool {
 	for page in view.tabs.children() {
 		if mut context := page.context[SheetView]() {
 			context.grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return false }
 		}
 	}
-	if view.book.dirty() && !app.confirm_for(&c, 'Unsaved workbook', 'Discard unsaved changes and quit?') { return false }
 	return true
 }
 
@@ -348,28 +366,33 @@ fn (mut view BookView) refresh_tables() {
 }
 
 fn (mut view BookView) replace_book(book Book, mut app vtk.App) {
+	view.clear_checkpoint() or { app.notify(err.msg(), 3500) }
 	for mut page in view.tabs.children() { app.destroy_ctl(mut page) }
 	view.book = book
 	view.modified = view.book.dirty()
+	view.recovery_pending = view.modified && view.recovery_path != ''
 	view.tabs.set_value(0, notify: false)
 	for sheet in view.book.sheets { view.add_sheet(sheet) }
 	view.update()
 }
 
-fn (mut view BookView) save(as_new bool, mut app vtk.App) {
+fn (mut view BookView) save(as_new bool, mut app vtk.App) bool {
+	if !view.finish_edits(mut app) { return false }
 	mut path := view.book.path
 	if path == '' || as_new {
-		path = app.file_save_for(view.window, 'Save workbook', if path == '' { 'workbook.vtksheet' } else { path }) or { return }
-		if os.exists(path) && os.abs_path(path) != os.abs_path(view.book.path) && !app.confirm_for(view.window, 'Replace workbook', 'Replace ${path}?') { return }
+		path = app.file_save_for(view.window, 'Save workbook', if path == '' { 'workbook.vtksheet' } else { path }) or { return false }
+		if os.exists(path) && os.abs_path(path) != os.abs_path(view.book.path) && !app.confirm_for(view.window, 'Replace workbook', 'Replace ${path}?') { return false }
 	}
-	view.book.save(path) or { app.notify(err.msg(), 4000); return }
+	view.book.save(path) or { app.notify(err.msg(), 4000); return false }
+	view.clear_checkpoint() or { app.notify(err.msg(), 3500) }
 	view.modified = false
 	view.update()
 	app.notify('Saved ${path}', 1500)
+	return true
 }
 
 fn (mut view BookView) open(recent ?string, mut app vtk.App) {
-	if view.book.dirty() && !app.confirm_for(view.window, 'Unsaved workbook', 'Discard changes and open another workbook?') { return }
+	if !view.may_replace_workbook(mut app) { return }
 	path := recent or { app.file_pick_for(view.window, os.getwd()) or { return } }
 	book := load_book(path) or { app.notify(err.msg(), 4000); return }
 	view.replace_book(book, mut app)
@@ -394,7 +417,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 	}
 	match action {
 		.new_book, .demo {
-			if view.book.dirty() && !app.confirm_for(view.window, 'Unsaved workbook', 'Discard changes and start another workbook?') { return }
+			if !view.may_replace_workbook(mut app) { return }
 			view.replace_book(if action == .demo { demo_book() } else { blank_book() }, mut app)
 		}
 		.new_sheet {
@@ -412,6 +435,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 			view.open(none, mut app)
 			return
 		}
+		.recover, .remove_recovery { view.recover_workbook(action == .remove_recovery, mut app) }
 		.save, .save_as { view.save(action == .save_as, mut app) }
 		.import_csv {
 			path := app.file_pick_for(view.window, os.getwd()) or { return }
@@ -551,6 +575,8 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	mut view := &BookView{book: book, window: window, tabs: tabs, formula: formula, address: address_label, status: status, format_menu: format_menu, modified: book.dirty()}
 	window.set_context(view)
 	window.closing, window.keyfn = book_closing, book_key
+	window.on_closed = clean_workbook_checkpoint
+	window.destroy = destroy_workbook_window
 	tabs.set_context(view)
 	tabs.changed, tabs.reordered = sheet_tab_changed, sheet_tab_moved
 	formula.set_context(view)
@@ -560,7 +586,8 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 	address_label.set_context(view)
 	address_label.submit, address_label.keyfn = select_address, formula_key
 	for title, actions in {
-		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv, .quit]
+		'File': [SheetAction.new_book, .new_sheet, .open, .save, .save_as, .import_csv, .export_csv,
+			.recover, .remove_recovery, .quit]
 		'Edit': [SheetAction.edit, .copy, .paste, .paste_values, .fill_down, .fill_right, .find, .undo, .redo]
 		'Insert': [SheetAction.insert_row, .insert_column]
 		'Data': [SheetAction.ascending, .descending, .reset, .filter_rows, .clear_filter, .chart, .open_chart,
@@ -604,12 +631,12 @@ fn create_view(mut app vtk.App, book Book) &BookView {
 }
 
 pub fn launch(mut app vtk.App) {
-	_ := create_view(mut app, blank_book())
+	show_book(mut app, blank_book(), false)
 }
 
 pub fn open_file(mut app vtk.App, path string) {
 	book := load_book(path) or { app.notify(err.msg(), 4000); return }
-	_ := create_view(mut app, book)
+	show_book(mut app, book, false)
 }
 
 pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
@@ -624,6 +651,7 @@ fn book_for_request(request common.LaunchRequest) !Book {
 
 fn show_book(mut app vtk.App, book Book, chart bool) {
 	mut view := create_view(mut app, book)
+	view.enable_recovery(mut app)
 	if chart {
 		if mut current := view.current() { current.grid.table_select(0, 0, math.min(3, current.sheet.columns() - 1), math.min(3, current.grid.row_count - 1)) }
 		view.action(.chart, mut app)

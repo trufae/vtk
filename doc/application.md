@@ -353,6 +353,10 @@ left click. The widgets demo uses the same API to show a calendar.
 | `app.quit()` | Checks every window's veto before closing anything, including windows opened by close callbacks. Stops the event loop only when all approve. |
 | `app.fini()` | Forces final disposal of registered windows without calling `closing`, cancels pending hooks and input, and restores the physical terminal. A recursive call during final disposal returns immediately. |
 
+Use `window.on_closed` for work that belongs to a successful close. It runs
+after all windows in the close operation have approved and their input has been
+released. Forced disposal through `app.fini()` uses the `destroy` callback.
+
 A veto prevents toolkit cleanup. Side effects performed by callbacks remain.
 Destroy callbacks run after their children have been disposed. Disposed controls
 cannot be reattached or raised. Use `destroy_ctl` to dispose of detached

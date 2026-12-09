@@ -85,6 +85,11 @@ values/formulas in source order. Ctrl-S saves, Ctrl-Shift-S saves as, Ctrl-O ope
 Ctrl-N creates a workbook, Ctrl-Shift-N adds a sheet, Ctrl+/ finds commands,
 and Ctrl-Q quits with an unsaved-change check.
 
+Unsaved edits are periodically checkpointed locally. After an interrupted
+session, File → Recover workbook opens a checkpoint as a new, unsaved workbook.
+Use Save to keep the restored work and File → Remove recovery copy to remove
+older checkpoints.
+
 The model, formulas and UI are separate files. The UI uses `table.edit` for atomic
 batches, `table.edit_value` for raw text, `table.compare` for precise numeric
 sorting, `table.cell_style` for calculated/header/custom colors, and the public

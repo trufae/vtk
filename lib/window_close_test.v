@@ -66,6 +66,10 @@ fn test_quit_checks_all_vetoes_before_closing_and_releasing_input() {
 		c.data++
 		return true
 	}
+	owner.on_closed = fn (mut c Ctl, mut app App) {
+		assert c.is_closed() && app.focused_ctl() == none
+		c.data += 10
+	}
 	dialog.closing = fn (mut c Ctl, mut _ App) bool {
 		c.data++
 		return c.data > 1
@@ -82,7 +86,7 @@ fn test_quit_checks_all_vetoes_before_closing_and_releasing_input() {
 	assert same_ctl(app.drag, terminal) && same_ctl(app.placement, owner)
 	app.quit()
 	assert !app.is_running() && owner.is_closed() && dialog.is_closed()
-	assert owner.data == 2 && dialog.data == 2 && (terminal.term or { panic('expected term') }).has_exited()
+	assert owner.data == 12 && dialog.data == 2 && (terminal.term or { panic('expected term') }).has_exited()
 	assert owner.children() == [terminal] && app.window_list().len == 2
 	assert app.focused_ctl() == none && app.popups.len == 0
 	assert app.drag == none && app.scroll_drag == none && app.placement == none && app.title_click == none

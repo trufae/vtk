@@ -171,6 +171,11 @@ fn (mut app App) close_windows(windows []&Ctl, all_windows bool) bool {
 		if app.focus == none { app.focus_first(app.input_window()) }
 		app.dirty = true
 	}
+	for mut w in approved {
+		if !w.destroyed && same_app(w.app, &app) {
+			if callback := w.on_closed { callback(mut w, mut app) }
+		}
+	}
 	return true
 }
 
@@ -209,6 +214,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.mouse_enter, c.mouse_leave = none, none
 	c.scrollfn = none
 	c.closing = none
+	c.on_closed = none
 	c.cellfn = none
 	c.table = Table{}
 	c.table_header = none

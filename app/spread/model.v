@@ -205,9 +205,9 @@ fn import_csv(id int, name string, text string) !&Sheet {
 	return sheet
 }
 
-fn (book &Book) snapshot() string {
-	return json2.encode(SavedBook{sheets: book.sheets.map(it.data)})
-}
+fn (book &Book) save_data() SavedBook { return SavedBook{sheets: book.sheets.map(it.data)} }
+
+fn (book &Book) snapshot() string { return json2.encode(book.save_data()) }
 
 fn (book &Book) dirty() bool { return book.snapshot() != book.saved }
 
@@ -218,7 +218,10 @@ fn (mut book Book) save(path string) ! {
 }
 
 fn load_book(path string) !Book {
-	data := json2.decode[SavedBook](os.read_file(path)!)!
+	return book_from_data(json2.decode[SavedBook](os.read_file(path)!)!, path)!
+}
+
+fn book_from_data(data SavedBook, path string) !Book {
 	if data.version != 1 || data.sheets.len == 0 { return error('Unsupported or empty workbook') }
 	mut book := Book{path: path}
 	mut ids := map[int]bool{}
