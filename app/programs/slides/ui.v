@@ -21,7 +21,10 @@ const application_id = 'vtk.slides'
 const recent_scope = 'slides'
 
 
-const thumbnail_height = 12
+// 16:9 with terminal cells approximately twice as tall as they are wide.
+const thumbnail_columns = 32
+
+const thumbnail_rows = 9
 
 const default_sidebar_share = 260
 
@@ -115,11 +118,11 @@ fn (mut deck Deck) rebuild_thumbnails(mut app vtk.App) {
 	deck.thumbnails = []
 	deck.sidebar_list.clear()
 	for slide in deck.slides {
-		mut thumb := vtk.canvas(20, thumbnail_height, paint_thumbnail)
+		mut thumb := vtk.canvas(thumbnail_columns, thumbnail_rows, paint_thumbnail)
 		thumb.set_context(&deck)
 		thumb.data = i64(slide.id)
-		thumb.min_w = 12
-		thumb.min_h = thumbnail_height
+		thumb.fit_width = true
+		thumb.min_h = 3
 		thumb.focusable = false
 		thumb.mousefn = thumbnail_mouse
 		deck.sidebar_list.add(mut thumb)

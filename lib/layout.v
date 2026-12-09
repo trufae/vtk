@@ -189,7 +189,7 @@ pub fn (mut c Ctl) measure() {
 			h = 6
 		}
 		.canvas, .terminal {
-			w = c.intrinsic_w + int(c.kind == .terminal && c.scrollbar)
+			w = if c.kind == .canvas && c.fit_width { 0 } else { c.intrinsic_w + int(c.kind == .terminal && c.scrollbar) }
 			h = c.intrinsic_h
 		}
 		else {
@@ -217,6 +217,24 @@ fn (c &Ctl) grid_dims() ([]int, []int) {
 		}
 	}
 	return cols[..nc], rows[..nr]
+}
+
+fn (mut c Ctl) measure_scroll_box(width int) {
+	if c.kind != .box || !c.vertical { return }
+	content_width := Rect{w: width}.inset(c.padding).w
+	mut height := 0
+	mut fitted := false
+	for mut child in c.kids {
+		if child.hidden || child.kind == .menu { continue }
+		if child.kind == .canvas && child.fit_width && child.intrinsic_w > 0 && child.intrinsic_h > 0 {
+			columns := Rect{w: content_width}.inset(child.padding).w
+			rows := int((i64(columns) * child.intrinsic_h + child.intrinsic_w / 2) / child.intrinsic_w)
+			child.ph = max(child.min_h, padded_extent(max(1, rows), child.padding.top, child.padding.bottom))
+			fitted = true
+		}
+		height += child.ph
+	}
+	if fitted { c.ph = max(c.min_h, padded_extent(height, c.padding.top, c.padding.bottom)) }
 }
 
 fn (mut c Ctl) layout(r Rect) {
@@ -379,8 +397,10 @@ fn (mut c Ctl) layout(r Rect) {
 		}
 		.scroll {
 			mut child := kids[0]
+			width := max(c.w - int(c.scrollbar), child.pw)
+			child.measure_scroll_box(width)
 			c.top = clamp(c.top, 0, child.ph - c.h)
-			child.layout(Rect{c.x, c.y - c.top, max(c.w - int(c.scrollbar), child.pw), max(c.h, child.ph)})
+			child.layout(Rect{c.x, c.y - c.top, width, max(c.h, child.ph)})
 		}
 		else {}
 	}

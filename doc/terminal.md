@@ -87,6 +87,12 @@ fn paint_status(mut canvas vtk.Ctl, mut screen vtk.Screen) {
 ```
 
 Use `screen.set_cursor(x, y, shape)` to place a caret within the clip rectangle.
+
+For a non-expanding canvas in a scroll pane's vertical box, set
+`canvas.fit_width = true`. Its constructor dimensions set the aspect ratio in
+terminal cells. The canvas uses the available width and its fitted height
+contributes to the scroll range.
+
 `app.overlay` is an optional `fn (mut vtk.App, mut vtk.Screen)` painter that runs
 after windows, notices and popups. Use it for floating feedback such as drag
 previews. It follows partial repaint clipping, so invalidate the old and new

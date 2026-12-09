@@ -133,3 +133,43 @@ fn test_deck_roundtrip() {
 	assert parsed[1].body == '# Two\n\n```slide\nrect 10 10 20 20 #59adff\n```'
 	assert parsed[1].notes == 'Second note.'
 }
+
+fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	app.redraw()
+	window := app.window_list()[0]
+	deck := window.context[Deck]() or { panic('missing deck') }
+	initial := deck.thumbnails[0].rect()
+	pane := deck.sidebar_pane.rect()
+	divider := vtk.Event{
+		kind:    .mouse
+		button:  .left
+		pressed: true
+		x:       pane.x + pane.w
+		y:       pane.y + 2
+	}
+	app.dispatch(divider)
+	app.dispatch(vtk.Event{ ...divider, x: divider.x + 24, motion: true })
+	app.dispatch(vtk.Event{ ...divider, x: divider.x + 24, pressed: false })
+	wide := deck.thumbnails[0].rect()
+	assert wide.w > initial.w && wide.h > initial.h
+	assert wide.w == deck.sidebar.rect().w - 1
+	assert wide.h == (wide.w * 9 + 16) / 32
+	assert deck.thumbnails[1].rect().y == wide.y + wide.h
+
+	app.dispatch(vtk.Event{ ...divider, button: .wheel_down, x: wide.x + 1, y: wide.y + 2 })
+	assert deck.sidebar.top > 0
+	app.dispatch(vtk.Event{ kind: .resize, width: 64, height: 48 })
+	app.redraw()
+	resized := deck.thumbnails[0].rect()
+	assert resized.w < wide.w && resized.h < wide.h
+	assert resized.w == deck.sidebar.rect().w - 1
+	assert resized.h == (resized.w * 9 + 16) / 32
+	assert deck.sidebar.top == 0
+
+	last := deck.thumbnails.last().rect()
+	app.dispatch(vtk.Event{ ...divider, x: last.x + 1, y: last.y + 1 })
+	assert deck.current == deck.slides.len - 1
+}

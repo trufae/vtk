@@ -142,6 +142,8 @@ pub mut:
 	readonly      bool // Additional edit lock, independent of the Markdown mode.
 	reorderable   bool
 	resizable     bool
+	// Fit a canvas in a scroll pane's vertical box to its available width.
+	fit_width     bool
 	dismissable   bool
 	// A custom mousefn keeps receiving motion and the release after it consumes
 	// a left press, so drags can continue outside the control.
