@@ -107,7 +107,8 @@ fn templates() []SlideTemplate {
 }
 
 fn plain_title(body string) string {
-	for line in body.split_into_lines() {
+	_, content := split_background(body)
+	for line in content.split_into_lines() {
 		mut trim := line.trim_space()
 		if trim == '' || trim.starts_with('```') || trim.starts_with('~~~') {
 			continue

@@ -184,6 +184,20 @@ fn test_deck_undo_crosses_slide_edits_and_reordering() {
 	assert deck.slides[0].body == '# Revised' && deck.dirty
 }
 
+fn test_light_background_and_gradient_fill_render() {
+	mut screen := vtk.Screen{}
+	screen.resize(20, 10)
+	mut cache := ImageCache{}
+	body := with_background('# Cover\n\n```slide\nfillrect 0 40 100 60 #ff0000 gradient #0000ff\n```',
+		vtk.color_rgb(255, 255, 255))
+	draw_slide(mut screen, vtk.Rect{0, 0, 20, 10}, body, SlidePaint{cache: &cache})
+	cells := screen.cell_snapshot()
+	assert cells[21].bg == vtk.color_rgb(255, 255, 255)
+	assert cells[4 * 20 + 1].bg == vtk.color_rgb(255, 0, 0)
+	assert cells[7 * 20 + 1].bg == vtk.color_rgb(0, 0, 255)
+	assert screen.snapshot().contains('Cover')
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

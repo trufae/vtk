@@ -55,6 +55,8 @@ enum SlideAction {
 	chart_bars
 	chart_lines
 	shape_rect
+	shape_fillrect
+	background
 	shape_line
 	shape_circle
 	table
@@ -316,7 +318,7 @@ fn insert_chart(mut deck Deck, kind string, mut app vtk.App) {
 
 fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 	label, initial := match kind {
-		'rect' { 'Rectangle: x y width height (percent)', '10 10 40 30' }
+		'rect', 'fillrect' { 'Rectangle: x y width height (percent)', '10 10 40 30' }
 		'line' { 'Line: x1 y1 x2 y2 (percent)', '10 80 90 80' }
 		else { 'Circle: center x, center y, radius (percent)', '75 25 10' }
 	}
@@ -329,9 +331,9 @@ fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 	rgb := app.color_pick(deck.window, 'Shape color', 0x59adff) or { return }
 	color := '#${rgb:06x}'
 	directive := match kind {
-		'rect' {
+		'rect', 'fillrect' {
 			if fields.len < 4 { return }
-			'rect ${fields[0]} ${fields[1]} ${fields[2]} ${fields[3]} ${color}'
+			'${kind} ${fields[0]} ${fields[1]} ${fields[2]} ${fields[3]} ${color}'
 		}
 		'line' {
 			if fields.len < 4 { return }
@@ -339,7 +341,8 @@ fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 		}
 		else { 'circle ${fields[0]} ${fields[1]} ${fields[2]} ${color}' }
 	}
-	insert_block(mut deck, '```slide\n${directive}\n```', mut app)
+	fill := if kind == 'fillrect' { pick_fill_pattern(deck.window, rgb, mut app) or { return } } else { '' }
+	insert_block(mut deck, '```slide\n${directive}${fill}\n```', mut app)
 }
 
 fn new_slide_dialog(mut deck Deck, mut app vtk.App) {
@@ -604,6 +607,8 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.chart_bars { insert_chart(mut deck, 'bars', mut app) }
 		.chart_lines { insert_chart(mut deck, 'lines', mut app) }
 		.shape_rect { insert_shape(mut deck, 'rect', mut app) }
+		.shape_fillrect { insert_shape(mut deck, 'fillrect', mut app) }
+		.background { choose_background(mut deck, mut app) }
 		.shape_line { insert_shape(mut deck, 'line', mut app) }
 		.shape_circle { insert_shape(mut deck, 'circle', mut app) }
 		.table {
@@ -751,6 +756,7 @@ fn new_deck(mut app vtk.App, path string) {
 	menu_item(mut charts, deck, 'Lines', .chart_lines)
 	mut shapes := insert.add_menu('Shape')
 	menu_item(mut shapes, deck, 'Rectangle...', .shape_rect)
+	menu_item(mut shapes, deck, 'Filled rectangle...', .shape_fillrect)
 	menu_item(mut shapes, deck, 'Line...', .shape_line)
 	menu_item(mut shapes, deck, 'Circle...', .shape_circle)
 	mut format := deck.window.add_menu('Format')
@@ -765,6 +771,7 @@ fn new_deck(mut app vtk.App, path string) {
 	menu_item(mut slide_menu, deck, 'Delete slide', .delete_slide)
 	menu_item(mut slide_menu, deck, 'Move up', .move_up)
 	menu_item(mut slide_menu, deck, 'Move down', .move_down)
+	menu_item(mut slide_menu, deck, 'Background color...', .background)
 	slide_menu.menu_separator()
 	menu_item(mut slide_menu, deck, 'Present from here', .present, shortcut: 'F5')
 	menu_item(mut slide_menu, deck, 'Present from start', .present_start)

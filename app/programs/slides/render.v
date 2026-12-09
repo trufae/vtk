@@ -403,7 +403,10 @@ fn draw_shapes(mut screen vtk.Screen, text string, area vtk.Rect, bg int, fallba
 				screen.frame(r, false, shape.color, bg)
 			}
 			'fillrect' {
-				screen.fill(r, `█`, shape.color, shape.color)
+				fields := line.fields()
+				pattern := fields[6] or { '' }
+				second := parse_color(fields[7] or { '' }, shape.color)
+				draw_fill(mut screen, r, slide_fill(pattern, shape.color, second))
 			}
 			'line' {
 				glyph := if shape.b == shape.d {
@@ -593,7 +596,7 @@ fn truncate_plain(text string, width int) string {
 
 fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg int, preview bool) {
 	if data.series.len == 0 || data.labels.len == 0 {
-		screen.text(area.x, area.y, '[chart: no data]', slide_dim(), bg, 0)
+		screen.text(area.x, area.y, '[chart: no data]', muted_on(bg), bg, 0)
 		return
 	}
 	mut y := area.y
@@ -657,7 +660,7 @@ fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg i
 		mut previous := []int{len: data.series.len, init: -1}
 		mut previous_y := []int{len: data.series.len, init: -1}
 		bottom_y := chart_y(0, low, high, plot)
-		screen.line(plot.x, bottom_y, plot.x + plot.w - 1, bottom_y, `─`, slide_dim(), bg)
+		screen.line(plot.x, bottom_y, plot.x + plot.w - 1, bottom_y, `─`, muted_on(bg), bg)
 		for i in 0 .. data.labels.len {
 			if data.labels.len > 1 {
 				x := plot.x + i * math.max(1, plot.w - 1) / (data.labels.len - 1)
@@ -677,7 +680,7 @@ fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg i
 		}
 	} else {
 		baseline := chart_y(0, low, high, plot)
-		screen.line(plot.x, baseline, plot.x + plot.w - 1, baseline, `─`, slide_dim(), bg)
+		screen.line(plot.x, baseline, plot.x + plot.w - 1, baseline, `─`, muted_on(bg), bg)
 		group := math.max(1, plot.w / data.labels.len)
 		bar := math.max(1, (group - 1) / math.max(1, data.series.len))
 		for i, _ in data.labels {
@@ -707,7 +710,7 @@ fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg i
 			}
 			text := truncate_plain(label, math.max(2, plot.w / math.max(1, data.labels.len)))
 			if x + vtk.text_width(text) <= area.x + area.w && x - used >= 0 {
-				screen.text(x, bottom, text, slide_dim(), bg, 0)
+				screen.text(x, bottom, text, muted_on(bg), bg, 0)
 				used = x + vtk.text_width(text)
 			}
 		}
@@ -964,13 +967,9 @@ fn draw_slide(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePa
 		return
 	}
 	old := screen.set_clip(area)
-	bg := slide_background()
-	fg := slide_foreground()
-	frame_color := if options.selected || options.drag_target {
-		slide_accent()
-	} else {
-		slide_dim()
-	}
+	bg, content := split_background(body)
+	fg := if on_light_background(bg) { vtk.color_rgb(22, 32, 48) } else { slide_foreground() }
+	frame_color := if options.selected || options.drag_target { accent_on(bg) } else { muted_on(bg) }
 	screen.fill(area, ` `, fg, bg)
 	if !options.presentation {
 		screen.frame(area, options.selected || options.drag_target, frame_color, bg)
@@ -981,11 +980,11 @@ fn draw_slide(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePa
 		pad_y := math.max(0, math.min(2, inner.h / 16))
 		inner = vtk.Rect{inner.x + pad_x, inner.y + pad_y, math.max(1, inner.w - 2 * pad_x), math.max(1, inner.h - 2 * pad_y)}
 	}
-	render_slide_body(mut screen, inner, body, options, fg, bg)
+	render_slide_body(mut screen, inner, content, options, fg, bg)
 	if options.presentation && options.pages > 0 {
 		page := '${options.page} / ${options.pages}'
 		width := vtk.text_width(page)
-		screen.text(area.x + area.w - width - 2, area.y + area.h - 1, page, slide_dim(), bg, 0)
+		screen.text(area.x + area.w - width - 2, area.y + area.h - 1, page, muted_on(bg), bg, 0)
 	}
 	screen.restore_clip(old)
 }
@@ -1022,7 +1021,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			}
 			content := if close > i + 1 { lines[i + 1..close].join('\n') } else { '' }
 			if lang in ['slide', 'shapes', 'shape', 'vtk'] {
-				draw_shapes(mut screen, content, area, bg, slide_accent())
+				draw_shapes(mut screen, content, area, bg, accent_on(bg))
 			} else if lang == 'chart' {
 				data := parse_chart(content)
 				height := if options.preview { math.min(7, bottom - y) } else { math.min(16, bottom - y) }
@@ -1081,7 +1080,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				y++
 				if level == 1 && options.presentation && y < bottom {
 					screen.fill(vtk.Rect{area.x + area.w / 3, y, math.max(1, area.w / 3), 1},
-						`─`, slide_accent(), bg)
+						`─`, accent_on(bg), bg)
 					y++
 				}
 				i++
@@ -1089,7 +1088,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			}
 		}
 		if trim in ['---', '***', '___'] {
-			screen.fill(vtk.Rect{area.x, y, area.w, 1}, `─`, slide_dim(), bg)
+			screen.fill(vtk.Rect{area.x, y, area.w, 1}, `─`, muted_on(bg), bg)
 			y++
 			i++
 			continue
@@ -1106,13 +1105,13 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 		if trim.starts_with('> ') || trim == '>' {
 			text := trim[1..].trim_space()
 			prefix := '│ '
-			screen.text(area.x, y, prefix, slide_dim(), bg, 0)
+			screen.text(area.x, y, prefix, muted_on(bg), bg, 0)
 			for wrapped in wrap_text(text, math.max(1, area.w - 2)) {
 				if y >= bottom {
 					break
 				}
 				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(wrapped),
-					slide_dim(), bg, vtk.italic)
+					muted_on(bg), bg, vtk.italic)
 				y++
 			}
 			i++
@@ -1126,7 +1125,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 					break
 				}
 				if n == 0 {
-					screen.text(area.x, y, '• ', slide_accent(), bg, 0)
+					screen.text(area.x, y, '• ', accent_on(bg), bg, 0)
 				}
 				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
 				y++
@@ -1142,7 +1141,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 					break
 				}
 				if n == 0 {
-					screen.text(area.x, y, mark, slide_accent(), bg, 0)
+					screen.text(area.x, y, mark, accent_on(bg), bg, 0)
 				}
 				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
 				y++
@@ -1160,7 +1159,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 							break
 						}
 						if n == 0 {
-							screen.text(area.x, y, prefix, slide_accent(), bg, 0)
+							screen.text(area.x, y, prefix, accent_on(bg), bg, 0)
 						}
 						draw_runs(mut screen, area.x + prefix.len, y, area.w - prefix.len,
 							inline_runs(part), fg, bg, 0)
@@ -1198,7 +1197,7 @@ fn paint_thumbnail(mut c vtk.Ctl, mut screen vtk.Screen) {
 	}
 	draw_slide(mut screen, c.rect(), deck.slides[index].body, paint)
 	number := ' ${index + 1} '
-	bg := slide_background()
-	fg := if selected { slide_warm() } else { slide_dim() }
+	bg, _ := split_background(deck.slides[index].body)
+	fg := if selected && !on_light_background(bg) { slide_warm() } else { muted_on(bg) }
 	screen.text(c.rect().x + 2, c.rect().y, number, fg, bg, vtk.bold)
 }
