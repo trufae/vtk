@@ -82,6 +82,7 @@ fn (mut deck Deck) select(index int, mut app vtk.App) {
 	if deck.slides.len == 0 {
 		return
 	}
+	deck.last_text_edit = 0
 	deck.current = vtk.clamp(index, 0, deck.slides.len - 1)
 	deck.editor.set_text(deck.slides[deck.current].body)
 	deck.editor.cursor = 0
@@ -122,6 +123,7 @@ fn (mut deck Deck) rebuild_thumbnails(mut app vtk.App) {
 		thumb.min_h = 3
 		thumb.focusable = false
 		thumb.mousefn = thumbnail_mouse
+		thumb.mouse_capture = true
 		deck.sidebar_list.add(mut thumb)
 		deck.thumbnails << thumb
 	}
@@ -131,7 +133,7 @@ fn (mut deck Deck) rebuild_thumbnails(mut app vtk.App) {
 
 fn thumbnail_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut deck := c.context[Deck]() or { return false }
-	if e.button != .left {
+	if e.button != .left && (e.pressed || e.button != .none) {
 		return false
 	}
 	index := find_slide(deck, int(c.data))
@@ -161,14 +163,9 @@ fn thumbnail_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		deck.drag_id = -1
 		deck.drag_from = -1
 		deck.drag_to = -1
-		if from >= 0 && to >= 0 && from != to && from < deck.slides.len {
-			slide := deck.slides[from]
-			deck.slides.delete(from)
-			deck.slides.insert(vtk.clamp(to, 0, deck.slides.len), slide)
-			deck.current = vtk.clamp(to, 0, deck.slides.len - 1)
-			deck.dirty = true
-			deck.rebuild_thumbnails(mut app)
-			deck.refresh()
+		if from >= 0 && to >= 0 && from != to && deck.sidebar.rect().contains(e.x, e.y) {
+			mut edit := DeckEdit{kind: .move, from: from, to: to}
+			deck.edit_deck(mut edit, mut app)
 		}
 		app.invalidate()
 		return true
@@ -178,25 +175,12 @@ fn thumbnail_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 
 fn notes_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut deck := c.context[Deck]() or { return }
-	if deck.current >= 0 && deck.current < deck.slides.len {
-		deck.slides[deck.current].notes = c.text()
-		deck.dirty = true
-		deck.refresh()
-	}
-	app.invalidate()
+	deck.change_text(.notes, c.text(), mut app)
 }
 
 fn editor_changed(mut c vtk.Ctl, mut app vtk.App) {
 	mut deck := c.context[Deck]() or { return }
-	if deck.current >= 0 && deck.current < deck.slides.len {
-		deck.slides[deck.current].body = c.text()
-		deck.dirty = true
-		deck.refresh()
-		for thumb in deck.thumbnails {
-			thumb.invalidate()
-		}
-	}
-	app.invalidate()
+	deck.change_text(.body, c.text(), mut app)
 }
 
 fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
@@ -213,16 +197,10 @@ fn closing(mut w vtk.Ctl, mut app vtk.App) bool {
 
 fn (mut deck Deck) insert_slide(body string, notes string, at int, mut app vtk.App) {
 	index := vtk.clamp(at, 0, deck.slides.len)
-	deck.slides.insert(index, Slide{
-		id:    deck.next_id
-		body:  body
-		notes: notes
-	})
+	slide := Slide{id: deck.next_id, body: body, notes: notes}
 	deck.next_id++
-	deck.current = index
-	deck.dirty = true
-	deck.rebuild_thumbnails(mut app)
-	deck.select(index, mut app)
+	mut edit := DeckEdit{kind: .insert, from: index, after: slide}
+	deck.edit_deck(mut edit, mut app)
 }
 
 fn (mut deck Deck) clone_slide(mut app vtk.App) {
@@ -242,14 +220,8 @@ fn (mut deck Deck) delete_slide(mut app vtk.App) {
 	if deck.current < 0 || deck.current >= deck.slides.len {
 		return
 	}
-	if !app.confirm_for(deck.window, 'Delete slide', 'Delete slide ${deck.current + 1}?') {
-		return
-	}
-	deck.slides.delete(deck.current)
-	deck.current = vtk.clamp(deck.current, 0, deck.slides.len - 1)
-	deck.dirty = true
-	deck.rebuild_thumbnails(mut app)
-	deck.select(deck.current, mut app)
+	mut edit := DeckEdit{kind: .remove, from: deck.current, before: deck.slides[deck.current]}
+	deck.edit_deck(mut edit, mut app)
 }
 
 fn (mut deck Deck) move(delta int, mut app vtk.App) {
@@ -257,14 +229,8 @@ fn (mut deck Deck) move(delta int, mut app vtk.App) {
 	if deck.current < 0 || target < 0 || target >= deck.slides.len {
 		return
 	}
-	slide := deck.slides[deck.current]
-	deck.slides.delete(deck.current)
-	deck.slides.insert(target, slide)
-	deck.current = target
-	deck.dirty = true
-	deck.rebuild_thumbnails(mut app)
-	deck.refresh()
-	app.invalidate()
+	mut edit := DeckEdit{kind: .move, from: deck.current, to: target}
+	deck.edit_deck(mut edit, mut app)
 }
 
 fn insert_text(mut deck Deck, text string, mut app vtk.App) {
@@ -494,6 +460,7 @@ fn (deck &Deck) focus_slide(mut app vtk.App) {
 }
 
 fn (mut deck Deck) set_slide_view(mode ?vtk.MarkdownMode, mut app vtk.App) {
+	deck.last_text_edit = 0
 	deck.editor.hidden = mode == none
 	deck.canvas.hidden = !deck.editor.hidden
 	if edit := mode { deck.editor.set_markdown_mode(edit) }
@@ -645,14 +612,8 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		}
 		.bullet { insert_block(mut deck, '- New point', mut app) }
 		.heading { insert_block(mut deck, '## New heading', mut app) }
-		.undo {
-			deck.editor.undo()
-			app.invalidate()
-		}
-		.redo {
-			deck.editor.redo()
-			app.invalidate()
-		}
+		.undo { deck.undo_deck(mut app) }
+		.redo { deck.redo_deck(mut app) }
 		.about { app.about_app_for(deck.window, app_info) }
 		.help {
 			app.msgbox_for(deck.window, 'VTK Slides',
@@ -737,6 +698,7 @@ fn new_deck(mut app vtk.App, path string) {
 	editor_pane.add(mut deck.notes_sep)
 	deck.notes.set_context(deck)
 	deck.notes.changed = notes_changed
+	deck.notes.keyfn = slide_key
 	deck.notes.hidden = true
 	deck.notes.expand = false
 	deck.notes.min_h = 4

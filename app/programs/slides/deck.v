@@ -42,6 +42,11 @@ mut:
 	thumbnails          []&vtk.Ctl
 	path                string
 	dirty               bool
+	undo_stack          []DeckEdit
+	redo_stack          []DeckEdit
+	next_revision       int
+	saved_revision      int
+	last_text_edit      i64
 	current             int
 	next_id             int = 1
 	sidebar_visible     bool = true
@@ -141,50 +146,56 @@ fn (deck &Deck) text() string {
 	return parts.join(slide_separator_written) + '\n'
 }
 
-fn split_notes(part string) (string, string) {
-	lines := part.split_into_lines()
-	mut open := -1
-	mut close := -1
-	for i, line in lines {
-		trim := line.trim_space()
-		if trim == notes_open && open < 0 {
-			open = i
-		} else if trim == notes_close && open >= 0 {
-			close = i
-			break
-		}
-	}
-	if open < 0 || close < open {
-		return part.trim('\n'), ''
-	}
-	mut body := lines[..open].clone()
-	body << lines[close + 1..]
-	return body.join('\n').trim('\n'), lines[open + 1..close].join('\n').trim('\n')
+fn fence_length(line string, marker u8) int {
+	mut length := 0
+	for length < line.len && line[length] == marker { length++ }
+	return length
 }
 
 fn parse_deck(text string) []Slide {
-	normalized := text.replace('\r\n', '\n')
-	mut parts := normalized.split(slide_separator)
-	if parts.len > 1 && parts.last().trim_space() == '' {
-		parts.delete_last()
-	}
-	if parts.len == 0 {
-		parts << ''
-	}
-	mut slides := []Slide{cap: parts.len}
-	for i, part in parts {
-		body, notes := split_notes(part)
-		slides << Slide{
-			id:    i + 1
-			body:  body
-			notes: notes
+	mut slides := []Slide{}
+	mut body := []string{}
+	mut notes := []string{}
+	mut in_notes := false
+	mut fence := u8(0)
+	mut fence_width := 0
+	for line in text.replace('\r\n', '\n').split('\n') {
+		trimmed := line.trim_space()
+		if !in_notes {
+			if fence != 0 {
+				length := fence_length(trimmed, fence)
+				if length >= fence_width && trimmed[length..].trim_space() == '' { fence = 0 }
+				body << line
+				continue
+			}
+			if trimmed.len > 0 && trimmed[0] in [u8(`\``), u8(`~`)] {
+				length := fence_length(trimmed, trimmed[0])
+				if length >= 3 {
+					fence = trimmed[0]
+					fence_width = length
+				}
+			}
+			if trimmed == slide_separator {
+				slides << Slide{id: slides.len + 1, body: body.join('\n').trim('\n'), notes: notes.join('\n').trim('\n')}
+				body = []
+				notes = []
+			} else if trimmed == notes_open {
+				in_notes = true
+			} else {
+				body << line
+			}
+		} else if trimmed == notes_close {
+			in_notes = false
+		} else {
+			notes << line
 		}
 	}
-	if slides.len == 0 {
-		slides << Slide{
-			id: 1
-		}
+	if in_notes {
+		body << notes_open
+		body << notes
+		notes = []
 	}
+	slides << Slide{id: slides.len + 1, body: body.join('\n').trim('\n'), notes: notes.join('\n').trim('\n')}
 	return slides
 }
 
@@ -226,6 +237,8 @@ fn (mut deck Deck) save(save_as bool, mut app vtk.App) bool {
 		return false
 	}
 	deck.path = path
+	deck.saved_revision = deck.revision()
+	deck.last_text_edit = 0
 	deck.dirty = false
 	deck.refresh()
 	app.notify('Saved ${path}', 1500)
@@ -251,7 +264,7 @@ fn (mut deck Deck) open(recent ?string, mut app vtk.App) {
 		deck.next_id = math.max(deck.next_id, slide.id + 1)
 	}
 	deck.path = path
-	deck.dirty = false
+	deck.reset_history()
 	deck.current = 0
 	deck.rebuild_thumbnails(mut app)
 	deck.select(0, mut app)

@@ -150,6 +150,40 @@ fn test_slide_workspace_can_edit_source_and_return_to_preview() {
 	assert deck.canvas.has_focus() && app.snapshot().contains('Updated title')
 }
 
+fn test_blank_final_slide_and_fenced_separator_roundtrip() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := new_deck_state(app.window('Slides', 40, 12))
+	body := '# Example\n\n```html\n<!-- slide -->\n<!-- vtk:speaker-notes -->\n```'
+	deck.slides = [Slide{id: 1, body: body, notes: 'Quote:\n<!-- slide -->'}, Slide{id: 2}]
+	parsed := parse_deck(deck.text())
+	assert parsed.len == 2
+	assert parsed[0].body == body
+	assert parsed[0].notes == deck.slides[0].notes
+	assert parsed[1].body == ''
+}
+
+fn test_deck_undo_crosses_slide_edits_and_reordering() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	first := deck.slides[0]
+	deck.change_text(.body, '# Revised', mut app)
+	deck.select(1, mut app)
+	deck.move(-1, mut app)
+	deck.delete_slide(mut app)
+	assert deck.slides.len == 2
+	deck.undo_deck(mut app)
+	assert deck.slides.len == 3 && deck.slides[1].body == '# Revised'
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == '# Revised'
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == first.body && !deck.dirty
+	deck.redo_deck(mut app)
+	assert deck.slides[0].body == '# Revised' && deck.dirty
+}
+
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
