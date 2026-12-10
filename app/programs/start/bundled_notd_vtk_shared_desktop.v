@@ -7,6 +7,7 @@ import vtk.app.programs.clock
 import vtk.app.programs.files
 import vtk.app.programs.gemini
 import vtk.app.programs.manpages
+import vtk.app.programs.minesweeper
 import vtk.app.programs.paint
 import vtk.app.programs.slides
 import vtk.app.programs.word
@@ -19,6 +20,7 @@ pub const apps = {
 	'gemini':      gemini.app_info
 	'irc':         irc.app_info
 	'manpages':    manpages.app_info
+	'minesweeper': minesweeper.app_info
 	'paint':       paint.app_info
 	'slides':      slides.app_info
 	'spreadsheet': spread.app_info

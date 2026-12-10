@@ -73,7 +73,13 @@ fn test_program_windows_open_and_quit_on_shared_desktop() ! {
 	app.start_programs = true
 	configure_bundled_test_programs(mut app)!
 	mut keeper := app.window('Other window', 20, 8)
-	for category, titles in [['VTK Slides', 'VTK Sheets', 'VTK Word'], ['Paint'], ['VTK Calc', 'VTK Clock', 'Files']] {
+	for category, titles in [
+		['VTK Slides', 'VTK Sheets', 'VTK Word'],
+		['Paint'],
+		['VTK Calc', 'VTK Clock', 'Files'],
+		[]string{}, // Network apps have their own launch test.
+		['Minesweeper'],
+	] {
 		for index, title in titles {
 			app.app_menu(0, 39)
 			app.dispatch(vtk.Event{key: int(vtk.Key.right)})

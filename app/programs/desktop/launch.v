@@ -8,6 +8,7 @@ import vtk.app.programs.common
 import vtk.app.programs.files
 import vtk.app.programs.gemini
 import vtk.app.programs.manpages
+import vtk.app.programs.minesweeper
 import vtk.app.programs.paint
 import vtk.app.programs.slides
 import vtk.app.programs.word
@@ -21,6 +22,7 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 		'gemini' { gemini.launch(mut app, request.args) }
 		'irc' { irc.launch(mut app, request.args) }
 		'manpages' { manpages.launch(mut app, request.args) }
+		'minesweeper' { minesweeper.launch(mut app) }
 		'paint' {
 			if request.args.len > 0 {
 				paint.open_file(mut app, request.resolve(request.args[0]))
