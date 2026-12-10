@@ -72,6 +72,29 @@ fn test_tiling_divider_mouse_drag_and_desktop_isolation() {
 	assert third.tile_restore == none
 }
 
+fn test_borderless_tile_corner_drags_the_available_divider() {
+	for side in [TileSide.right, .bottom] {
+		mut app := new_app()
+		app.window_border = .none
+		app.set_tiling(true)
+		first := app.window('First', 28, 8)
+		mut second := app.window('Second', 30, 8, floating: true)
+		assert app.split_tile(mut second, first, side)
+		app.redraw()
+		before := first.rect()
+		x, y := before.x + before.w - 1, before.y + before.h - 1
+		app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: x, y: y})
+		app.dispatch(Event{kind: .mouse, button: .left, pressed: true, motion: true, x: x + 4, y: y + 2})
+		app.dispatch(Event{kind: .mouse, button: .left, x: x + 4, y: y + 2})
+		if side == .right {
+			assert first.w == before.w + 4 && second.x == first.x + first.w
+		} else {
+			assert first.h == before.h + 2 && second.y == first.y + first.h
+		}
+		assert app.drag == none
+	}
+}
+
 fn test_tiling_rejects_an_infeasible_split_and_leaves_dialogs_floating() {
 	mut app := new_app()
 	app.set_tiling(true)

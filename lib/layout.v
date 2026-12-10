@@ -253,10 +253,11 @@ fn (mut c Ctl) layout(r Rect) {
 	match c.kind {
 		.window {
 			if !c.is_fullscreen() {
-				mut x := c.x + 2
+				interior := c.window_interior()
+				mut x := interior.x + 1
 				for mut menu in c.kids {
 					if menu.kind != .menu || menu.hidden { continue }
-					menu.layout_bounds(Rect{x, c.y + 1, text_width(menu.caption) + 2, 1})
+					menu.layout_bounds(Rect{x, interior.y, text_width(menu.caption) + 2, 1})
 					x += menu.rect().w + 1
 				}
 			}

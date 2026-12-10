@@ -106,7 +106,8 @@ fn test_window_border_styles_draw_the_edges_without_changing_window_geometry() {
 	for i, style in [WindowBorderStyle.double, .single, .none, .braille] {
 		app.window_border = style
 		app.redraw()
-		assert w.content_rect() == interior
+		assert w.rect() == Rect{10, 5, 30, 8}
+		assert w.content_rect() == if style == .none { Rect{10, 6, 30, 7} } else { interior }
 		assert [left, right, bottom, bottom + 1, bottom + w.w - 1].map(app.screen.cells[it].glyph) == glyphs[i]
 		assert app.screen.cells[bottom].bg == app.theme.bg
 		assert app.screen.cells[w.y * app.width + w.x + 1].glyph == '['
@@ -119,14 +120,56 @@ fn test_window_border_styles_draw_the_edges_without_changing_window_geometry() {
 	app.theme.ascii = true
 	app.redraw()
 	assert app.screen.cells[left].glyph == '|' && app.screen.cells[bottom + 1].glyph == '-'
+}
 
-	app.window_border = .none
-	app.redraw()
-	x, y := w.x + w.w - 1, w.y + 2
-	app.dispatch(Event{kind: .mouse, x: x, y: y, button: .left, pressed: true})
-	app.dispatch(Event{kind: .mouse, x: x + 2, y: y, button: .left, pressed: true, motion: true})
-	app.dispatch(Event{kind: .mouse, x: x + 2, y: y, button: .left})
-	assert w.rect() == Rect{10, 5, 32, 8}
+fn test_borderless_maximized_window_draws_and_accepts_input_at_its_edges() {
+	for bar_top in [false, true] {
+		mut app := new_app()
+		app.bar_top = bar_top
+		mut w := app.window('Client area', 30, 8)
+		mut menu := w.add_menu('File')
+		menu.menu_item('Open', none)
+		mut body := canvas(1, 1, fn (mut c Ctl, mut screen Screen) {
+			screen.fill(c.content_rect(), `X`, white, black)
+		})
+		body.mousefn = fn (mut c Ctl, e Event, mut _ App) bool {
+			if e.button != .left || !e.pressed || e.motion { return false }
+			c.data++
+			return true
+		}
+		w.add(mut body)
+		app.maximize(mut w)
+		area := app.work_area()
+		app.redraw()
+		framed_body := body.rect()
+
+		app.window_border = .none
+		app.redraw()
+		assert w.rect() == area && w.maximized
+		assert body.rect() == Rect{area.x, area.y + 2, area.w, area.h - 2}
+		left, right, bottom := area.x, area.x + area.w - 1, area.y + area.h - 1
+		menu_y := area.y + 1
+		assert menu.x == left + 1 && menu.y == menu_y
+		assert app.screen.cells[menu_y * app.width + left].bg == app.theme.menu_bg
+		assert app.screen.cells[menu_y * app.width + right].bg == app.theme.menu_bg
+		window_mouse_click(mut app, menu.x, menu.y)
+		assert app.popups.len == 1
+		app.close_popups()
+
+		for i, cell in [[left, body.y], [right, body.y], [left + 1, bottom]] {
+			x, y := cell[0], cell[1]
+			assert app.screen.cells[y * app.width + x].glyph == 'X'
+			window_mouse_click(mut app, x, y)
+			assert same_ctl(app.hover, body) && body.data == i + 1
+			assert w.rect() == area && app.drag == none
+		}
+		assert app.screen.cells[bottom * app.width + left].glyph == 'X'
+		assert app.screen.cells[bottom * app.width + right].glyph == 'X'
+
+		app.window_border = .single
+		app.redraw()
+		assert body.rect() == framed_body && w.rect() == area
+	}
 }
 
 fn test_window_button_layouts_draw_and_click_each_enabled_control() {
@@ -540,32 +583,35 @@ fn test_minimum_width_windows_keep_five_title_columns_when_clipped() {
 }
 
 fn test_maximized_corner_drag_resizes_from_current_bounds_and_preserves_the_opposite_corner() {
-	for bar_top in [false, true] {
-		for from_left in [false, true] {
-			for from_top in [false, true] {
-				mut app := new_app()
-				app.bar_top = bar_top
-				mut w := app.window('Maximized', 30, 8)
-				app.maximize(mut w)
-				area := app.work_area()
-				x := if from_left { w.x } else { w.x + w.w - 1 }
-				y := if from_top { w.y } else { w.y + w.h - 1 }
-				app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true })
-				app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true, motion: true })
-				assert w.maximized && w.rect() == area && same_ctl(app.drag, w)
-				new_x := x + if from_left { 7 } else { -7 }
-				new_y := y + if from_top { 3 } else { -3 }
-				app.dispatch(Event{ kind: .mouse, x: new_x, y: new_y, button: .left, pressed: true, motion: true })
-				resized := Rect{area.x + if from_left { 7 } else { 0 },
-					area.y + if from_top { 3 } else { 0 }, area.w - 7, area.h - 3}
-				assert !w.maximized && w.rect() == resized
-				app.redraw()
-				assert w.rect() == resized
-				app.dispatch(Event{ kind: .mouse, x: new_x, y: new_y, button: .left })
-				assert app.drag == none
-				app.maximize(mut w)
-				app.restore(mut w)
-				assert w.rect() == resized
+	for style in [WindowBorderStyle.double, .none] {
+		for bar_top in [false, true] {
+			for from_left in [false, true] {
+				for from_top in [false, true] {
+					mut app := new_app()
+					app.window_border = style
+					app.bar_top = bar_top
+					mut w := app.window('Maximized', 30, 8)
+					app.maximize(mut w)
+					area := app.work_area()
+					x := if from_left { w.x } else { w.x + w.w - 1 }
+					y := if from_top { w.y } else { w.y + w.h - 1 }
+					app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true })
+					app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true, motion: true })
+					assert w.maximized && w.rect() == area && same_ctl(app.drag, w)
+					new_x := x + if from_left { 7 } else { -7 }
+					new_y := y + if from_top { 3 } else { -3 }
+					app.dispatch(Event{ kind: .mouse, x: new_x, y: new_y, button: .left, pressed: true, motion: true })
+					resized := Rect{area.x + if from_left { 7 } else { 0 },
+						area.y + if from_top { 3 } else { 0 }, area.w - 7, area.h - 3}
+					assert !w.maximized && w.rect() == resized
+					app.redraw()
+					assert w.rect() == resized
+					app.dispatch(Event{ kind: .mouse, x: new_x, y: new_y, button: .left })
+					assert app.drag == none
+					app.maximize(mut w)
+					app.restore(mut w)
+					assert w.rect() == resized
+				}
 			}
 		}
 	}

@@ -64,9 +64,18 @@ fn (app &App) window_at(x int, y int) ?&Ctl {
 	return none
 }
 
+fn (w &Ctl) has_window_border() bool {
+	if app := w.app { return app.window_border != .none }
+	return true
+}
+
 fn (w &Ctl) on_frame(x int, y int) bool {
-	return !w.is_fullscreen() && (x == w.x || x == w.x + w.w - 1 || y == w.y
-		|| (!w.hide_bottom_border && y == w.y + w.h - 1))
+	if w.is_fullscreen() { return false }
+	if y == w.y { return true }
+	side := x == w.x || x == w.x + w.w - 1
+	bottom := y == w.y + w.h - 1
+	// With no border, only the corners take input away from the client area.
+	return if w.has_window_border() { side || (bottom && !w.hide_bottom_border) } else { side && bottom }
 }
 
 fn (app &App) input_window() ?&Ctl {
@@ -600,11 +609,12 @@ fn (mut app App) draw_window(mut w Ctl) {
 	app.screen.fill(w.rect(), ` `, t.fg, t.bg)
 	fullscreen := w.is_fullscreen()
 	if !fullscreen { app.draw_window_frame(w) }
-	inside := app.screen.set_clip(w.window_interior())
+	interior := w.window_interior()
+	inside := app.screen.set_clip(interior)
 	if !fullscreen {
 		for menu in w.kids {
 			if menu.kind == .menu && !menu.hidden {
-				app.screen.fill(Rect{w.x + 1, menu.y, w.w - 2, 1}, ` `, t.menu_fg, t.menu_bg)
+				app.screen.fill(Rect{interior.x, menu.y, interior.w, 1}, ` `, t.menu_fg, t.menu_bg)
 				break
 			}
 		}

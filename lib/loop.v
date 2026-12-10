@@ -875,8 +875,12 @@ fn (mut app App) mouse(e Event) {
 			if w.maximized { return }
 			side := if e.x == w.x { TileSide.left } else if e.x == w.x + w.w - 1 { TileSide.right }
 				else if e.y == w.y { TileSide.top } else { TileSide.bottom }
-			if divider := app.tile_divider(w, side) {
-				app.begin_tile_edit(divider)
+			mut divider := app.tile_divider(w, side)
+			if divider == none && !w.has_window_border() && side in [.left, .right] {
+				divider = app.tile_divider(w, if e.y == w.y { .top } else { .bottom })
+			}
+			if target := divider {
+				app.begin_tile_edit(target)
 				app.drag = w
 			}
 			return
