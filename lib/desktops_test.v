@@ -76,8 +76,8 @@ fn test_move_window_menu_moves_to_another_desktop_without_switching() {
 		app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: title.menu + 1, y: moved.y })
 		assert app.popups.len == 1
 		mut p := app.popups[0]
-		p.value = (p.popup_owner or { panic('expected popup owner') }).kids.len - 1
-		assert (p.popup_owner or { panic('expected popup owner') }).kids[p.value].text() == 'Move to desktop'
+		items := (p.popup_owner or { panic('expected popup owner') }).kids
+		p.value = items.index(items.filter(it.text() == 'Move to desktop')[0])
 		app.dispatch(Event{ key: int(Key.right) })
 		assert app.popups.len == 2
 		mut submenu := app.popups[1]
@@ -99,7 +99,7 @@ fn test_move_window_menu_moves_to_another_desktop_without_switching() {
 			x:       app.bar_buttons_rect().x + 1
 			y:       app.bar_y()
 		})
-		assert (app.popups[0].popup_owner or { panic('expected popup owner') }).kids.last().text() == 'Move to desktop'
+		assert (app.popups[0].popup_owner or { panic('expected popup owner') }).kids.any(it.text() == 'Move to desktop')
 	}
 }
 

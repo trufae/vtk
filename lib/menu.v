@@ -431,29 +431,13 @@ fn (mut app App) draw_popups() {
 	}
 }
 
-fn window_desktop_action(mut item Ctl, mut app App) {
-	mut w := item.link or { return }
-	app.move_window_to_desktop(mut w, int(item.data))
-}
-
-fn window_menu_action(mut item Ctl, mut app App) {
-	mut w := item.link or { return }
-	match item.data {
-		1 { app.minimize(mut w) }
-		2 {
-			if w.maximized { app.restore(mut w) } else { app.maximize(mut w) }
-		}
-		3 { app.begin_placement(mut w, false) }
-		4 { app.begin_placement(mut w, true) }
-		5 { app.always_on_top(mut w, !w.always_on_top) }
-		6 { app.close(mut w) }
-		7 { app.tile_side(mut w, .left) }
-		8 { app.tile_side(mut w, .right) }
-		9 { app.tile_side(mut w, .top) }
-		10 { app.tile_side(mut w, .bottom) }
-		11 { app.set_fullscreen(mut w, !w.is_fullscreen()) }
-		else {}
-	}
+fn window_menu_item(mut menu Ctl, w &Ctl, title string, action Callback, options MenuItemOptions) &Ctl {
+	mut item := menu.menu_item(title, fn [action] (mut item Ctl, mut app App) {
+		mut target := item.link or { return }
+		action(mut target, mut app)
+	}, options)
+	item.link = w
+	return item
 }
 
 pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
@@ -468,34 +452,45 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 }
 
 fn (app &App) add_window_actions(mut menu Ctl, w &Ctl) {
-	names := ['Minimize', if w.maximized { 'Restore' } else { 'Maximize' },
-		if w.tile_restore != none { 'Swap tile' } else { 'Move' },
-		if w.tile_restore != none { 'Resize divider' } else { 'Resize' },
-		(if w.always_on_top { '[x] ' } else { '[ ] ' }) + 'Always on top', 'Close']
-	for i, name in names {
-		mut item := menu.menu_item(name, window_menu_action)
-		item.link = w
-		item.data = i64(i + 1)
-	}
-	mut fullscreen := menu.menu_item(if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' },
-		window_menu_action, shortcut: app.window_key(.fullscreen))
-	fullscreen.link = w
-	fullscreen.data = 11
+	window_menu_item(mut menu, w, 'Minimize', fn (mut target Ctl, mut app App) {
+		app.minimize(mut target)
+	})
+	window_menu_item(mut menu, w, if w.maximized { 'Restore' } else { 'Maximize' }, fn (mut target Ctl, mut app App) {
+		if target.maximized { app.restore(mut target) } else { app.maximize(mut target) }
+	})
+	mut fullscreen := window_menu_item(mut menu, w, if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' },
+		fn (mut target Ctl, mut app App) { app.set_fullscreen(mut target, !target.is_fullscreen()) },
+		shortcut: app.window_key(.fullscreen))
 	fullscreen.disabled = w.is_modal()
+	check := if w.always_on_top { '[x]' } else { '[ ]' }
+	window_menu_item(mut menu, w, '${check} Always on top', fn (mut target Ctl, mut app App) {
+		app.always_on_top(mut target, !target.always_on_top)
+	})
+	menu.menu_separator()
+	window_menu_item(mut menu, w, if w.tile_restore != none { 'Swap tile' } else { 'Move' }, fn (mut target Ctl, mut app App) {
+		app.begin_placement(mut target, false)
+	})
+	window_menu_item(mut menu, w, if w.tile_restore != none { 'Resize divider' } else { 'Resize' }, fn (mut target Ctl, mut app App) {
+		app.begin_placement(mut target, true)
+	})
 	mut tile := menu.add_menu('Tile')
-	for i, name in ['Left', 'Right', 'Top', 'Bottom'] {
-		mut item := tile.menu_item(name, window_menu_action)
-		item.link = w
-		item.data = i64(i + 7)
+	for side in [TileSide.left, .right, .top, .bottom] {
+		window_menu_item(mut tile, w, side.str().capitalize(), fn [side] (mut target Ctl, mut app App) {
+			app.tile_side(mut target, side)
+		})
 	}
 	if app.desktop_count > 1 {
 		mut desktops := menu.add_menu('Move to desktop')
 		desktops.disabled = w.is_modal()
 		for desktop_id in 1 .. app.desktop_count + 1 {
-			mut item := desktops.menu_item('Desktop ${desktop_id}', window_desktop_action)
-			item.link = w
-			item.data = desktop_id
+			mut item := window_menu_item(mut desktops, w, 'Desktop ${desktop_id}', fn [desktop_id] (mut target Ctl, mut app App) {
+				app.move_window_to_desktop(mut target, desktop_id)
+			})
 			item.disabled = desktop_id == w.desktop_id
 		}
 	}
+	menu.menu_separator()
+	window_menu_item(mut menu, w, 'Close', fn (mut target Ctl, mut app App) {
+		app.close(mut target)
+	})
 }

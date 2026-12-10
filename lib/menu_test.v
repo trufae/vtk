@@ -458,6 +458,26 @@ fn test_menu_shortcuts_share_the_right_edge_with_long_items_and_after_resize() {
 	assert app.screen.cells[start..start + 5].map(it.glyph).join('') == 'New  '
 }
 
+fn test_window_actions_have_visible_separators_and_close_at_the_bottom() {
+	mut app := new_app()
+	app.set_desktop_count(2)
+	mut w := app.window('Editor', 30, 8)
+	app.window_menu(mut w, 4, 3)
+	app.redraw()
+	p := app.popups[0]
+	items := popup_source(p).kids
+	assert items.map(if it.kind == .separator { '─' } else { it.text() }) == ['Minimize',
+		'Maximize', 'Fullscreen', '[ ] Always on top', '─', 'Move', 'Resize', 'Tile',
+		'Move to desktop', '─', 'Close']
+	for i, item in items {
+		if item.kind != .separator { continue }
+		x, y := p.x + 2, p.y + 1 + i
+		assert app.screen.cells[y * app.width + x].glyph == '─'
+		app.dispatch(Event{kind: .mouse, x: x, y: y, button: .left, pressed: true})
+		assert app.popups.len == 1 && p.value == 0
+	}
+}
+
 fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	mut app := new_app()
 	defer { app.fini() }
@@ -473,7 +493,7 @@ fn test_control_w_opens_the_active_window_menu_and_moves_it_by_keyboard() {
 	app.dispatch(input.feed('\x17')[0])
 	assert app.popups.len == 1
 	assert field.text() == 'two words'
-	for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
+	for _ in 0 .. 4 { app.dispatch(Event{key: int(Key.down)}) }
 	menu := app.popups[0]
 	assert popup_source(menu).kids[menu.value].text() == 'Move'
 	app.dispatch(Event{key: int(Key.enter)})
@@ -545,7 +565,9 @@ fn test_bar_window_menu_targets_the_clicked_window_without_raising_it() {
 		app.dispatch(Event{ kind: .mouse, x: 15, y: app.bar_y(), button: .left, pressed: true })
 		assert same_ctl(app.top_window(), first) && app.popups.len == 0
 		app.dispatch(Event{ kind: .mouse, x: 21, y: app.bar_y(), button: .left, pressed: true })
-		for _ in 0 .. 5 { app.dispatch(Event{ key: int(Key.down) }) }
+		items := popup_source(app.popups[0]).kids
+		for _ in 1 .. items.count(it.kind != .separator) { app.dispatch(Event{ key: int(Key.down) }) }
+		assert items[app.popups[0].value].text() == 'Close'
 		app.dispatch(Event{ key: int(Key.enter) })
 		assert second.closed && !first.closed && same_ctl(app.top_window(), first)
 	}
