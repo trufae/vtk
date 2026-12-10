@@ -66,6 +66,7 @@ mut:
 	history     []string
 	ahead       []string
 	cols        []Column
+	scroll_grab ?int
 	pressing    bool
 	press_row   int = -1
 	press_empty bool
@@ -377,10 +378,34 @@ fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	}
 	area := c.rect()
 	lx, ly := e.x - area.x, e.y - area.y
+	if grab := p.scroll_grab {
+		if e.pressed && c.has_mouse_capture() {
+			if e.motion && e.button == .left {
+				if bar := p.scrollbar(area) {
+					row := ly - grab
+					if row != bar.y {
+						travel := area.h - bar.height
+						// Round up so the thumb reaches the requested track row.
+						top := (vtk.clamp(row, 0, travel) * bar.limit + travel - 1) / travel
+						p.top = top * bar.columns
+					}
+				}
+			}
+			return true
+		}
+		p.scroll_grab = none
+	}
 	if e.pressed && !e.motion && e.button == .left {
 		if p.shared.drag.active {
 			cancel_drag(mut app, mut p)
 			return true
+		}
+		if lx == area.w - 1 {
+			if bar := p.scrollbar(area) {
+				p.release(lx, ly, mut app)
+				p.scroll_grab = ly - bar.y
+				return true
+			}
 		}
 		p.press(lx, ly, e, mut app)
 		return true

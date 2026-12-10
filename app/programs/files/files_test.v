@@ -116,6 +116,37 @@ fn test_files_pane_uses_the_shared_wheel_step() ! {
 	assert pane.top == 1
 }
 
+fn test_files_scrollbar_drag_preserves_selection() ! {
+	root := util.temp_dir(pattern: 'vtk-files-scrollbar-')!
+	defer { os.rmdir_all(root) or {} }
+	for i in 0 .. 47 { os.write_file(os.join_path(root, 'file-${i}.txt'), '')! }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	app.redraw()
+	for view in [View.icons, .list] {
+		set_view(mut pane, view)
+		pane.set_cursor(0, false)
+		app.redraw()
+		area := pane.canvas.rect()
+		press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + area.w - 1,
+			y: area.y + 1}
+		app.dispatch(press)
+		assert pane.top == 0
+		assert pane.selected.len == 1 && pane.selected[pane.entries[0].path]
+		motion := vtk.Event{...press, motion: true, x: area.x - 1, y: area.y + area.h}
+		app.dispatch(motion)
+		columns := if view == .icons { pane.icon_cols() } else { 1 }
+		rows := if view == .icons { pane.icon_rows() } else { pane.list_rows() }
+		assert pane.top == ((pane.entries.len + columns - 1) / columns - rows) * columns
+		assert pane.selected.len == 1 && pane.selected[pane.entries[0].path]
+		assert !pane.marquee && !pane.shared.drag.active
+		app.dispatch(vtk.Event{...motion, pressed: false, motion: false})
+		assert !pane.canvas.has_mouse_capture()
+	}
+}
+
 fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
 	root := util.temp_dir(pattern: 'vtk-files-favorites-')!
 	defer { os.rmdir_all(root) or {} }

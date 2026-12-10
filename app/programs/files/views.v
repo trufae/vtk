@@ -213,6 +213,11 @@ fn paint_pane(mut c vtk.Ctl, mut s vtk.Screen) {
 		.icons { p.paint_icons(mut s, r, t) }
 		.columns { p.paint_columns(mut s, r, t) }
 	}
+	if bar := p.scrollbar(r) {
+		x := r.x + r.w - 1
+		s.fill(vtk.Rect{x, r.y, 1, r.h}, `░`, t.dim, t.bg)
+		s.fill(vtk.Rect{x, r.y + bar.y, 1, bar.height}, `█`, t.frame, t.bg)
+	}
 	if p.marquee {
 		band := vtk.Rect{r.x + p.mq_x, r.y + p.mq_y, math.max(2, p.mq_x2 - p.mq_x + 1), math.max(2, p.mq_y2 - p.mq_y + 1)}
 		s.frame(band, false, t.accent, t.bg)
@@ -308,7 +313,6 @@ fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 			s.text(r.x + cols.date_x, y, stamp, fg, bg, 0)
 		}
 	}
-	p.paint_scrollbar(mut s, r, t, p.list_rows(), p.entries.len, p.top)
 }
 
 fn (p &Pane) paint_icons(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
@@ -327,8 +331,6 @@ fn (p &Pane) paint_icons(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 		fg, bg, attr := p.row_style(e, index, sel, has_focus, t)
 		p.paint_tile(mut s, vtk.Rect{x, y, tile_width, tile_height}, e, fg, bg, attr, index == p.cursor, sel)
 	}
-	visible := rows * cols
-	p.paint_scrollbar(mut s, r, t, visible, p.entries.len, start)
 }
 
 fn (p &Pane) paint_tile(mut s vtk.Screen, tile vtk.Rect, e Entry, fg int, bg int, attr int, cursor bool, sel bool) {
@@ -420,11 +422,21 @@ fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 	}
 }
 
-fn (p &Pane) paint_scrollbar(mut s vtk.Screen, r vtk.Rect, t vtk.Theme, visible int, total int, top int) {
-	if total <= visible || r.w < 3 || r.h < 3 { return }
-	height := r.h
-	thumb := math.max(1, height * visible / math.max(1, total))
-	at := if total > visible { top * (height - thumb) / math.max(1, total - visible) } else { 0 }
-	s.fill(vtk.Rect{r.x + r.w - 1, r.y, 1, height}, `░`, t.dim, t.bg)
-	s.fill(vtk.Rect{r.x + r.w - 1, r.y + at, 1, thumb}, `█`, t.frame, t.bg)
+struct PaneScrollbar {
+	y       int // Thumb offset from the top of the pane.
+	height  int
+	limit   int // Maximum first visible row.
+	columns int
+}
+
+fn (p &Pane) scrollbar(r vtk.Rect) ?PaneScrollbar {
+	if p.issue != '' || p.view == .columns || r.w < 3 || r.h < 3 { return none }
+	columns := if p.view == .icons { p.icon_cols() } else { 1 }
+	visible := if p.view == .icons { p.icon_rows() } else { p.list_rows() }
+	total := (p.entries.len + columns - 1) / columns
+	if total <= visible { return none }
+	limit := total - visible
+	height := math.max(1, r.h * visible / total)
+	y := vtk.clamp(p.top / columns, 0, limit) * (r.h - height) / limit
+	return PaneScrollbar{y: y, height: height, limit: limit, columns: columns}
 }
