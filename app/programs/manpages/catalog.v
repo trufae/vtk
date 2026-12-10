@@ -20,7 +20,23 @@ struct Page {
 }
 
 fn (page Page) title() string {
-	return '${page.name}(${page.section})'
+	return if page.section == '' { page.name } else { '${page.name}(${page.section})' }
+}
+
+fn manual_stem(filename string) string {
+	return if os.file_ext(filename) in compression { filename.all_before_last('.') } else { filename }
+}
+
+fn page_from_path(path string) Page {
+	stem := manual_stem(os.file_name(path))
+	section := os.file_ext(stem).trim_left('.')
+	dir := os.dir(path)
+	folder := os.file_name(dir)
+	in_manual_tree := folder.starts_with('man') && folder.len > 3 && section.starts_with(folder[3..])
+	if in_manual_tree || (section != '' && (section[0].is_digit() || section in ['l', 'n'])) {
+		return Page{stem.all_before_last('.'), section, path, if in_manual_tree { os.dir(dir) } else { dir }}
+	}
+	return Page{name: stem, path: path, root: dir}
 }
 
 fn manual_paths() []string {
@@ -55,7 +71,7 @@ fn read_catalog(paths []string) []Page {
 			section := section_dir[3..]
 			dir := os.join_path(root, section_dir)
 			for filename in os.ls(dir) or { continue } {
-				stem := if os.file_ext(filename) in compression { filename.all_before_last('.') } else { filename }
+				stem := manual_stem(filename)
 				page_section := os.file_ext(stem).trim_left('.')
 				if page_section == '' || !page_section.starts_with(section) { continue }
 				name := stem.all_before_last('.')
@@ -95,7 +111,7 @@ fn search_pages(pages []Page, query string, selected_section string) []int {
 	for i, page in pages {
 		if selected_section != '' && page.section != selected_section { continue }
 		if section != '' && page.section.to_lower() != section { continue }
-		name := page.name.to_lower()
+		name := if words.len == 0 { '' } else { page.name.to_lower() }
 		if !words.all(name.contains(it)) { continue }
 		if words.len > 0 && name in words {
 			exact << i
@@ -108,6 +124,10 @@ fn search_pages(pages []Page, query string, selected_section string) []int {
 }
 
 fn read_source(path string) !string {
+	info := os.stat(path)!
+	if info.get_mode().typ != .regular {
+		return error('${os.file_name(path)} is not a regular file')
+	}
 	ext := os.file_ext(path)
 	if ext == '.gz' { return (gzip.decompress(os.read_bytes(path)!)!).bytestr() }
 	if tool := compression[ext] {

@@ -3,6 +3,7 @@ module manpages
 import compress.gzip
 import io.util
 import os
+import time
 import vtk
 
 fn test_mdoc_to_markdown_keeps_sections_and_option_arguments() {
@@ -50,6 +51,7 @@ fn test_catalog_reads_aliases_and_prefers_earlier_manual_paths() ! {
 	assert search_pages(pages, '2to3', '') == [0]
 	assert search_pages(pages, '', '3') == [3]
 	assert pages[2].source()! == manual
+	assert page_from_path(pages[2].path).source()! == manual
 	assert pages[3].source()! == manual
 	pages[1].source() or {
 		assert err.msg() == 'Circular manual page alias'
@@ -69,11 +71,26 @@ fn test_reader_filters_opens_and_jumps_within_the_same_window() ! {
 	os.write_file(os.join_path(root, 'man3', 'demo.3'), '.SH NAME\nDemo library')!
 	mut app := vtk.new_app()
 	defer { app.fini() }
-	mut reader := open_reader(mut app, read_catalog([root]), '')
+	app.dispatch(vtk.Event{kind: .resize, width: 104, height: 32})
+	ready := chan []Page{cap: 1}
+	mut reader := open_reader(mut app, ready, '')
+	ready <- read_catalog([root])
+	wait_for_catalog(mut app, reader)!
 	app.redraw()
 	assert reader.results.rect().x < reader.view.rect().x
 	assert reader.results.rect().y == reader.search.rect().y + 2
+	assert reader.section_filter.rect().h == 1
 	assert app.snapshot().contains('Section')
+	results := reader.results.rect()
+	divider := results.y + results.h
+	x := results.x + 2
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: x, y: divider})
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, motion: true, x: x, y: divider + 2})
+	assert reader.results.rect().h == results.h + 2
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, x: x, y: divider - 2})
+	assert reader.results.rect().h == results.h - 2
+	assert reader.outline.rect().y == divider
+	assert reader.section_filter.rect().h == 1
 	app.dispatch(vtk.Event{key: int(vtk.Key.tab)})
 	mut section_filter := app.focused_ctl() or { return error('Missing section filter') }
 	assert section_filter.kind == .combo
@@ -98,4 +115,61 @@ fn test_reader_filters_opens_and_jumps_within_the_same_window() ! {
 	assert reader.view.caret_position() == 0
 	assert reader.outline.tree_rows().map(it.node.text()) == ['NAME']
 	assert app.window_list().len == 1
+}
+
+fn wait_for_catalog(mut app vtk.App, reader &Reader) ! {
+	deadline := time.ticks() + 2000
+	for reader.catalog_hook != 0 && time.ticks() < deadline {
+		app.step(25)
+	}
+	if reader.catalog_hook != 0 { return error('Timed out waiting for the manual page catalog') }
+}
+
+fn test_reader_menus_work_while_the_catalog_is_pending() ! {
+	root := util.temp_dir(pattern: 'vtk-manpages-open-')!
+	defer { os.rmdir_all(root) or {} }
+	path := os.join_path(root, 'local.7.gz')
+	os.write_file_array(path, gzip.compress('.SH NAME\nLocal manual'.bytes())!)!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	ready := chan []Page{cap: 1}
+	mut reader := open_reader(mut app, ready, 'original')
+	app.redraw()
+	assert reader.results.row_count == 0
+	assert reader.view.text().contains('Indexing')
+	file := reader.window.children().filter(it.text() == 'File')[0]
+	help := reader.window.children().filter(it.text() == 'Help')[0]
+	mut open := file.children().filter(it.text() == 'Open...')[0]
+	mut search := file.children().filter(it.text() == 'Search')[0]
+	mut about := help.children().filter(it.text() == 'About')[0]
+	app.set_focus(reader.view)
+	search.fire()
+	app.dispatch(vtk.Event{kind: .paste, text: 'demo'})
+	assert reader.search.text() == 'demo'
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('Missing About dialog') }
+		assert dialog.text() == 'About Manpages'
+		app.redraw()
+		assert app.snapshot().contains(app_info.description)
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	about.fire()
+	app.after(0, fn [path] (mut app vtk.App) {
+		dialog := app.top_window() or { panic('Missing file picker') }
+		assert dialog.text() == 'Open file'
+		address := dialog.children()[0].children()[0]
+		mut field := address.children().filter(it.kind == .entry)[0]
+		field.set_text(path)
+		app.set_focus(field)
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	open.fire()
+	assert reader.window.text() == 'local(7) - Manpages'
+	assert reader.view.text().contains('Local manual')
+	ready <- [Page{name: 'demo', section: '1'}, Page{name: 'other', section: '1'}]
+	wait_for_catalog(mut app, reader)!
+	assert reader.results.row_count == 1
+	assert reader.results.table_cell(0, 0) == 'demo'
+	assert reader.window.text() == 'local(7) - Manpages'
+	assert reader.status.text() == '1 of 2 manual pages  |  local(7)'
 }
