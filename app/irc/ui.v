@@ -20,13 +20,14 @@ struct Transcript {
 	roster ?&Roster
 mut:
 	target string
-	lines  []string
+	lines  []ChatLine
 	dirty  bool
 }
 
 @[heap]
 struct Client {
 mut:
+	window        &vtk.Ctl
 	address       &vtk.Ctl
 	nick          &vtk.Ctl
 	button        &vtk.Ctl
@@ -37,6 +38,7 @@ mut:
 	session       ?Session
 	timer         int
 	registered    bool
+	server_host   string
 	current_nick  string
 	casemapping   string
 	chantypes     string = '#&+!'
@@ -51,8 +53,9 @@ pub fn run_args(args []string) {
 }
 
 pub fn launch(mut app vtk.App, args []string) {
-	mut window := app.window('IRC', 82, 27, application_id: 'vtk.irc')
+	mut window := app.window(app_info.name, 82, 27, application_id: 'vtk.irc')
 	mut client := &Client{
+		window:  window
 		address: vtk.entry(args[0] or { '' }, 512)
 		nick:    vtk.entry(args[1] or { '' }, 64)
 		button:  vtk.toolbutton('Connect')
@@ -124,13 +127,14 @@ fn (mut c Client) start(mut app vtk.App) {
 	server_view.set_text('')
 	c.current_nick = nick
 	c.registered = false
+	c.server_host = log_text(server.host)
 	c.casemapping = ''
 	c.chantypes = '#&+!'
 	c.name_prefixes = '@+'
 	session := Session{}
 	c.session = session
 	c.button.set_text('Disconnect')
-	c.status.set_text('Connecting to ${log_text(server.host)}…')
+	c.status.set_text('Connecting to ${c.server_host}…')
 	app.set_focus(c.entry)
 	spawn run_session(server, nick, session)
 	c.timer = app.every(50, fn [mut c, session] (mut app vtk.App) {
@@ -152,7 +156,9 @@ fn (mut c Client) stop(mut app vtk.App, status string) {
 	if session := c.session {
 		session.stop.try_push(true)
 		c.session = none
+		c.registered = false
 		app.cancel_hook(c.timer)
+		c.window.set_text(app_info.name)
 		c.button.set_text('Connect')
 		c.status.set_text(status)
 		if status != '' {
@@ -179,6 +185,11 @@ fn (mut c Client) add_log(target string) int {
 		mut names := vtk.multiline('')
 		names.readonly = true
 		names.scrollbar = true
+		click_nick := fn [mut c] (mut ctl vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
+			return c.query_click(mut ctl, event, mut app)
+		}
+		view.mousefn = click_nick
+		names.mousefn = click_nick
 		mut sidebar := vtk.box(true)
 		sidebar.min_w = 10
 		sidebar.add(mut vtk.label('Members'))
@@ -212,6 +223,27 @@ fn (mut c Client) chat_log(target string) int {
 	return if is_target(target) && c.logs.len < max_tabs { c.add_log(target) } else { 0 }
 }
 
+fn (mut c Client) query_click(mut ctl vtk.Ctl, event vtk.Event, mut app vtk.App) bool {
+	if event.button != .left || !event.pressed || event.motion
+		|| event.ctrl || event.shift || event.alt {
+		return false
+	}
+	offset := ctl.text_offset_at(event.x, event.y) or { return false }
+	log := c.logs[c.tabs.get_value()]
+	roster := log.roster or { return false }
+	lines := if &ctl == roster.view { roster.lines } else { log.lines }
+	nick := nick_at(lines, offset) or { return false }
+	if !is_target(nick) || c.is_channel(nick) { return false }
+	index := c.chat_log(nick)
+	if index == 0 {
+		c.status.set_text('Close a tab before opening another conversation.')
+	} else {
+		c.tabs.set_value(index)
+		app.set_focus(c.entry)
+	}
+	return true
+}
+
 fn (mut c Client) remove_log(mut app vtk.App, index int) {
 	active := c.tabs.get_value()
 	mut page := c.logs[index].page
@@ -221,8 +253,12 @@ fn (mut c Client) remove_log(mut app vtk.App, index int) {
 }
 
 fn (mut c Client) append(index int, text string) {
+	c.append_line(index, ChatLine{ text: log_text(text) })
+}
+
+fn (mut c Client) append_line(index int, line ChatLine) {
 	mut log := &c.logs[index]
-	log.lines << log_text(text)
+	log.lines << line
 	log.dirty = true
 }
 
@@ -237,7 +273,7 @@ fn (mut c Client) flush() {
 		log.dirty = false
 		if log.lines.len > max_history { log.lines.delete_many(0, log.lines.len - max_history) }
 		mut view := log.view
-		text := log.lines.join('\n')
+		text := log.lines.map(it.text).join('\n')
 		view.set_text(text)
 		if !view.scroll_hold { view.cursor = text.len }
 	}
@@ -302,15 +338,22 @@ fn (mut c Client) show_session_status() {
 	})
 }
 
+fn (mut c Client) update_nick(nick string) {
+	c.current_nick = nick
+	if c.registered {
+		c.window.set_text('${log_text(nick)}@${c.server_host} - ${app_info.name}')
+	}
+	c.show_session_status()
+}
+
 fn (mut c Client) receive(mut app vtk.App, update Update) {
 	msg := update.message
 	target := msg.params[0] or { '' }
 	own := irc_key(msg.sender, c.casemapping) == irc_key(c.current_nick, c.casemapping)
 	match msg.command {
 		'001' {
-			if target != '' { c.current_nick = target }
 			c.registered = true
-			c.show_session_status()
+			c.update_nick(if target != '' { target } else { c.current_nick })
 		}
 		'005' {
 			for param in msg.params {
@@ -348,12 +391,12 @@ fn (mut c Client) receive(mut app vtk.App, update Update) {
 			}
 			index := c.chat_log(room)
 			if sent && !c.is_channel(target) && index != 0 { c.tabs.set_value(index) }
-			c.append(index, if text.starts_with('\x01ACTION ') && text.ends_with('\x01') {
-				'* ${sender} ' + text[8..text.len - 1]
+			c.append_line(index, if text.starts_with('\x01ACTION ') && text.ends_with('\x01') {
+				nick_line('* ', sender, ' ' + text[8..text.len - 1])
 			} else if msg.command == 'NOTICE' {
-				'-${sender}- ${text}'
+				nick_line('-', sender, '- ' + text)
 			} else {
-				'<${sender}> ${text}'
+				nick_line('<', sender, '> ' + text)
 			})
 			return
 		}
@@ -384,7 +427,7 @@ fn (mut c Client) receive(mut app vtk.App, update Update) {
 						else {}
 					}
 				}
-				c.append(index, '${msg.sender} ${msg.command} ${msg.params.join(' ')}')
+				c.append_line(index, nick_line('', msg.sender, ' ${msg.command} ${msg.params.join(' ')}'))
 				return
 			}
 		}
@@ -392,8 +435,7 @@ fn (mut c Client) receive(mut app vtk.App, update Update) {
 			if !is_target(target) { return }
 			c.change_channel_members(MemberChange{ kind: .rename, nick: msg.sender, next: target })
 			if own {
-				c.current_nick = target
-				c.show_session_status()
+				c.update_nick(target)
 			} else if index := c.find_log(msg.sender) {
 				if index > 0 && c.find_log(target) == none {
 					c.logs[index].target = target

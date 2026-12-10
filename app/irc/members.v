@@ -26,6 +26,7 @@ mut:
 	names map[string]string
 	reply ?&NamesReply
 	dirty bool
+	lines []ChatLine
 }
 
 fn (change MemberChange) apply(mut names map[string]string, casemapping string) bool {
@@ -73,6 +74,7 @@ fn (mut roster Roster) flush() {
 	roster.dirty = false
 	mut keys := roster.names.keys()
 	keys.sort()
+	roster.lines = keys.map(nick_line('', roster.names[it], ''))
 	mut view := roster.view
-	view.set_text(keys.map(log_text(roster.names[it])).join('\n'))
+	view.set_text(roster.lines.map(it.text).join('\n'))
 }

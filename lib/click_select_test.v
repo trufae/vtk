@@ -59,3 +59,16 @@ fn test_entry_double_click_selects_its_only_line() {
 	a, b = field.selection()
 	assert field.text()[a..b] == 'hello world'
 }
+
+fn test_text_offset_at_uses_wrapped_rows_and_skips_empty_cells() {
+	mut field := multiline('α界bcdef\nZ')
+	field.scrollbar = true
+	field.set_wrap_mode(.character)
+	field.layout(Rect{10, 4, 7, 4})
+	assert (field.text_offset_at(11, 4) or { -1 }) == 2
+	assert (field.text_offset_at(12, 4) or { -1 }) == 2
+	assert (field.text_offset_at(10, 5) or { -1 }) == 8
+	assert field.text_offset_at(13, 5) == none
+	assert field.text_offset_at(16, 4) == none
+	assert field.text_offset_at(10, 3) == none
+}

@@ -573,6 +573,19 @@ pub fn (c &Ctl) caret_position() int {
 	}
 }
 
+// text_offset_at returns the UTF-8 byte offset of the text under a terminal
+// cell in an entry or multiline editor. Margins and empty cells have no offset.
+pub fn (mut c Ctl) text_offset_at(x int, y int) ?int {
+	if c.destroyed || c.kind !in [.entry, .multiline] || !c.content_rect().contains(x, y)
+		|| (c.scrollbar && x == c.x + c.w - 1) { return none }
+	column := x - c.x - c.editor_gutter()
+	if column < 0 || column >= c.editor_view_width() { return none }
+	rows := c.editor_rows()
+	row := rows[c.top + y - c.y] or { return none }
+	at := row_hit(row, column + c.left, max(1, c.md.tab_width), c.secret)
+	return if at < row.end { at } else { none }
+}
+
 // Put the visual row containing `at` at the top of the editor. Wrapped rows
 // are resolved through the editor layout, so this also works in word wrap.
 pub fn (mut c Ctl) scroll_to_offset(at int) {

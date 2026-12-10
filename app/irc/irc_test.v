@@ -41,12 +41,15 @@ fn irc_peer(mut listener net.TcpListener) ! {
 		':Bob!b@host NICK :Bobby\r\n:Dylan!d@host PART #chat\r\n' +
 		':test 353 Guest = #chat :+Dylan Carol\r\n:test 366 Guest #chat :End of NAMES\r\n' +
 		'@time=now :Alice!a@host PRIVMSG #CHAT :Hello there\r\n')!
+	assert conn.read_line() == 'PRIVMSG Alice :Private hello\r\n'
 	assert conn.read_line() == 'PRIVMSG #chat :Hi Alice\r\n'
 	conn.write_string(':Carol!c@host QUIT :Leaving\r\n:Eve!e@host JOIN #CHAT\r\n' +
 		':Alice!a@host KICK #chat Bobby :Bye\r\n:Alice!a@host NICK :Alicia\r\n' +
 		':Alicia!a@host PRIVMSG Guest :Private message\r\n')!
 	assert conn.read_line() == 'PART #chat\r\n'
 	conn.write_string(':Guest!g@host PART #CHAT\r\n')!
+	assert conn.read_line() == 'NICK NewGuest\r\n'
+	conn.write_string(':Guest!g@host NICK :NewGuest\r\n')!
 	assert conn.read_line() == 'QUIT :Leaving\r\n'
 }
 
@@ -56,6 +59,13 @@ fn wait_for_text(mut app vtk.App, control &vtk.Ctl, text string) ! {
 		app.step(25)
 	}
 	if !control.text().contains(text) { return error('Expected ${text}, got ${control.text()}') }
+}
+
+fn click(mut app vtk.App, control &vtk.Ctl, column int, row int) {
+	area := control.content_rect()
+	event := vtk.Event{ kind: .mouse, x: area.x + column, y: area.y + row, button: .left }
+	app.dispatch(vtk.Event{ ...event, pressed: true })
+	app.dispatch(event)
 }
 
 fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
@@ -71,9 +81,11 @@ fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
 	app.dispatch(vtk.Event{ kind: .resize, width: 100, height: 32 })
 	launch(mut app, ['irc://${address}', 'Guest'])
 	mut window := app.top_window() or { panic('missing IRC window') }
+	assert window.text() == 'IRC'
 	body := window.children()[0].children()
 	tabs, compose, status := body[1], body[2], body[3]
 	wait_for_text(mut app, status, 'Connected as Guest')!
+	assert window.text() == 'Guest@127.0.0.1 - IRC'
 	mut input := compose.children()[1]
 	assert input.has_focus()
 	input.set_text('/join #chat')
@@ -93,6 +105,27 @@ fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
 	assert page.rect().y == tabs.rect().y + 2
 	assert members.rect().x > chat.rect().x + chat.rect().w
 	assert app.snapshot().contains('Members')
+	message_row := chat.text().split('\n').index('<Alice> Hello there')
+	assert message_row >= 0
+	click(mut app, chat, 8, message_row)
+	assert tabs.get_value() == 1
+	click(mut app, chat, 2, message_row)
+	assert tabs.children().map(it.text()) == ['Server', '#chat', 'Alice']
+	assert tabs.get_value() == 2 && input.has_focus()
+	query := tabs.children()[2].children()[0]
+	input.set_text('Private hello')
+	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
+	wait_for_text(mut app, query, '<Guest> Private hello')!
+
+	app.dispatch(vtk.Event{ key: `2`, ctrl: true })
+	app.redraw()
+	assert tabs.get_value() == 1
+	click(mut app, members, 7, 0)
+	assert tabs.get_value() == 1
+	click(mut app, members, 2, 0)
+	assert tabs.children().len == 3 && tabs.get_value() == 2 && input.has_focus()
+
+	app.dispatch(vtk.Event{ key: `2`, ctrl: true })
 	input.set_text('Hi Alice')
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	wait_for_text(mut app, chat, '<Guest> Hi Alice')!
@@ -104,6 +137,10 @@ fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
 	wait_for_text(mut app, server, 'PART #CHAT')!
 	assert tabs.children().map(it.text()) == ['Server', 'Alicia']
 	assert tabs.children()[1].children()[0].text().contains('<Alicia> Private message')
+	input.set_text('/nick NewGuest')
+	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
+	wait_for_text(mut app, window, 'NewGuest@127.0.0.1 - IRC')!
 	assert app.close(mut window)
+	assert window.text() == 'IRC'
 	peer.wait()!
 }
