@@ -40,7 +40,7 @@ fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	field.set_text(os.join_path('..', 'notes.txt'))
 	app.dispatch(click)
 	assert pane.path == os.real_path(root)
-	assert pane.selected[os.join_path(os.real_path(root), 'notes.txt')]
+	assert os.join_path(os.real_path(root), 'notes.txt') in pane.selected
 	assert app.focused_ctl() == ?&vtk.Ctl(pane.canvas)
 	mut input := vtk.Input{}
 	app.dispatch(input.feed('\x1b[1;5D')[0])
@@ -132,22 +132,99 @@ fn test_files_scrollbar_drag_preserves_selection() ! {
 		area := pane.canvas.rect()
 		press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + area.w - 1,
 			y: area.y + 1}
-		assert pane_under(mut app, press.x, press.y) == none
-		assert pane_under(mut app, press.x - 1, press.y) == ?&Pane(pane)
+		assert pane_under(app, press.x, press.y) == none
+		assert pane_under(app, press.x - 1, press.y) == ?&Pane(pane)
 		app.dispatch(press)
 		assert pane.canvas.top == 0 && !pane.canvas.has_mouse_capture()
-		assert pane.selected.len == 1 && pane.selected[pane.entries[0].path]
+		assert pane.selected.len == 1 && pane.entries[0].path in pane.selected
 		motion := vtk.Event{...press, motion: true, x: area.x - 1, y: area.y + area.h}
 		app.dispatch(motion)
-		columns := if view == .icons { pane.icon_cols() } else { 1 }
-		rows := if view == .icons { pane.icon_rows() } else { pane.list_rows() }
-		assert pane.canvas.top == (pane.entries.len + columns - 1) / columns - rows
-		assert pane.selected.len == 1 && pane.selected[pane.entries[0].path]
-		assert !pane.marquee && !pane.shared.drag.active
+		grid := pane.entry_grid()
+		limit := grid.row_count(pane.entries.len) - grid.rows
+		assert pane.canvas.top == limit
+		assert pane.selected.len == 1 && pane.entries[0].path in pane.selected
+		assert pane.marquee == none && !pane.shared.drag.active
 		app.dispatch(vtk.Event{...motion, pressed: false, motion: false})
 		app.dispatch(vtk.Event{...press, button: .wheel_up})
-		assert pane.canvas.top == (pane.entries.len + columns - 1) / columns - rows - 1
+		assert pane.canvas.top == limit - 1
 	}
+}
+
+fn test_files_icon_marquee_selects_only_painted_tiles() ! {
+	root := util.temp_dir(pattern: 'vtk-files-icon-grid-')!
+	defer { os.rmdir_all(root) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 23})
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	pane.entries = []Entry{len: 80, init: Entry{path: 'item-${index}', size: 2}}
+	set_view(mut pane, .icons)
+	app.redraw()
+	visible := pane.canvas.canvas_viewport()
+	grid := pane.entry_grid()
+	gutter_x, gutter_y := grid.area.x + grid.area.w, grid.area.y + grid.area.h
+	assert visible.contains(gutter_x, gutter_y)
+
+	for point in [vtk.Rect{gutter_x, visible.y, 1, 1}, vtk.Rect{visible.x, gutter_y, 1, 1}] {
+		pane.set_cursor(0, false)
+		press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: point.x, y: point.y}
+		app.dispatch(press)
+		assert pane.selected.len == 0
+		app.dispatch(vtk.Event{...press, pressed: false})
+	}
+
+	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: gutter_x, y: visible.y}
+	app.dispatch(press)
+	motion := vtk.Event{...press, motion: true, x: visible.x, y: visible.y + visible.h + 3}
+	app.dispatch(motion)
+	assert pane.selected.len == grid.cols * grid.rows
+	assert 'item-${pane.selected.len}' !in pane.selected
+	assert pane.status.text().contains('${pane.selected.len} selected (${2 * pane.selected.len}B)')
+	app.dispatch(vtk.Event{...motion, pressed: false, motion: false})
+	assert pane.marquee == none
+}
+
+fn test_files_columns_hit_the_painted_width_and_skip_dividers() ! {
+	root := util.temp_dir(pattern: 'vtk-files-column-grid-')!
+	defer { os.rmdir_all(root) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	set_view(mut pane, .columns)
+	pane.entries = [Entry{path: 'current'}]
+	pane.cols = [Column{entries: [Entry{path: 'parent'}]}, Column{}, Column{}]
+	app.redraw()
+	area := pane.canvas.content_rect()
+	_, width := pane.column_layout()
+	assert area.w > width * pane.cols.len
+	column, row := hit_entry(pane, area.x + area.w - 1, area.y + 1)
+	assert column == 2 && row == 0
+	_, divider := hit_entry(pane, area.x + width - 1, area.y + 1)
+	assert divider == -1
+}
+
+fn test_files_drop_targets_follow_the_visible_workspace() ! {
+	root := util.temp_dir(pattern: 'vtk-files-drop-desktop-')!
+	defer { os.rmdir_all(root) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.set_desktop_count(2)
+	first := new_files_window(mut app, shared_for(mut app), root)
+	app.redraw()
+	bounds := first.win.rect()
+	assert app.switch_desktop(2)
+	mut second := new_files_window(mut app, shared_for(mut app), root)
+	app.move(mut second.win, bounds.x, bounds.y)
+	assert app.switch_desktop(1)
+	app.redraw()
+	area := first.canvas.content_rect()
+	x, y := area.x + 1, area.y + header_rows
+	assert pane_under(app, x, y) == ?&Pane(first)
+	mut front := app.window('Cover', bounds.w, bounds.h)
+	app.move(mut front, bounds.x, bounds.y)
+	app.redraw()
+	assert pane_under(app, x, y) == none
 }
 
 fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
@@ -275,7 +352,7 @@ fn test_sort_reorders_cached_columns_and_preserves_selection() ! {
 	assert pane.entries.map(it.name) == ['b.txt', 'a.txt']
 	entry := entry_at(pane, last, 1) or { return error('missing selected entry in column view') }
 	assert entry.path == picked
-	assert pane.cursor == 1 && pane.anchor == 1 && pane.selected[picked]
+	assert pane.cursor == 1 && pane.anchor == 1 && picked in pane.selected
 }
 
 fn test_status_reports_capped_directory_scans() ! {
@@ -321,7 +398,7 @@ fn test_launch_opens_windows_that_share_drag_state() {
 	mut other := app.window('Files - Other window', 20, 8)
 	other.set_context(other)
 	assert pane_from(other) == none
-	if _ := pane_under(mut app, other.rect().x + 1, other.rect().y + 1) {
+	if _ := pane_under(app, other.rect().x + 1, other.rect().y + 1) {
 		assert false
 	}
 	app.close(mut second)

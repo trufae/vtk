@@ -37,9 +37,13 @@ fn drag_label(drag Drag, ascii bool) string {
 	return '${verb} ${noun} ${arrow} ${os.base(drag.target_dir)}'
 }
 
-fn ghost_rect(x int, y int, width int, height int) vtk.Rect {
-	w := vtk.clamp(width, 8, math.max(8, width))
-	return vtk.Rect{vtk.clamp(x + 2, 0, math.max(0, width - 12)), vtk.clamp(y - 1, 1, math.max(1, height - 5)), w, 3}
+fn (d &Drag) ghost_top(height int) int {
+	return vtk.clamp(d.y - 1, 1, math.max(1, height - 5))
+}
+
+fn (d &Drag) invalidate_ghost(mut app vtk.App) {
+	_, height := app.size()
+	app.invalidate_area(vtk.Rect{0, d.ghost_top(height) - 1, 1, 5})
 }
 
 fn draw_overlay(mut app vtk.App, mut s vtk.Screen) {
@@ -58,11 +62,9 @@ fn draw_overlay(mut app vtk.App, mut s vtk.Screen) {
 	width, height := app.size()
 	label := drag_label(drag, s.ascii)
 	w := math.min(math.max(14, vtk.text_width(label) + 8), math.max(8, width - 4))
-	mut card := ghost_rect(drag.x, drag.y, width, height)
-	card.w = w
-	card.x = vtk.clamp(card.x, 0, math.max(0, width - w - 1))
-	mut back := vtk.Rect{card.x + 1, card.y - 1, card.w, card.h}
-	if back.y < 0 { back.y = 0 }
+	x := vtk.clamp(drag.x + 2, 0, math.max(0, width - math.max(11, w) - 1))
+	card := vtk.Rect{x, drag.ghost_top(height), w, 3}
+	back := vtk.Rect{card.x + 1, card.y - 1, card.w, card.h}
 	frame := if drag.target_dir != '' && drag.valid { t.accent } else { vtk.red }
 	s.fill(vtk.Rect{card.x + 2, card.y + 1, card.w, card.h}, ` `, vtk.black, vtk.black)
 	s.fill(back, ` `, t.menu_fg, t.menu_bg)
@@ -85,65 +87,31 @@ fn draw_overlay(mut app vtk.App, mut s vtk.Screen) {
 // Drag and drop
 // ---------------------------------------------------------------------------
 
-// files_owned reports whether a control lives in a Files window.
-fn files_owned(c &vtk.Ctl) bool {
-	if c.kind == .window { return files_window(c) }
-	parent := c.parent_ctl() or { return false }
-	return files_owned(parent)
-}
-
-fn pane_at_ctl(c &vtk.Ctl) ?&Pane {
-	if !files_owned(c) { return none }
-	if c.kind == .canvas {
-		if p := pane_from(c) { return p }
-	}
-	parent := c.parent_ctl() or { return none }
-	return pane_at_ctl(parent)
-}
-
-fn pane_under(mut app vtk.App, x int, y int) ?&Pane {
-	windows := app.window_list()
-	for i := windows.len - 1; i >= 0; i-- {
-		w := windows[i]
-		if w.is_closed() || w.is_minimized() || !w.rect().contains(x, y) { continue }
-		if c := w.hit(x, y) {
-			p := pane_at_ctl(c) or { return none }
-			if p.canvas.canvas_viewport().contains(x, y) { return p }
-		}
-		return none
-	}
+fn pane_under(app &vtk.App, x int, y int) ?&Pane {
+	w := app.window_at(x, y) or { return none }
+	p := pane_from(w) or { return none }
+	if p.canvas.canvas_viewport().intersection(w.content_rect()).contains(x, y) { return p }
 	return none
 }
 
 fn hit_entry(p &Pane, x int, y int) (int, int) {
-	if x < 0 || y < 0 { return -1, -1 }
-	match p.view {
-		.list {
-			if y < header_rows { return -1, -1 }
-			index := p.canvas.top + y - header_rows
-			if index >= p.entries.len { return -1, -1 }
-			return -1, index
-		}
-		.icons {
-			cols := p.icon_cols()
-			start := p.canvas.top * cols
-			index := start + (y / tile_height) * cols + x / tile_width
-			if index >= p.entries.len { return -1, -1 }
-			return -1, index
-		}
-		.columns {
-			first, cw := p.column_layout()
-			column := first + x / cw
-			if column >= p.cols.len { return -1, -1 }
-			if y < 1 { return -1, -1 }
-			col := p.cols[column]
-			rows := math.max(1, p.canvas.rect().h - 1)
-			top := if column == p.cols.len - 1 { p.canvas.top } else { math.max(0, col.cursor - rows + 1) }
-			index := top + y - 1
-			if index >= p.column_entries(column).len { return -1, -1 }
-			return column, index
-		}
+	grid := p.entry_grid()
+	if p.issue != '' || !grid.area.contains(x, y) { return -1, -1 }
+	row := (y - grid.area.y) / grid.cell_h
+	if p.view == .columns {
+		if p.cols.len == 0 { return -1, -1 }
+		first, width := p.column_layout()
+		last := p.cols.len - 1
+		column := math.min(last, first + (x - grid.area.x) / width)
+		area := column_area(grid.area, column - first, width, column == last)
+		if area.w < 4 || !area.contains(x, y) { return -1, -1 }
+		index := p.column_top(column, grid.rows) + row
+		if index >= p.column_entries(column).len { return -1, -1 }
+		return column, index
 	}
+	index := (p.canvas.top + row) * grid.cols + (x - grid.area.x) / grid.cell_w
+	if index >= p.entries.len { return -1, -1 }
+	return -1, index
 }
 
 fn entry_at(p &Pane, column int, row int) ?Entry {
@@ -155,45 +123,43 @@ fn entry_at(p &Pane, column int, row int) ?Entry {
 
 fn update_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 	mut sh := p.shared
+	old := sh.drag
+	old.invalidate_ghost(mut app)
 	sh.drag.x = e.x
 	sh.drag.y = e.y
 	sh.drag.copy = e.ctrl
-	app.invalidate_area(vtk.Rect{e.x - 2, e.y - 4, 70, 10})
 	mut pane_id := -1
 	mut dir := ''
 	mut column := -1
 	mut row := -1
-	if over := pane_under(mut app, e.x, e.y) {
+	if over := pane_under(app, e.x, e.y) {
 		pane_id = over.id
-		area := over.canvas.rect()
-		col, index := hit_entry(over, e.x - area.x, e.y - area.y)
+		col, index := hit_entry(over, e.x, e.y)
+		dir = if col >= 0 { over.cols[col].path } else { over.path }
 		if found := entry_at(over, col, index) {
 			if found.dir {
-				dir = found.path
-				column = col
-				row = index
-			} else {
-				dir = if col >= 0 && col < over.cols.len { over.cols[col].path } else { over.path }
+				dir, column, row = found.path, col, index
 			}
-		} else {
-			dir = if col >= 0 && col < over.cols.len { over.cols[col].path } else { over.path }
 		}
 	}
-	old_pane := sh.drag.target
 	sh.drag.target = pane_id
 	sh.drag.target_dir = dir
 	sh.drag.target_col = column
 	sh.drag.target_row = row
-	sh.drag.valid = drop_allowed(sh.drag.paths, dir, sh.drag.copy)
-	for other in sh.panes {
-		if other.id == old_pane || other.id == pane_id { other.canvas.invalidate_paint() }
+	if dir != old.target_dir || e.ctrl != old.copy {
+		sh.drag.valid = drop_allowed(sh.drag.paths, dir, e.ctrl)
 	}
-	app.invalidate_area(vtk.Rect{e.x - 2, e.y - 4, 70, 10})
+	if pane_id != old.target || column != old.target_col || row != old.target_row {
+		for other in sh.panes {
+			if other.id == old.target || other.id == pane_id { other.canvas.invalidate_paint() }
+		}
+	}
+	sh.drag.invalidate_ghost(mut app)
 }
 
 fn begin_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
-	mut paths := []string{}
-	for entry in p.chosen() { paths << entry.path }
+	if p.selected.len == 0 { return }
+	paths := p.chosen_paths()
 	if paths.len == 0 { return }
 	p.pressing = false
 	p.shared.drag = Drag{
@@ -204,7 +170,7 @@ fn begin_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 		y:      e.y
 	}
 	update_drag(mut app, mut p, e)
-	app.invalidate()
+	p.canvas.invalidate_paint()
 }
 
 fn cancel_drag(mut app vtk.App, mut p Pane) {
@@ -215,22 +181,16 @@ fn cancel_drag(mut app vtk.App, mut p Pane) {
 	for other in sh.panes {
 		if other.id == old.origin || other.id == old.target { other.canvas.invalidate_paint() }
 	}
-	app.invalidate_area(vtk.Rect{old.x - 2, old.y - 4, 70, 10})
+	old.invalidate_ghost(mut app)
 }
 
 fn finish_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 	update_drag(mut app, mut p, e)
 	drag := p.shared.drag
-	for other in p.shared.panes {
-		if other.id == drag.origin || other.id == drag.target { other.canvas.invalidate_paint() }
+	cancel_drag(mut app, mut p)
+	if drag.valid {
+		transfer(mut app, mut p, drag.paths, drag.target_dir, drag.copy)
 	}
-	app.invalidate_area(vtk.Rect{drag.x - 2, drag.y - 4, 70, 10})
-	if drag.target < 0 || !drag.valid {
-		p.shared.drag = Drag{}
-		return
-	}
-	transfer(mut app, mut p, drag.paths, drag.target_dir, drag.copy)
-	p.shared.drag = Drag{}
 }
 
 fn transfer(mut app vtk.App, mut p Pane, paths []string, dest string, copy bool) {
@@ -266,49 +226,34 @@ fn transfer(mut app vtk.App, mut p Pane, paths []string, dest string, copy bool)
 	p.update_status()
 }
 
-fn (mut p Pane) drag_motion(x int, y int, e vtk.Event, mut app vtk.App) {
+fn (mut p Pane) drag_motion(e vtk.Event, mut app vtk.App) {
 	dx := e.x - p.press_x
 	dy := e.y - p.press_y
+	if dx * dx + dy * dy < 4 && p.marquee == none { return }
 	if p.press_empty {
-		if dx * dx + dy * dy < 4 { return }
-		p.marquee = true
-		p.marquee_select(x, y)
-		return
-	}
-	if !p.marquee && dx * dx + dy * dy >= 4 {
+		p.marquee_select(e.x, e.y)
+	} else {
 		begin_drag(mut app, mut p, e)
 	}
 }
 
 fn (mut p Pane) marquee_select(x int, y int) {
-	area := p.canvas.rect()
-	lo_x := math.min(p.press_x - area.x, x)
-	lo_y := math.min(p.press_y - area.y, y)
-	hi_x := math.max(p.press_x - area.x, x)
-	hi_y := math.max(p.press_y - area.y, y)
-	p.mq_x, p.mq_y, p.mq_x2, p.mq_y2 = lo_x, lo_y, hi_x, hi_y
-	p.selected = map[string]bool{}
-	match p.view {
-		.icons {
-			cols := p.icon_cols()
-			start := p.canvas.top * cols
-			for index, entry in p.entries {
-				slot := index - start
-				if slot < 0 { continue }
-				tx := (slot % cols) * tile_width
-				ty := (slot / cols) * tile_height
-				if tx + tile_width > lo_x && tx <= hi_x && ty + tile_height > lo_y && ty <= hi_y {
-					p.selected[entry.path] = true
-				}
+	band := vtk.Rect{math.min(p.press_x, x), math.min(p.press_y, y), math.abs(p.press_x - x) + 1,
+		math.abs(p.press_y - y) + 1}.intersection(p.canvas.canvas_viewport())
+	p.marquee = band
+	p.selected = map[string]i64{}
+	grid := p.entry_grid()
+	over := band.intersection(grid.area)
+	if p.view != .columns && over.w > 0 && over.h > 0 {
+		left, right := (over.x - grid.area.x) / grid.cell_w, (over.x + over.w - 1 - grid.area.x) / grid.cell_w
+		first, last := (over.y - grid.area.y) / grid.cell_h, (over.y + over.h - 1 - grid.area.y) / grid.cell_h
+		for row in first .. last + 1 {
+			start := (p.canvas.top + row) * grid.cols
+			for index in start + left .. math.min(start + right + 1, p.entries.len) {
+				entry := p.entries[index]
+				p.selected[entry.path] = entry.size
 			}
 		}
-		.list {
-			for index, entry in p.entries {
-				row_y := index - p.canvas.top + header_rows
-				if row_y >= lo_y && row_y <= hi_y { p.selected[entry.path] = true }
-			}
-		}
-		.columns {}
 	}
 	p.update_status()
 	p.canvas.invalidate_paint()

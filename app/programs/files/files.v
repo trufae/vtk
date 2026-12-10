@@ -35,7 +35,6 @@ mut:
 	favorites_path string @[required]
 	favorites      []vtk.FileFavorite
 	panes          []&Pane
-	next           int
 	drag           Drag
 }
 
@@ -53,7 +52,7 @@ mut:
 	issue       string
 	scan_capped bool
 	entries     []Entry
-	selected    map[string]bool
+	selected    map[string]i64 // Selected paths and their sizes in bytes.
 	cursor      int = -1
 	cursor_path string
 	anchor      int = -1
@@ -66,15 +65,10 @@ mut:
 	ahead       []string
 	cols        []Column
 	pressing    bool
-	press_row   int = -1
 	press_empty bool
 	press_x     int
 	press_y     int
-	marquee     bool
-	mq_x        int
-	mq_y        int
-	mq_x2       int
-	mq_y2       int
+	marquee     ?vtk.Rect
 	last_click  i64
 	last_path   string
 	typed       string
@@ -101,9 +95,9 @@ fn (mut p Pane) refresh() {
 		p.issue = err.msg()
 		[]Entry{}, false
 	}
-	mut keep := map[string]bool{}
+	mut keep := map[string]i64{}
 	for e in p.entries {
-		if p.selected[e.path] { keep[e.path] = true }
+		if e.path in p.selected { keep[e.path] = e.size }
 	}
 	p.selected = keep
 	p.sort_listing()
@@ -136,7 +130,7 @@ fn (mut p Pane) navigate(path string, remember bool) bool {
 		p.ahead = []string{}
 	}
 	p.path = target
-	p.selected = map[string]bool{}
+	p.selected = map[string]i64{}
 	p.cursor = -1
 	p.cursor_path = ''
 	p.anchor = -1
@@ -147,11 +141,10 @@ fn (mut p Pane) navigate(path string, remember bool) bool {
 }
 
 fn (mut p Pane) ensure_visible() {
-	columns := if p.view == .icons { p.icon_cols() } else { 1 }
-	total, visible := pane_rows(p.canvas)
-	row := math.max(0, p.cursor) / columns
-	top := vtk.clamp(p.canvas.top, row - visible + 1, row)
-	p.canvas.top = vtk.clamp(top, 0, math.max(0, total - visible))
+	grid := p.entry_grid()
+	row := math.max(0, p.cursor) / grid.cols
+	top := vtk.clamp(p.canvas.top, row - math.max(1, grid.rows) + 1, row)
+	p.canvas.top = vtk.clamp(top, 0, grid.row_count(p.entries.len) - grid.rows)
 }
 
 fn (mut p Pane) update_status() {
@@ -165,23 +158,13 @@ fn (mut p Pane) update_status() {
 		parts << p.issue
 	} else {
 		parts << '${p.entries.len} items'
-		mut chosen := []Entry{}
 		mut total := i64(0)
-		for e in p.entries {
-			if p.selected[e.path] {
-				chosen << e
-				total += e.size
-			}
-		}
-		if chosen.len > 0 {
-			parts << '${chosen.len} selected (${size_text(total)})'
-		}
-		if p.view == .list {
-			parts << 'List'
-		} else if p.view == .icons {
-			parts << 'Icons'
-		} else {
-			parts << 'Columns'
+		for _, size in p.selected { total += size }
+		if p.selected.len > 0 { parts << '${p.selected.len} selected (${size_text(total)})' }
+		parts << match p.view {
+			.list { 'List' }
+			.icons { 'Icons' }
+			.columns { 'Columns' }
 		}
 		parts << 'Sort: ${p.sort} ${if p.descending { 'desc' } else { 'asc' }}'
 	}
@@ -189,43 +172,37 @@ fn (mut p Pane) update_status() {
 }
 
 fn (mut p Pane) select_only(index int) {
-	p.selected = map[string]bool{}
+	p.selected = map[string]i64{}
 	if index >= 0 && index < p.entries.len {
-		p.selected[p.entries[index].path] = true
+		e := p.entries[index]
+		p.selected[e.path] = e.size
 		p.anchor = index
-		p.anchor_path = p.entries[index].path
+		p.anchor_path = e.path
 	}
 }
 
 fn (mut p Pane) range_to(index int) {
 	from := if p.anchor >= 0 { p.anchor } else { index }
 	lo, hi := if from <= index { from, index } else { index, from }
-	p.selected = map[string]bool{}
-	for i in lo .. hi + 1 {
-		if i >= 0 && i < p.entries.len { p.selected[p.entries[i].path] = true }
+	p.selected = map[string]i64{}
+	for i in math.max(0, lo) .. math.min(hi + 1, p.entries.len) {
+		e := p.entries[i]
+		p.selected[e.path] = e.size
 	}
 }
 
 fn (mut p Pane) toggle(index int) {
 	if index < 0 || index >= p.entries.len { return }
-	path := p.entries[index].path
-	if p.selected[path] { p.selected.delete(path) } else { p.selected[path] = true }
+	e := p.entries[index]
+	if e.path in p.selected { p.selected.delete(e.path) } else { p.selected[e.path] = e.size }
 	p.anchor = index
-	p.anchor_path = path
-}
-
-fn (mut p Pane) chosen() []Entry {
-	mut list := []Entry{}
-	for e in p.entries {
-		if p.selected[e.path] { list << e }
-	}
-	return list
+	p.anchor_path = e.path
 }
 
 fn (mut p Pane) chosen_paths() []string {
 	mut paths := []string{}
 	for e in p.entries {
-		if p.selected[e.path] { paths << e.path }
+		if e.path in p.selected { paths << e.path }
 	}
 	if paths.len == 0 {
 		if p.cursor >= 0 && p.cursor < p.entries.len { paths << p.entries[p.cursor].path }
@@ -267,18 +244,16 @@ fn (mut p Pane) move_cursor(delta int, extend bool) {
 // Mouse
 // ---------------------------------------------------------------------------
 
-fn (mut p Pane) press(x int, y int, e vtk.Event, mut app vtk.App) {
-	column, row := hit_entry(p, x, y)
+fn (mut p Pane) press(e vtk.Event, mut app vtk.App) {
+	column, index := hit_entry(p, e.x, e.y)
 	p.pressing = true
 	p.press_x = e.x
 	p.press_y = e.y
-	p.press_row = row
-	p.press_empty = row < 0
-	p.marquee = false
-	if row < 0 {
-		p.press_empty = true
+	p.press_empty = index < 0
+	p.marquee = none
+	if p.press_empty {
 		if !e.ctrl && !e.shift {
-			p.selected = map[string]bool{}
+			p.selected = map[string]i64{}
 			p.anchor = -1
 			p.anchor_path = ''
 			p.update_status()
@@ -286,7 +261,7 @@ fn (mut p Pane) press(x int, y int, e vtk.Event, mut app vtk.App) {
 		}
 		return
 	}
-	entry := entry_at(p, column, row) or { return }
+	entry := entry_at(p, column, index) or { return }
 	now := time.ticks()
 	double := now - p.last_click < 400 && p.last_path == entry.path
 	p.last_click = now
@@ -304,12 +279,8 @@ fn (mut p Pane) press(x int, y int, e vtk.Event, mut app vtk.App) {
 		p.pressing = false
 		return
 	}
-	index := if column < 0 { row } else { row }
-	if column >= 0 && column < p.cols.len {
-		// Rows in an ancestor column are mapped through that column's entries.
-		p.selected = map[string]bool{
-			entry.path: true
-		}
+	if column >= 0 {
+		p.selected = {entry.path: entry.size}
 		p.anchor = -1
 		p.anchor_path = entry.path
 		p.update_status()
@@ -324,7 +295,7 @@ fn (mut p Pane) press(x int, y int, e vtk.Event, mut app vtk.App) {
 		p.range_to(index)
 		p.cursor = index
 		p.cursor_path = entry.path
-	} else if !p.selected[entry.path] {
+	} else if entry.path !in p.selected {
 		p.select_only(index)
 		p.cursor = index
 		p.cursor_path = entry.path
@@ -337,25 +308,15 @@ fn (mut p Pane) press(x int, y int, e vtk.Event, mut app vtk.App) {
 	p.canvas.invalidate_paint()
 }
 
-fn (mut p Pane) release(x int, y int, mut app vtk.App) {
-	p.pressing = false
-	p.marquee = false
-	_ = x
-	_ = y
-	_ = app
-}
-
 fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut p := pane_from(c) or { return false }
 	if e.button in [.wheel_up, .wheel_down, .wheel_left, .wheel_right] { return false }
-	area := c.rect()
-	lx, ly := e.x - area.x, e.y - area.y
 	if e.pressed && !e.motion && e.button == .left {
 		if p.shared.drag.active {
 			cancel_drag(mut app, mut p)
 			return true
 		}
-		p.press(lx, ly, e, mut app)
+		p.press(e, mut app)
 		return true
 	}
 	if p.shared.drag.active {
@@ -368,11 +329,11 @@ fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	}
 	if p.pressing {
 		if e.motion {
-			p.drag_motion(lx, ly, e, mut app)
+			p.drag_motion(e, mut app)
 		} else if !e.pressed && !e.motion {
-			p.release(lx, ly, mut app)
+			p.pressing = false
+			p.marquee = none
 		}
-		return true
 	}
 	return true
 }
@@ -428,7 +389,7 @@ fn (mut p Pane) delete_selection(mut app vtk.App) {
 		}
 	}
 	if failed != '' { app.msgbox_for(none, 'Delete', failed) }
-	p.selected = map[string]bool{}
+	p.selected = map[string]i64{}
 	p.refresh()
 }
 
@@ -461,7 +422,7 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	}
 	if key == int(vtk.Key.escape) {
 		if p.selected.len > 0 {
-			p.selected = map[string]bool{}
+			p.selected = map[string]i64{}
 			p.update_status()
 			p.canvas.invalidate_paint()
 			return true
@@ -485,14 +446,9 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		return true
 	}
 	match key {
-		int(vtk.Key.up) {
-			step := if p.view == .icons { -p.icon_cols() } else { -1 }
-			p.move_cursor(step, e.shift)
-			return true
-		}
-		int(vtk.Key.down) {
-			step := if p.view == .icons { p.icon_cols() } else { 1 }
-			p.move_cursor(step, e.shift)
+		int(vtk.Key.up), int(vtk.Key.down) {
+			step := p.entry_grid().cols
+			p.move_cursor(if key == int(vtk.Key.up) { -step } else { step }, e.shift)
 			return true
 		}
 		int(vtk.Key.left) {
@@ -519,14 +475,10 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 			p.set_cursor(p.entries.len - 1, e.shift)
 			return true
 		}
-		int(vtk.Key.page_up) {
-			step := if p.view == .icons { -p.icon_cols() * p.icon_rows() } else { -p.list_rows() }
-			p.move_cursor(step, e.shift)
-			return true
-		}
-		int(vtk.Key.page_down) {
-			step := if p.view == .icons { p.icon_cols() * p.icon_rows() } else { p.list_rows() }
-			p.move_cursor(step, e.shift)
+		int(vtk.Key.page_up), int(vtk.Key.page_down) {
+			grid := p.entry_grid()
+			step := grid.cols * math.max(1, grid.rows)
+			p.move_cursor(if key == int(vtk.Key.page_up) { -step } else { step }, e.shift)
 			return true
 		}
 		int(vtk.Key.enter) {
@@ -654,8 +606,8 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 		.open_item { p.activate(mut app) }
 		.close_window { app.close(mut p.win) }
 		.select_all {
-			p.selected = map[string]bool{}
-			for entry in p.entries { p.selected[entry.path] = true }
+			p.selected = map[string]i64{}
+			for entry in p.entries { p.selected[entry.path] = entry.size }
 			p.update_status()
 			p.canvas.invalidate_paint()
 		}
@@ -850,7 +802,6 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 		status:     status
 		path_field: field
 		path:       start
-		selected:   map[string]bool{}
 		sort:       .name
 		view:       .list
 	}

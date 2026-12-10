@@ -158,26 +158,34 @@ fn (p &Pane) column_entries(column int) []Entry {
 	return if column == p.cols.len - 1 { p.entries } else { p.cols[column].entries }
 }
 
-fn (mut p Pane) list_rows() int {
-	return math.max(1, p.canvas.rect().h - header_rows)
+struct EntryGrid {
+	area   vtk.Rect
+	cols   int = 1
+	rows   int
+	cell_w int
+	cell_h int = 1
 }
 
-fn (mut p Pane) icon_cols() int {
-	return math.max(1, p.canvas.rect().w / tile_width)
+fn (p &Pane) entry_grid() EntryGrid {
+	r := p.canvas.content_rect()
+	if p.view == .icons {
+		cols, rows := r.w / tile_width, r.h / tile_height
+		return EntryGrid{area: vtk.Rect{r.x, r.y, cols * tile_width, rows * tile_height},
+			cols: math.max(1, cols), rows: rows, cell_w: tile_width, cell_h: tile_height}
+	}
+	area := r.inset(vtk.Insets{top: if p.view == .columns { 1 } else { header_rows }})
+	return EntryGrid{area: area, rows: area.h, cell_w: math.max(1, area.w)}
 }
 
-fn (mut p Pane) icon_rows() int {
-	return math.max(1, p.canvas.rect().h / tile_height)
+fn (g &EntryGrid) row_count(entries int) int {
+	return (entries + g.cols - 1) / g.cols
 }
 
 fn pane_rows(c &vtk.Ctl) (int, int) {
 	p := pane_from(c) or { return 0, 0 }
 	if p.issue != '' { return 0, 0 }
-	if p.view == .icons {
-		cols := p.icon_cols()
-		return (p.entries.len + cols - 1) / cols, p.icon_rows()
-	}
-	return p.entries.len, p.list_rows()
+	grid := p.entry_grid()
+	return grid.row_count(p.entries.len), grid.rows
 }
 
 // ---------------------------------------------------------------------------
@@ -220,23 +228,25 @@ fn paint_pane(mut c vtk.Ctl, mut s vtk.Screen) {
 	}
 	match p.view {
 		.list { p.paint_list(mut s, r, t) }
-		.icons { p.paint_icons(mut s, r, t) }
+		.icons { p.paint_icons(mut s, t) }
 		.columns { p.paint_columns(mut s, r, t) }
 	}
-	if p.marquee {
-		band := vtk.Rect{r.x + p.mq_x, r.y + p.mq_y, math.max(2, p.mq_x2 - p.mq_x + 1), math.max(2, p.mq_y2 - p.mq_y + 1)}
-		s.frame(band, false, t.accent, t.bg)
+	if band := p.marquee {
+		if band.w == 1 || band.h == 1 {
+			s.fill(band, if band.w == 1 { `│` } else { `─` }, t.accent, t.bg)
+		} else {
+			s.frame(band, false, t.accent, t.bg)
+		}
 	}
 }
 
 fn (p &Pane) row_style(e Entry, index int, selected bool, has_focus bool, t vtk.Theme) (int, int, int) {
 	drag := p.shared.drag
 	drop := drag.active && drag.target == p.id && drag.target_col == -1 && drag.target_row == index
-	sel := selected
 	mut fg := if e.dir { t.accent } else { t.fg }
 	mut bg := t.bg
 	mut attr := if e.dir { vtk.bold } else { 0 }
-	if sel {
+	if selected {
 		bg = if has_focus { t.focus_bg } else { t.sel_bg }
 		fg = if has_focus { t.focus_fg } else { t.sel_fg }
 	}
@@ -253,51 +263,34 @@ fn (p &Pane) row_style(e Entry, index int, selected bool, has_focus bool, t vtk.
 }
 
 fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
-	if r.h < 3 { return }
+	grid := p.entry_grid()
+	if grid.rows == 0 { return }
 	cols := list_columns(r.w)
 	has_focus := focused(p.canvas, p)
 	arrow := if p.descending { '▾' } else { '▴' }
 	head_bg := t.bg
 	head_fg := t.dim
-	for i in 0 .. p.list_rows() + header_rows {
-		y := r.y + i
-		if y >= r.y + r.h { break }
-		if i == 0 {
-			s.fill(vtk.Rect{r.x, y, r.w, 1}, ` `, head_fg, head_bg)
-			name_attr := if p.sort == .name { vtk.bold | vtk.underline } else { vtk.bold }
-			s.text(r.x + cols.name_x, y, 'Name', head_fg, head_bg, name_attr)
-			if p.sort == .name {
-				s.text(r.x + cols.name_x + 5, y, arrow, head_fg, head_bg, 0)
-			}
-			if cols.size_w > 0 {
-				label := 'Size'
-				s.text(r.x + cols.size_x + cols.size_w - vtk.text_width(label), y, label, head_fg,
-					head_bg, if p.sort == .size { vtk.bold | vtk.underline } else { vtk.bold })
-			}
-			if cols.kind_w > 0 {
-				s.text(r.x + cols.kind_x, y, 'Type', head_fg, head_bg, if p.sort == .kind {
-					vtk.bold | vtk.underline
-				} else {
-					vtk.bold
-				})
-			}
-			if cols.date_w > 0 {
-				s.text(r.x + cols.date_x, y, 'Modified', head_fg, head_bg, if p.sort == .date {
-					vtk.bold | vtk.underline
-				} else {
-					vtk.bold
-				})
-			}
-			continue
-		}
-		if i == 1 {
-			s.fill(vtk.Rect{r.x, y, r.w, 1}, `─`, t.dim, t.bg)
-			continue
-		}
-		index := p.canvas.top + i - header_rows
-		if index < 0 || index >= p.entries.len { break }
+	name_attr := if p.sort == .name { vtk.bold | vtk.underline } else { vtk.bold }
+	s.text(r.x + cols.name_x, r.y, 'Name', head_fg, head_bg, name_attr)
+	if p.sort == .name { s.text(r.x + cols.name_x + 5, r.y, arrow, head_fg, head_bg, 0) }
+	if cols.size_w > 0 {
+		label := 'Size'
+		s.text(r.x + cols.size_x + cols.size_w - label.len, r.y, label, head_fg, head_bg,
+			if p.sort == .size { vtk.bold | vtk.underline } else { vtk.bold })
+	}
+	if cols.kind_w > 0 {
+		s.text(r.x + cols.kind_x, r.y, 'Type', head_fg, head_bg,
+			if p.sort == .kind { vtk.bold | vtk.underline } else { vtk.bold })
+	}
+	if cols.date_w > 0 {
+		s.text(r.x + cols.date_x, r.y, 'Modified', head_fg, head_bg,
+			if p.sort == .date { vtk.bold | vtk.underline } else { vtk.bold })
+	}
+	s.fill(vtk.Rect{r.x, r.y + 1, r.w, 1}, `─`, t.dim, t.bg)
+	for row in 0 .. math.min(grid.rows, p.entries.len - p.canvas.top) {
+		index, y := p.canvas.top + row, grid.area.y + row
 		e := p.entries[index]
-		sel := p.selected[e.path]
+		sel := e.path in p.selected
 		fg, bg, attr := p.row_style(e, index, sel, has_focus, t)
 		s.fill(vtk.Rect{r.x, y, r.w, 1}, ` `, fg, bg)
 		if index == p.cursor {
@@ -320,21 +313,18 @@ fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 	}
 }
 
-fn (p &Pane) paint_icons(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
-	cols := p.icon_cols()
-	rows := p.icon_rows()
+fn (p &Pane) paint_icons(mut s vtk.Screen, t vtk.Theme) {
+	grid := p.entry_grid()
 	has_focus := focused(p.canvas, p)
-	start := p.canvas.top * cols
-	for slot in 0 .. rows * cols {
+	start := p.canvas.top * grid.cols
+	for slot in 0 .. math.min(grid.rows * grid.cols, p.entries.len - start) {
 		index := start + slot
-		if index >= p.entries.len { break }
-		x := r.x + (slot % cols) * tile_width
-		y := r.y + (slot / cols) * tile_height
-		if y + tile_height > r.y + r.h { break }
+		x := grid.area.x + (slot % grid.cols) * grid.cell_w
+		y := grid.area.y + (slot / grid.cols) * grid.cell_h
 		e := p.entries[index]
-		sel := p.selected[e.path]
+		sel := e.path in p.selected
 		fg, bg, attr := p.row_style(e, index, sel, has_focus, t)
-		p.paint_tile(mut s, vtk.Rect{x, y, tile_width, tile_height}, e, fg, bg, attr, index == p.cursor, sel)
+		p.paint_tile(mut s, vtk.Rect{x, y, grid.cell_w, grid.cell_h}, e, fg, bg, attr, index == p.cursor, sel)
 	}
 }
 
@@ -365,7 +355,7 @@ fn (p &Pane) paint_tile(mut s vtk.Screen, tile vtk.Rect, e Entry, fg int, bg int
 }
 
 fn (p &Pane) column_layout() (int, int) {
-	width := p.canvas.rect().w
+	width := p.canvas.content_rect().w
 	if p.cols.len == 0 { return 0, math.max(1, width) }
 	fit := math.max(1, width / column_min)
 	first := math.max(0, p.cols.len - fit)
@@ -373,21 +363,30 @@ fn (p &Pane) column_layout() (int, int) {
 	return first, math.max(1, width / math.max(1, shown))
 }
 
+fn column_area(r vtk.Rect, slot int, width int, last bool) vtk.Rect {
+	offset := slot * width
+	return vtk.Rect{r.x + offset, r.y, if last { r.w - offset } else { width - 1 }, r.h}
+}
+
+fn (p &Pane) column_top(column int, rows int) int {
+	return if column == p.cols.len - 1 { p.canvas.top } else { math.max(0, p.cols[column].cursor - rows + 1) }
+}
+
 fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 	if p.cols.len == 0 { return }
 	first, cw := p.column_layout()
 	has_focus := focused(p.canvas, p)
 	arrow := if p.descending { '▾' } else { '▴' }
+	rows := p.entry_grid().rows
 	for i := first; i < p.cols.len; i++ {
 		col := p.cols[i]
 		entries := p.column_entries(i)
-		x := r.x + (i - first) * cw
 		last := i == p.cols.len - 1
-		w := if last { r.x + r.w - x } else { cw - 1 }
+		area := column_area(r, i - first, cw, last)
+		x, w := area.x, area.w
 		if w < 4 { continue }
 		cursor := if last { p.cursor } else { col.cursor }
-		rows := math.max(1, r.h - 1)
-		top := if last { p.canvas.top } else { math.max(0, cursor - rows + 1) }
+		top := p.column_top(i, rows)
 		s.fill(vtk.Rect{x, r.y, w, 1}, ` `, t.accent, t.bg)
 		s.text(x, r.y, clip_text(' ${os.base(col.path)} ' + arrow, w, ellipsis(s)), t.accent,
 			t.bg, vtk.bold)
@@ -396,7 +395,7 @@ fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 			if index >= entries.len { break }
 			e := entries[index]
 			y := r.y + 1 + row
-			sel := if last { p.selected[e.path] } else { index == col.cursor }
+			sel := if last { e.path in p.selected } else { index == col.cursor }
 			drag := p.shared.drag
 			drop := drag.active && drag.target == p.id && drag.target_col == i && drag.target_row == index
 			fg := if sel || drop {

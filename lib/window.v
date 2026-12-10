@@ -55,7 +55,8 @@ pub fn (app &App) top_window() ?&Ctl {
 	return none
 }
 
-fn (app &App) window_at(x int, y int) ?&Ctl {
+// window_at returns the frontmost painted window at a cell in the workspace.
+pub fn (app &App) window_at(x int, y int) ?&Ctl {
 	if !app.display_area().contains(x, y) { return none }
 	for i := app.windows.len - 1; i >= 0; i-- {
 		w := app.windows[i]
