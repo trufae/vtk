@@ -362,6 +362,14 @@ pub fn (mut app App) settings_load() ! {
 			}
 			'desktop_gradient_end' { background.gradient_end = strconv.atoi(value) or { background.gradient_end } }
 			'desktop_picture' { background.picture_path = json2.decode[string](value) or { '' } }
+			'window_border' {
+				app.window_border = match value {
+					'single' { .single }
+					'none' { .none }
+					'braille' { .braille }
+					else { .double }
+				}
+			}
 			'window_shadow' { app.window_shadow = value == '1' }
 			'dim_inactive' { app.dim_inactive = value == '1' }
 			'title_gradient' { app.title_gradient = value == '1' }
@@ -448,6 +456,7 @@ pub fn (app &App) settings_save() ! {
 		'desktop_count = ${app.desktop_count}',
 		'desktop_background = ${app.background.kind}',
 		'desktop_gradient_end = ${app.background.gradient_end}',
+		'window_border = ${app.window_border}',
 		'clock_12_hour = ${int(app.clock_12_hour)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
 		'mouse_cursor_transparent = ${int(app.mouse_cursor.transparent)}',
@@ -487,6 +496,7 @@ pub fn (mut app App) settings_reset() ! {
 	app.clock_12_hour = false
 	app.update_clock_text(time.now())
 	app.bar_widget_preferences = map[string]bool{}
+	app.window_border = .double
 	app.window_shadow = true
 	app.dim_inactive = true
 	app.title_gradient = false

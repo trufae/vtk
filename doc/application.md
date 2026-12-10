@@ -210,8 +210,11 @@ Under **Desktop**, choose a solid color, a vertical gradient with two colors,
 or a PNG or JPEG picture. The picture keeps its proportions and uses the
 desktop color around the edges. Settings take effect immediately, **Save**
 keeps them for future sessions, and **Reset** restores the defaults.
-Under **Appearance**, **Gradient window titles** uses separate gradient colors
-for active and inactive titles.
+Under **Appearance**, **Window borders** offers **Double line**, **Single line**,
+**No border**, and **Thin Braille**. The window background fills hidden edges,
+which can still be dragged to resize. In ASCII mode, Thin Braille uses a single
+ASCII line. **Gradient window titles** uses separate gradient colors for active
+and inactive titles.
 **macOS window buttons** places Close, the window menu (`[=]`), and Minimize
 on the left, in that order. Set `app.macos_buttons` or
 `macos_buttons = 1` in the INI file for the same layout.

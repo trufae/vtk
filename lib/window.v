@@ -13,6 +13,13 @@ pub enum TileSide {
 	bottom
 }
 
+pub enum WindowBorderStyle {
+	double
+	single
+	none
+	braille
+}
+
 @[params]
 pub struct WindowOptions {
 pub:
@@ -535,19 +542,37 @@ fn (app &App) window_title_layout(w &Ctl) WindowTitleLayout {
 	return title
 }
 
+fn (mut app App) draw_window_border(w &Ctl, fg int) {
+	if app.window_border == .none || w.w < 2 || w.h < 2 { return }
+	style := if app.window_border == .braille && app.screen.ascii { .single } else { app.window_border }
+	bg := app.theme.bg
+	if style != .braille && !w.hide_bottom_border {
+		app.screen.frame(w.rect(), style == .double, fg, bg)
+		return
+	}
+	left, right := match style {
+		.braille { `⡇`, `⢸` }
+		.double { `║`, `║` }
+		else { `│`, `│` }
+	}
+	last_x, last_y := w.x + w.w - 1, w.y + w.h - 1
+	side_height := w.h - 1 - int(!w.hide_bottom_border)
+	app.screen.fill(Rect{w.x, w.y + 1, 1, side_height}, left, fg, bg)
+	app.screen.fill(Rect{last_x, w.y + 1, 1, side_height}, right, fg, bg)
+	if !w.hide_bottom_border {
+		app.screen.fill(Rect{w.x + 1, last_y, w.w - 2, 1}, `⣀`, fg, bg)
+		app.screen.put(w.x, last_y, `⣇`, fg, bg, 0)
+		app.screen.put(last_x, last_y, `⣸`, fg, bg, 0)
+	}
+}
+
 fn (mut app App) draw_window_frame(w &Ctl) {
 	t := app.theme
 	active := same_ctl(app.input_window(), w)
 	frame := if active || !app.dim_inactive { t.frame } else { t.dim }
 	title_fg := if active || !app.dim_inactive { t.title } else { t.inactive_title }
 	title_bg := if active || !app.dim_inactive { t.title_bg } else { t.inactive_title_bg }
-	if w.hide_bottom_border {
-		for x in [w.x, w.x + w.w - 1] {
-			app.screen.fill(Rect{x, w.y + 1, 1, w.h - 1}, `║`, frame, t.bg)
-		}
-	} else {
-		app.screen.frame(w.rect(), true, frame, t.bg)
-	}
+	app.draw_window_border(w, frame)
 	app.screen.fill(Rect{w.x, w.y, w.w, 1}, ` `, title_fg, title_bg)
 	title := app.window_title_layout(w)
 	mut hovered := Rect{}

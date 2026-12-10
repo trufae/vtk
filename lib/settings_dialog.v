@@ -9,6 +9,7 @@ struct Settings {
 mut:
 	tabs                     &Ctl @[required]
 	theme                    &Ctl @[required]
+	border                   &Ctl @[required]
 	background_mode          &Ctl @[required]
 	background_color         &Ctl @[required]
 	gradient_end             &Ctl @[required]
@@ -165,6 +166,7 @@ fn (mut s Settings) sync(app &App) {
 		if Theme{ ...app.theme, desk_bg: preset.desk_bg } == preset { selected = i }
 	}
 	s.theme.set_value(selected, notify: false)
+	s.border.set_value(int(app.window_border), notify: false)
 	s.update_background(app)
 	s.update_desktops(app.desktop_count)
 	s.bar_top.set_value(int(app.bar_top), notify: false)
@@ -253,6 +255,7 @@ pub fn (mut app App) settings_dialog() {
 	mut s := &Settings{
 		tabs: tabs()
 		theme: combo()
+		border: combo()
 		background_mode: combo()
 		background_color: button('')
 		gradient_end: button('')
@@ -289,6 +292,15 @@ pub fn (mut app App) settings_dialog() {
 	theme_row.add(mut theme_label)
 	theme_row.add(mut s.theme)
 	appearance.add(mut theme_row)
+	mut border_row := box(false)
+	mut border_label := label('Window borders:')
+	border_row.add(mut border_label)
+	for name in ['Double line', 'Single line', 'No border', 'Thin Braille'] { s.border.add_item(name) }
+	s.border.changed = fn (mut c Ctl, mut app App) {
+		app.window_border = WindowBorderStyle.from(c.value) or { return }
+	}
+	border_row.add(mut s.border)
+	appearance.add(mut border_row)
 	mut desktop_row := box(false)
 	mut desktop_label := label('Desktop background:')
 	desktop_row.add(mut desktop_label)

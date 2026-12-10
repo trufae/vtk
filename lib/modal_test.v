@@ -458,6 +458,46 @@ fn test_settings_appearance_color_picker_save_reopen_and_reset() {
 	loaded.settings_dialog()
 }
 
+fn test_settings_applies_saves_reopens_and_resets_window_borders() ! {
+	path := os.join_path(os.temp_dir(), 'vtk-window-borders-${os.getpid()}.ini')
+	defer { os.rm(path) or {} }
+	mut app := new_app()
+	app.settings_file(path)
+	app.after(0, fn (mut app App) {
+		mut settings := app.top_window() or { panic('expected Settings') }
+		body := settings.kids[0]
+		form := select_settings_tab(body, 'Appearance').kids[0]
+		border := form.kids[2].kids[1]
+		assert form.kids[2].kids[0].text() == 'Window borders:'
+		assert border.kids.map(it.text()) == ['Double line', 'Single line', 'No border', 'Thin Braille']
+		assert border.value == int(WindowBorderStyle.double)
+		app.set_focus(border)
+		for _ in 0 .. 4 { app.dispatch(Event{key: int(Key.down)}) }
+		app.dispatch(Event{key: int(Key.enter)})
+		assert app.window_border == .braille && !app.settings_saved()
+		app.redraw()
+		assert app.screen.cells[(settings.y + 1) * app.width + settings.x].glyph == '⡇'
+		body.kids.last().kids[0].fire()
+		app.close(mut settings)
+	})
+	app.settings_dialog()
+	mut loaded := new_app()
+	loaded.settings_file(path)
+	loaded.settings_load()!
+	assert loaded.window_border == .braille
+	loaded.after(0, fn (mut app App) {
+		mut settings := app.top_window() or { panic('expected Settings') }
+		body := settings.kids[0]
+		border := select_settings_tab(body, 'Appearance').kids[0].kids[2].kids[1]
+		assert border.value == int(WindowBorderStyle.braille)
+		body.kids.last().kids[1].fire()
+		assert app.window_border == .double && border.value == int(WindowBorderStyle.double)
+		assert !app.settings_saved()
+		app.close(mut settings)
+	})
+	loaded.settings_dialog()
+}
+
 fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 	mut app := new_app()
 	app.dispatch(Event{ kind: .resize, width: 60, height: 9 })

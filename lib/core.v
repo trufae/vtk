@@ -490,6 +490,7 @@ pub mut:
 	desktop_info     ?AppInfo
 	keep_running_without_windows bool
 	run_command      ?fn ([]string, mut App) bool
+	window_border    WindowBorderStyle
 	window_shadow    bool = true
 	dim_inactive     bool = true
 	title_gradient   bool

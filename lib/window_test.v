@@ -93,6 +93,42 @@ fn test_window_titles_stop_before_controls_and_preserve_the_frame() {
 	assert app.screen.cells[row + 30].glyph == '['
 }
 
+fn test_window_border_styles_draw_the_edges_without_changing_window_geometry() {
+	mut app := new_app()
+	mut w := app.window('Borders', 30, 8)
+	w.x, w.y = 10, 5
+	interior := w.content_rect()
+	left := (w.y + 1) * app.width + w.x
+	right := left + w.w - 1
+	bottom := (w.y + w.h - 1) * app.width + w.x
+	glyphs := [['║', '║', '╚', '═', '╝'], ['│', '│', '└', '─', '┘'],
+		[' ', ' ', ' ', ' ', ' '], ['⡇', '⢸', '⣇', '⣀', '⣸']]
+	for i, style in [WindowBorderStyle.double, .single, .none, .braille] {
+		app.window_border = style
+		app.redraw()
+		assert w.content_rect() == interior
+		assert [left, right, bottom, bottom + 1, bottom + w.w - 1].map(app.screen.cells[it].glyph) == glyphs[i]
+		assert app.screen.cells[bottom].bg == app.theme.bg
+		assert app.screen.cells[w.y * app.width + w.x + 1].glyph == '['
+	}
+	w.hide_bottom_border = true
+	app.redraw()
+	assert app.screen.cells[bottom].glyph == '⡇'
+	assert app.screen.cells[bottom + 1].glyph == ' '
+	w.hide_bottom_border = false
+	app.theme.ascii = true
+	app.redraw()
+	assert app.screen.cells[left].glyph == '|' && app.screen.cells[bottom + 1].glyph == '-'
+
+	app.window_border = .none
+	app.redraw()
+	x, y := w.x + w.w - 1, w.y + 2
+	app.dispatch(Event{kind: .mouse, x: x, y: y, button: .left, pressed: true})
+	app.dispatch(Event{kind: .mouse, x: x + 2, y: y, button: .left, pressed: true, motion: true})
+	app.dispatch(Event{kind: .mouse, x: x + 2, y: y, button: .left})
+	assert w.rect() == Rect{10, 5, 32, 8}
+}
+
 fn test_window_button_layouts_draw_and_click_each_enabled_control() {
 	for macos in [false, true] {
 		for controls in 0 .. 16 {
@@ -449,7 +485,7 @@ fn test_offscreen_windows_keep_the_title_draggable_and_the_menu_usable() {
 			assert app.screen.cells[row..row + app.width].map(it.glyph).join('').ends_with('Windo')
 			window_mouse_click(mut app, app.window_title_layout(w).menu + 1, w.y)
 			assert app.popups.len == 1
-			for _ in 0 .. 3 { app.dispatch(Event{key: int(Key.down)}) }
+			for _ in 0 .. 5 { app.dispatch(Event{key: int(Key.down)}) }
 			app.dispatch(Event{key: int(Key.enter)})
 			assert same_ctl(app.placement, w) && app.placement_resize
 			app.dispatch(Event{key: int(Key.left)})
@@ -461,7 +497,7 @@ fn test_offscreen_windows_keep_the_title_draggable_and_the_menu_usable() {
 
 			window_mouse_click(mut app, app.window_title_layout(w).menu + 1, w.y)
 			assert app.popups.len == 1
-			for _ in 0 .. 2 { app.dispatch(Event{key: int(Key.down)}) }
+			for _ in 0 .. 4 { app.dispatch(Event{key: int(Key.down)}) }
 			app.dispatch(Event{key: int(Key.enter)})
 			assert same_ctl(app.placement, w) && !app.placement_resize
 			for _ in 0 .. 30 {
