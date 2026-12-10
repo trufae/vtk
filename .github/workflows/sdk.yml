@@ -45,6 +45,8 @@ jobs:
       - name: Build the shared library and run link tests
         if: runner.os != 'Windows'
         shell: bash
+        env:
+          VTK_V_SMOKE_SANITIZER: ${{ runner.os == 'Linux' && '-fsanitize=leak' || '' }}
         run: |
           make -C v VFLAGS='-cc cc'
           make test-lib V=./v/v VFLAGS=-prod test-shared

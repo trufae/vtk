@@ -142,13 +142,15 @@ test-lib: test-sdk-api $(VTK_LIBRARY) $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(
 test-shared: test-sdk-api shared apps $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
 	$(V) -cc "$(CC)" -d vtk_shared_desktop test app/programs/start
 	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE)"
-	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)" $(VTK_APP_PLUGINS)
+	$(call vtk_test_env,$(SHARED_DIR)) "$(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE)" $(abspath $(VTK_APP_PLUGINS))
 
 $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE): tests/shared/smoke.c include/vtk.h Makefile
 	$(CC) -std=c99 -Wall -Wextra -Werror -Iinclude "$<" $(call vtk_link_flags,$(@D)) -o "$@"
 
+# The shared library's Boehm collector owns the thread suspension signals.
 $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE): tests/shared/smoke.v include/vtk.h Makefile
-	$(V) -cc "$(CC)" -cflags '-I"$(CURDIR)/include"' -ldflags '$(call vtk_link_flags,$(@D))' -o "$@" "$<"
+	$(V) -cc "$(CC)" -gc none -cflags '-I"$(CURDIR)/include" $(VTK_V_SMOKE_SANITIZER)' \
+	  -ldflags '$(call vtk_link_flags,$(@D)) $(VTK_V_SMOKE_SANITIZER)' -o "$@" "$<"
 
 $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE): $(VTK_LIBRARY)
 $(SHARED_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(SHARED_DIR)/vtk-v-smoke$(VTK_TEST_EXE): $(VTK_SHARED_LIBRARY)
