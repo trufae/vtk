@@ -123,7 +123,7 @@ fn test_clock_migrates_visibility_and_saves_format() ! {
 			app.dispatch(Event{key: int(Key.enter)})
 		})
 		form.kids[0].kids[1].fire()
-		body.kids.last().kids[1].fire()
+		body.kids.last().kids[0].fire()
 		app.close(mut settings)
 	})
 	app.settings_dialog()

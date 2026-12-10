@@ -199,7 +199,7 @@ fn check_desktop_count_settings(mut app App) {
 	assert progress.value == 1 && minus.disabled && !plus.disabled && count.text() == '1'
 	for _ in 0 .. 5 { plus.fire() }
 	assert progress.value == 4 && plus.disabled && !minus.disabled && count.text() == '4'
-	assert app.desktop_count == 1
+	assert app.desktop_count == 4
 	app.redraw()
 	for i in 0 .. 4 {
 		at := progress.y * app.width + progress.x + i * 3
@@ -207,16 +207,14 @@ fn check_desktop_count_settings(mut app App) {
 		assert app.screen.cells[at + 2].glyph == ' '
 	}
 	buttons := body.kids.last().kids
-	buttons[0].fire() // Apply
-	assert app.desktop_count == 4
-	buttons[1].fire() // Save
+	buttons[0].fire() // Save
 	mut loaded := new_app()
 	loaded.settings_file(app.settings_filename())
 	loaded.settings_load() or { panic(err) }
 	assert loaded.desktop_count == 4 && loaded.active_desktop == 1
 	for _ in 0 .. 5 { minus.fire() }
 	assert progress.value == 1 && minus.disabled && !plus.disabled
-	buttons[2].fire() // Reset
+	buttons[1].fire() // Reset
 	assert app.desktop_count == 1 && progress.value == 1 && count.text() == '1'
 	app.close(mut w)
 }

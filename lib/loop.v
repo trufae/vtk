@@ -180,6 +180,7 @@ pub fn (mut app App) layout() {
 		if w.closed { continue }
 		app.keep_window_reachable(mut w, area)
 		if !app.paints_window(w) { continue }
+		w.fit_settings_tabs()
 		w.measure()
 		w.layout(w.rect())
 	}
@@ -215,8 +216,8 @@ fn (mut app App) paint_band(band Rect) {
 	app.screen.restore_clip(Rect{0, 0, app.width, app.height})
 	app.screen.paint_y, app.screen.paint_end = band.y, band.y + band.h
 	defer { app.screen.paint_y, app.screen.paint_end = 0, app.height }
-	app.screen.fill(band, `▒`, app.theme.desk_fg, app.theme.desk_bg)
 	area := app.display_area()
+	app.background.draw(mut app.screen, area, app.theme.desk_fg, app.theme.desk_bg, `▒`)
 	workspace_clip := app.screen.set_clip(area)
 	for i, mut w in app.windows {
 		if !app.paints_window(w) { continue }

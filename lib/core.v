@@ -504,6 +504,7 @@ pub mut:
 	resize_key       Binding = default_resize_key
 mut:
 	windows          []&Ctl
+	background       DesktopBackground
 	active_window    ?&Ctl
 	window_keys      WindowKeys = default_window_keymap()
 	manage_mode      ManageMode

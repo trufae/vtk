@@ -217,23 +217,22 @@ fn check_settings_bar_position(mut app App) {
 	form := select_settings_tab(body, 'Desktop').kids[0]
 	options := form.kids.filter(it.kind == .checkbox && it.text() == 'Window bar at top')
 	assert options.len == 1
+	assert form.kids.filter(it.kind == .checkbox).len == 1
 	option := options[0]
 	buttons := body.kids.last().kids
 	app.set_focus(option)
 	app.dispatch(Event{ key: int(Key.space) })
-	assert !app.bar_top
-	app.set_focus(buttons[0]) // Apply
-	app.dispatch(Event{ key: int(Key.enter) })
+	assert app.bar_top && !app.settings_saved()
 	app.redraw()
 	assert app.bar_top && settings.y >= 1
 	assert app.screen.cells[..7].map(it.glyph).join('') == '[Start]'
-	app.set_focus(buttons[1]) // Save
+	app.set_focus(buttons[0]) // Save
 	app.dispatch(Event{ key: int(Key.enter) })
 	mut loaded := new_app()
 	loaded.settings_file(app.settings_filename())
 	loaded.settings_load() or { panic(err) }
 	assert loaded.bar_top
-	app.set_focus(buttons[2]) // Reset
+	app.set_focus(buttons[1]) // Reset
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert !app.bar_top && option.value == 0 && !app.settings_saved()
 	app.close(mut settings)
@@ -257,15 +256,13 @@ fn check_settings_mouse_cursor_transparency(mut app App) {
 	assert option.value == 0
 	app.set_focus(option)
 	app.dispatch(Event{ key: int(Key.space) })
-	assert !app.mouse_cursor.transparent
-	buttons[0].fire() // Apply
 	assert app.mouse_cursor.enabled && app.mouse_cursor.transparent
-	buttons[1].fire() // Save
+	buttons[0].fire() // Save
 	mut loaded := new_app()
 	loaded.settings_file(app.settings_filename())
 	loaded.settings_load() or { panic(err) }
 	assert loaded.mouse_cursor.enabled && loaded.mouse_cursor.transparent
-	buttons[2].fire() // Reset
+	buttons[1].fire() // Reset
 	assert !app.mouse_cursor.enabled && !app.mouse_cursor.transparent
 	assert option.value == 0 && !app.settings_saved()
 	app.close(mut settings)
@@ -291,19 +288,23 @@ fn check_settings_wheel_lines(mut app App) {
 	mut option := fields.kids.filter(it.kind == .entry && it.row == 2)[0]
 	buttons := body.kids.last().kids
 	assert option.text() == '1'
-	option.set_text('4')
-	buttons[0].fire() // Apply
+	assert option.replace_range(0, 1, '4')
 	assert app.wheel_lines == 4
-	option.set_text('0')
-	buttons[0].fire()
+	assert option.replace_range(0, 1, '0')
 	assert app.wheel_lines == 4
-	option.set_text('4')
-	buttons[1].fire() // Save
+	mut move := fields.kids.filter(it.kind == .entry && it.row == 0)[0]
+	assert move.replace_range(0, move.text().len, 'Ctrl+F5')
+	assert app.move_key == (parse_binding('Ctrl+F5') or { panic(err) })
+	assert move.replace_range(0, move.text().len, app.resize_key.str())
+	assert app.move_key != app.resize_key
+	assert move.replace_range(0, move.text().len, app.move_key.str())
+	assert option.replace_range(0, 1, '4')
+	buttons[0].fire() // Save
 	mut loaded := new_app()
 	loaded.settings_file(app.settings_filename())
 	loaded.settings_load() or { panic(err) }
-	assert loaded.wheel_lines == 4
-	buttons[2].fire() // Reset
+	assert loaded.wheel_lines == 4 && loaded.move_key == app.move_key
+	buttons[1].fire() // Reset
 	assert app.wheel_lines == 1 && option.text() == '1' && !app.settings_saved()
 	app.close(mut settings)
 }
@@ -333,17 +334,14 @@ fn change_settings_window_buttons(mut app App) {
 	if !app.macos_buttons {
 		app.set_focus(option)
 		app.dispatch(Event{ key: int(Key.space) })
-		assert !app.macos_buttons
-		app.set_focus(buttons[0]) // Apply
-		app.dispatch(Event{ key: int(Key.enter) })
 		assert app.macos_buttons
 		app.redraw()
 		at := settings.y * app.width + settings.x + 1
 		assert app.screen.cells[at .. at + 3].map(it.glyph).join('') == '[■]'
-		app.set_focus(buttons[1]) // Save
+		app.set_focus(buttons[0]) // Save
 		app.dispatch(Event{ key: int(Key.enter) })
 	} else {
-		app.set_focus(buttons[2]) // Reset
+		app.set_focus(buttons[1]) // Reset
 		app.dispatch(Event{ key: int(Key.enter) })
 		assert !app.macos_buttons && option.value == 0 && !app.settings_saved()
 	}
@@ -389,7 +387,6 @@ fn change_settings_appearance(mut app App) {
 	body := settings.kids[0]
 	form := select_settings_tab(body, 'Appearance').kids[0]
 	theme := form.kids[1].kids[1]
-	desktop := form.kids[2].kids[1]
 	gradient := form.kids.filter(it.text() == 'Gradient window titles')[0]
 	buttons := body.kids.last().kids
 	app.redraw()
@@ -397,19 +394,20 @@ fn change_settings_appearance(mut app App) {
 	assert theme.value == int(Preset.dark)
 	app.set_focus(gradient)
 	app.dispatch(Event{ key: int(Key.space) })
+	assert app.title_gradient && app.theme.desk_bg == color_rgb(12, 34, 56)
+	assert form.kids.all(it.kind != .box || !it.kids.any(it.text() == 'Desktop background:'))
+	desktop_form := select_settings_tab(body, 'Desktop').kids[0]
+	desktop := desktop_form.kids[1].kids[0]
 	app.after(0, choose_settings_desktop_color)
 	app.set_focus(desktop)
-	app.dispatch(Event{ key: int(Key.enter) })
-	assert !app.title_gradient && app.theme.desk_bg == color_rgb(12, 34, 56)
-	app.set_focus(buttons[0])
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.title_gradient && app.theme.desk_bg == color_rgb(65, 43, 21)
 	assert app.theme.bg == theme_preset(.dark).bg
 	app.redraw()
 	assert app.screen.cells[0].bg == app.theme.desk_bg
-	swatch := form.kids[2].kids[2]
+	swatch := desktop_form.kids[2]
 	assert app.screen.cells[swatch.y * app.width + swatch.x].bg == app.theme.desk_bg
-	app.set_focus(buttons[1])
+	app.set_focus(buttons[0])
 	app.dispatch(Event{ key: int(Key.enter) })
 	app.close(mut settings)
 }
@@ -422,14 +420,10 @@ fn check_saved_settings_appearance_and_reset(mut app App) {
 	gradient := form.kids.filter(it.text() == 'Gradient window titles')[0]
 	buttons := body.kids.last().kids
 	assert theme.value == int(Preset.dark) && gradient.value == 1
-	app.set_focus(buttons[0])
-	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.title_gradient && app.theme.desk_bg == color_rgb(65, 43, 21)
 	app.set_focus(theme)
 	app.dispatch(Event{ key: int(Key.down) })
 	app.dispatch(Event{ key: int(Key.down) })
-	app.dispatch(Event{ key: int(Key.enter) })
-	app.set_focus(buttons[0])
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.theme == theme_preset(.light)
 	app.set_focus(theme)
@@ -437,10 +431,8 @@ fn check_saved_settings_appearance_and_reset(mut app App) {
 	for _ in 0 .. theme.kids.len { app.dispatch(Event{ key: int(Key.down) }) }
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert theme.kids[theme.value].text() == 'wineight' && gradient.value == 1
-	app.set_focus(buttons[0])
-	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.theme == theme_preset(.wineight) && app.title_gradient
-	app.set_focus(buttons[2])
+	app.set_focus(buttons[1])
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.theme == theme_default() && !app.title_gradient && gradient.value == 0
 	assert !app.settings_saved()
@@ -473,6 +465,7 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 		strip := body.kids[0]
 		assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input', 'Bar widgets']
 		app.redraw()
+		assert strip.tab_style == .classic && strip.tab_header_rows() == 2
 		input := strip.kids[2]
 		app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: input.tab_x, y: strip.y })
 		assert strip.value == 2 && strip.kids[0].hidden && !input.hidden
@@ -486,7 +479,7 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 		footer_y := buttons[0].y
 		assert viewport.kind == .scroll && viewport.h > 0 && viewport.h < form.ph
 		assert strip.y + 1 == viewport.y && viewport.y + viewport.h == footer_y && wheel_step.y >= footer_y
-		assert buttons.map(it.text()) == ['Apply', 'Save', 'Reset', 'Close']
+		assert buttons.map(it.text()) == ['Save', 'Reset', 'Close']
 		app.dispatch(Event{ kind: .mouse, button: .wheel_down, pressed: true, x: viewport.x, y: viewport.y })
 		app.redraw()
 		assert viewport.top == 1
@@ -512,7 +505,7 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 	app.settings_dialog()
 }
 
-fn test_settings_bar_widgets_stage_visibility_and_run_owned_configuration() ! {
+fn test_settings_bar_widgets_change_visibility_and_run_owned_configuration() ! {
 	path := os.join_path(os.temp_dir(), 'vtk-widget-panel-${os.getpid()}.ini')
 	defer {
 		os.rm(path) or {}
@@ -540,23 +533,21 @@ fn test_settings_bar_widgets_stage_visibility_and_run_owned_configuration() ! {
 		app.set_focus(form.kids[0].kids[0])
 		app.dispatch(Event{ key: int(Key.space) })
 		assert form.kids[0].kids[0].value == 0
-		assert app.bar_widget_enabled('demo.power') == ?bool(true)
+		assert app.bar_widget_enabled('demo.power') == ?bool(false)
 		app.register_bar_widget('demo.network', label: 'Network', text: 'NET') or { panic(err) }
 		assert form.kids.map(it.kids[0].text()) == ['Power', 'Network']
 		assert form.kids[0].kids[0].value == 0
 		assert form.kids[1].kids.len == 1
-		buttons[0].fire()
-		assert app.bar_widget_enabled('demo.power') == ?bool(false)
 		assert !app.settings_saved()
 		form.kids[0].kids[1].fire()
 		assert app.bar_widgets[app.bar_widget_index('demo.power')].options.text == 'Updated'
-		buttons[1].fire()
+		buttons[0].fire()
 		mut loaded := new_app()
 		loaded.settings_file(app.settings_filename())
 		loaded.settings_load() or { panic(err) }
 		loaded.register_bar_widget('demo.power', label: 'Power') or { panic(err) }
 		assert loaded.bar_widget_enabled('demo.power') == ?bool(false)
-		buttons[2].fire()
+		buttons[1].fire()
 		assert app.bar_widget_enabled('demo.power') == ?bool(true)
 		assert form.kids[0].kids[0].value == 1
 		assert app.unregister_bar_widget('demo.power')

@@ -1,5 +1,6 @@
 module vtk
 
+import json2
 import math { max, min }
 import os
 import strconv
@@ -324,6 +325,7 @@ pub fn (mut app App) settings_load() ! {
 	mut in_section := false
 	mut has_wheel_lines := false
 	mut theme_fields := map[string]bool{}
+	mut background := DesktopBackground{}
 	for line in text.split_into_lines() {
 		trim := line.trim_space()
 		if trim.starts_with('[') {
@@ -351,6 +353,15 @@ pub fn (mut app App) settings_load() ! {
 			'bar_clock' { legacy_clock = value == '1' }
 			'clock_12_hour' { app.clock_12_hour = value == '1' }
 			'desktop_count' { app.set_desktop_count(value.int()) }
+			'desktop_background' {
+				background.kind = match value {
+					'gradient' { .gradient }
+					'picture' { .picture }
+					else { .color }
+				}
+			}
+			'desktop_gradient_end' { background.gradient_end = strconv.atoi(value) or { background.gradient_end } }
+			'desktop_picture' { background.picture_path = json2.decode[string](value) or { '' } }
 			'window_shadow' { app.window_shadow = value == '1' }
 			'dim_inactive' { app.dim_inactive = value == '1' }
 			'title_gradient' { app.title_gradient = value == '1' }
@@ -402,6 +413,10 @@ pub fn (mut app App) settings_load() ! {
 		if desktop_clock_id !in bar_preferences { bar_preferences[desktop_clock_id] = enabled }
 	}
 	app.bar_widget_preferences = bar_preferences
+	if background.picture_path != '' {
+		if picture := load_desktop_picture(background.picture_path) { background.picture = picture }
+	}
+	app.background = background
 	app.update_clock_text(time.now())
 	app.dirty = true
 	app.set_window_keys(shortcuts)!
@@ -431,6 +446,8 @@ pub fn (app &App) settings_save() ! {
 	mut lines := ['move_key = ${app.move_key}', 'resize_key = ${app.resize_key}',
 		'bar_always = ${int(app.bar_always)}', 'bar_top = ${int(app.bar_top)}',
 		'desktop_count = ${app.desktop_count}',
+		'desktop_background = ${app.background.kind}',
+		'desktop_gradient_end = ${app.background.gradient_end}',
 		'clock_12_hour = ${int(app.clock_12_hour)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
 		'mouse_cursor_transparent = ${int(app.mouse_cursor.transparent)}',
@@ -438,6 +455,9 @@ pub fn (app &App) settings_save() ! {
 		'title_gradient = ${int(app.title_gradient)}',
 		'macos_buttons = ${int(app.macos_buttons)}',
 		'vim_mode = ${int(app.vim_mode)}', 'ascii = ${int(app.theme.ascii)}']
+	if app.background.picture_path != '' {
+		lines << 'desktop_picture = ${json2.encode(app.background.picture_path)}'
+	}
 	mut ids := app.bar_widget_preferences.keys()
 	ids.sort()
 	for id in ids {
@@ -461,6 +481,7 @@ pub fn (app &App) settings_save() ! {
 
 pub fn (mut app App) settings_reset() ! {
 	app.theme = theme_default()
+	app.background = DesktopBackground{}
 	app.bar_always = true
 	app.bar_top = false
 	app.clock_12_hour = false
@@ -490,310 +511,4 @@ pub fn (mut app App) settings_reset() ! {
 		}
 	}
 	app.dirty = true
-}
-
-@[heap]
-struct Settings {
-mut:
-	palette      Theme
-	theme        &Ctl @[required]
-	desktop      &Ctl @[required]
-	desktop_preview &Ctl @[required]
-	bar          &Ctl @[required]
-	bar_top      &Ctl @[required]
-	bar_widgets  &Ctl @[required]
-	bar_widget_edits map[string]bool
-	desktops     &Ctl @[required]
-	desktops_minus &Ctl @[required]
-	desktops_plus &Ctl @[required]
-	desktops_label &Ctl @[required]
-	shadow       &Ctl @[required]
-	dim          &Ctl @[required]
-	gradient     &Ctl @[required]
-	macos_buttons &Ctl @[required]
-	mouse_cursor &Ctl @[required]
-	mouse_cursor_transparent &Ctl @[required]
-	wheel_lines  &Ctl @[required]
-	vim          &Ctl @[required]
-	move         &Ctl @[required]
-	resize       &Ctl @[required]
-}
-
-fn (mut s Settings) update_desktop_color() {
-	s.desktop.set_text('#${color_as_rgb(s.palette.desk_bg):06x}...')
-	s.desktop_preview.value = s.palette.desk_bg
-}
-
-fn settings_theme_changed(mut c Ctl, mut app App) {
-	mut s := c.context[Settings]() or { return }
-	preset := Preset.from(clamp(c.value, 0, theme_names.len - 1)) or { return }
-	s.palette = theme_preset(preset)
-	if c.value == int(Preset.wineight) { s.gradient.set_value(1, notify: false) }
-	s.update_desktop_color()
-	app.dirty = true
-}
-
-fn settings_desktop_color(mut c Ctl, mut app App) {
-	mut s := c.context[Settings]() or { return }
-	if rgb := app.color_pick(c.owner_window(), 'Desktop background', color_as_rgb(s.palette.desk_bg)) {
-		s.palette.desk_bg = 0x1000000 | rgb
-		s.update_desktop_color()
-		app.dirty = true
-	}
-}
-
-fn (mut s Settings) update_desktops(count int) {
-	s.desktops.set_value(clamp(count, 1, 4))
-	s.desktops_minus.disabled = s.desktops.value == 1
-	s.desktops_plus.disabled = s.desktops.value == 4
-	s.desktops_label.set_text(s.desktops.value.str())
-}
-
-fn settings_desktops_changed(mut c Ctl, mut _ App) {
-	mut s := c.context[Settings]() or { return }
-	s.update_desktops(s.desktops.value + int(c.data))
-}
-
-fn (mut s Settings) rebuild_bar_widgets(mut app App) {
-	for mut row in s.bar_widgets.children() { app.destroy_ctl(mut row) }
-	if app.bar_widgets.len == 0 {
-		mut empty := label('No desktop bar widgets registered')
-		s.bar_widgets.add(mut empty)
-		return
-	}
-	for i, widget in app.bar_widgets {
-		id := widget.id
-		enabled := s.bar_widget_edits[id] or { app.bar_widget_is_enabled(&app.bar_widgets[i]) }
-		mut row := box(false)
-		mut option := checkbox(widget.options.label, enabled)
-		option.expand = true
-		option.set_context(s)
-		option.changed = fn [id] (mut c Ctl, mut _ App) {
-			mut state := c.context[Settings]() or { return }
-			state.bar_widget_edits[id] = c.value != 0
-		}
-		row.add(mut option)
-		if widget.options.on_configure != none {
-			mut configure := button('Configure...')
-			configure.changed = fn [id] (mut c Ctl, mut app App) {
-				owner := c.owner_window() or { return }
-				at := app.bar_widget_index(id)
-				if at < 0 { return }
-				if run := app.bar_widgets[at].options.on_configure { run(owner, mut app) }
-			}
-			row.add(mut configure)
-		}
-		s.bar_widgets.add(mut row)
-	}
-}
-
-fn (mut app App) refresh_bar_widget_settings() {
-	for w in app.windows {
-		if w.closed { continue }
-		if mut s := w.context[Settings]() { s.rebuild_bar_widgets(mut app) }
-	}
-}
-
-fn settings_apply(mut c Ctl, mut app App) {
-	mut s := c.context[Settings]() or { return }
-	if c.data == 2 {
-		app.settings_reset() or { app.notify(err.msg(), 2500) }
-		s.palette = app.theme
-		s.update_desktop_color()
-		s.theme.set_value(0, notify: false)
-		s.bar.set_value(int(app.bar_always), notify: false)
-		s.bar_top.set_value(int(app.bar_top), notify: false)
-		s.bar_widget_edits = map[string]bool{}
-		s.rebuild_bar_widgets(mut app)
-		s.update_desktops(app.desktop_count)
-		s.shadow.set_value(int(app.window_shadow), notify: false)
-		s.dim.set_value(int(app.dim_inactive), notify: false)
-		s.gradient.set_value(int(app.title_gradient), notify: false)
-		s.macos_buttons.set_value(int(app.macos_buttons), notify: false)
-		s.mouse_cursor.set_value(int(app.mouse_cursor.enabled), notify: false)
-		s.mouse_cursor_transparent.set_value(int(app.mouse_cursor.transparent), notify: false)
-		s.wheel_lines.set_text(app.wheel_lines.str())
-		s.vim.set_value(int(app.vim_mode), notify: false)
-		s.move.set_text(app.move_key.str())
-		s.resize.set_text(app.resize_key.str())
-		return
-	}
-	lines := strconv.atoi(s.wheel_lines.text().trim_space()) or { 0 }
-	if lines < 1 {
-		app.notify('Enter a positive mouse wheel step', 2500)
-		return
-	}
-	move := parse_binding(s.move.text()) or {
-		app.notify(err.msg(), 2500)
-		return
-	}
-	resize := parse_binding(s.resize.text()) or {
-		app.notify(err.msg(), 2500)
-		return
-	}
-	if !app.set_keys(move, resize) {
-		app.notify('Move and Resize shortcuts must differ', 2500)
-		return
-	}
-	app.theme = s.palette
-	app.bar_always = s.bar.value != 0
-	app.bar_top = s.bar_top.value != 0
-	for id, enabled in s.bar_widget_edits { app.set_bar_widget_enabled(id, enabled) }
-	s.bar_widget_edits = map[string]bool{}
-	app.window_shadow = s.shadow.value != 0
-	app.dim_inactive = s.dim.value != 0
-	app.title_gradient = s.gradient.value != 0
-	app.macos_buttons = s.macos_buttons.value != 0
-	app.set_desktop_count(s.desktops.value)
-	app.set_mouse_cursor(MouseCursor{
-		...app.mouse_cursor
-		enabled: s.mouse_cursor.value != 0
-		transparent: s.mouse_cursor_transparent.value != 0
-	})
-	app.wheel_lines = lines
-	app.vim_set(s.vim.value != 0)
-	if c.data == 1 {
-		app.settings_save() or {
-			app.notify(err.msg(), 2500)
-			return
-		}
-	}
-	app.dirty = true
-}
-
-fn add_settings_tab(mut strip Ctl, title string, mut form Ctl) {
-	form.measure()
-	mut viewport := scroll()
-	viewport.min_w = form.pw + int(viewport.scrollbar)
-	viewport.min_h = min(form.ph, 10)
-	viewport.add(mut form)
-	strip.add_tab(title, mut viewport)
-}
-
-pub fn (mut app App) settings_dialog() {
-	mut s := &Settings{
-		palette: app.theme
-		theme: combo()
-		desktop: button('')
-		desktop_preview: canvas(2, 1, draw_color_preview)
-		bar: checkbox('Always show window bar', app.bar_always)
-		bar_top: checkbox('Window bar at top', app.bar_top)
-		bar_widgets: box(true)
-		shadow: checkbox('Window shadows', app.window_shadow)
-		dim: checkbox('Dim inactive windows', app.dim_inactive)
-		gradient: checkbox('Gradient window titles', app.title_gradient)
-		macos_buttons: checkbox('macOS window buttons', app.macos_buttons)
-		mouse_cursor: checkbox('Block mouse cursor', app.mouse_cursor.enabled)
-		mouse_cursor_transparent: checkbox('Transparent block mouse cursor', app.mouse_cursor.transparent)
-		wheel_lines: entry(max(1, app.wheel_lines).str(), 0)
-		vim: checkbox('Vim mode', app.vim_mode)
-		move: entry(app.move_key.str(), 0)
-		resize: entry(app.resize_key.str(), 0)
-		desktops_minus: button('-')
-		desktops: progress()
-		desktops_plus: button('+')
-		desktops_label: label('')
-	}
-	mut appearance := box(true)
-	mut desktop := box(true)
-	mut input := box(true)
-	mut spacer := label('')
-	appearance.add(mut spacer)
-	s.theme.text_align = .center
-	for name in theme_names {
-		s.theme.add_item(name)
-	}
-	s.theme.set_value(0)
-	for i in 0 .. theme_names.len {
-		preset := theme_preset(Preset.from(i) or { continue })
-		if Theme{ ...app.theme, desk_bg: preset.desk_bg } == preset { s.theme.set_value(i) }
-	}
-	s.theme.set_context(s)
-	s.theme.changed = settings_theme_changed
-	mut theme_row := box(false)
-	mut theme_label := label('Theme:')
-	theme_row.add(mut theme_label)
-	s.theme.expand = true
-	theme_row.add(mut s.theme)
-	appearance.add(mut theme_row)
-	mut desktop_row := box(false)
-	mut desktop_label := label('Desktop background:')
-	desktop_row.add(mut desktop_label)
-	s.desktop.set_context(s)
-	s.desktop.changed = settings_desktop_color
-	desktop_row.add(mut s.desktop)
-	desktop_row.add(mut s.desktop_preview)
-	s.update_desktop_color()
-	appearance.add(mut desktop_row)
-	s.move.expand = false
-	s.move.col = 1
-	s.resize.expand = false
-	s.resize.col = 1
-	s.resize.row = 1
-	s.wheel_lines.col = 1
-	s.wheel_lines.row = 2
-	appearance.add(mut s.shadow)
-	appearance.add(mut s.dim)
-	appearance.add(mut s.gradient)
-	appearance.add(mut s.macos_buttons)
-	desktop.add(mut s.bar)
-	desktop.add(mut s.bar_top)
-	input.add(mut s.mouse_cursor)
-	input.add(mut s.mouse_cursor_transparent)
-	input.add(mut s.vim)
-	mut desktop_count_row := box(false)
-	mut desktop_count_label := label('Virtual desktops:')
-	s.desktops_minus.set_context(s)
-	s.desktops_minus.data = -1
-	s.desktops_minus.changed = settings_desktops_changed
-	s.desktops.blocky = true
-	s.desktops.high = 4
-	s.desktops.expand = false
-	s.desktops_plus.set_context(s)
-	s.desktops_plus.data = 1
-	s.desktops_plus.changed = settings_desktops_changed
-	s.update_desktops(app.desktop_count)
-	desktop_count_row.add(mut desktop_count_label)
-	desktop_count_row.add(mut s.desktops_minus)
-	desktop_count_row.add(mut s.desktops)
-	desktop_count_row.add(mut s.desktops_plus)
-	desktop_count_row.add(mut s.desktops_label)
-	desktop.add(mut desktop_count_row)
-	mut fields := grid()
-	mut move_label := label('Move shortcut')
-	fields.add(mut move_label)
-	fields.add(mut s.move)
-	mut resize_label := label('Resize shortcut')
-	resize_label.row = 1
-	fields.add(mut resize_label)
-	fields.add(mut s.resize)
-	mut wheel_label := label('Mouse wheel step')
-	wheel_label.row = 2
-	fields.add(mut wheel_label)
-	fields.add(mut s.wheel_lines)
-	input.add(mut fields)
-	mut strip := tabs()
-	strip.set_tab_style(.button)
-	add_settings_tab(mut strip, 'Appearance', mut appearance)
-	add_settings_tab(mut strip, 'Desktop', mut desktop)
-	add_settings_tab(mut strip, 'Input', mut input)
-	s.rebuild_bar_widgets(mut app)
-	add_settings_tab(mut strip, 'Bar widgets', mut s.bar_widgets)
-	mut body := box(true)
-	body.add(mut strip)
-	mut row := button_bar()
-	for i, text in ['Apply', 'Save', 'Reset'] {
-		mut b := button(text)
-		b.data = i
-		b.set_context(s)
-		b.changed = settings_apply
-		row.add(mut b)
-	}
-	mut close := dialog_button('Close', false)
-	row.add(mut close)
-	body.add(mut row)
-	mut w := app.dialog('Settings', mut body)
-	w.set_context(s)
-	app.modal_for(mut w, none, scope: .screen)
-	app.destroy_ctl(mut w)
 }

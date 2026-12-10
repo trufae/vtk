@@ -206,20 +206,22 @@ enabled. Use `app.settings_load()!`, `app.settings_save()!`, or
 By default, the `[Start]` bar uses the bottom line. **Window bar at top**,
 `app.bar_top`, or `bar_top = 1` in the INI file places it on the first line
 and opens its menus downward.
-Settings include a desktop background color picker with live color swatches and
-optional window title gradients. Active and inactive titles have separate gradient
-colors. **Apply** previews changes and **Save** keeps them for future sessions.
+Under **Desktop**, choose a solid color, a vertical gradient with two colors,
+or a PNG or JPEG picture. The picture keeps its proportions and uses the
+desktop color around the edges. Settings take effect immediately, **Save**
+keeps them for future sessions, and **Reset** restores the defaults.
+Under **Appearance**, **Gradient window titles** uses separate gradient colors
+for active and inactive titles.
 **macOS window buttons** places Close, the window menu (`[=]`), and Minimize
 on the left, in that order. Set `app.macos_buttons` or
-`macos_buttons = 1` in the INI file for the same layout. **Reset** restores
-the defaults.
+`macos_buttons = 1` in the INI file for the same layout.
 
 **Mouse wheel step** defaults to one row, or one column for horizontal
 scrolling. VTK groups identical reports that arrive within 10 ms into a
 single step. Change the step in **Start > Settings**, with `app.wheel_lines`
 in code, or with `wheel_lines` in the `[vtk]` section of `~/vtk.ini`.
 
-Settings persist theme colors, the bar position, visibility and clock,
+Settings persist theme colors, the desktop background, the bar position and clock,
 shadows, inactive dimming, mouse cursor options, Vim mode, and move/resize
 bindings. Theme presets are Borland, Light Borland, Dark, Light, Teal, Modern,
 Serial and `wineight`. Selecting `wineight` enables title gradients and uses a
@@ -244,7 +246,7 @@ window buttons, and remembered focus.
 
 In **Start > Settings**, **Virtual desktops** has **-** and **+** buttons around a
 block-style progress bar and a numeric count. It allows 1 through 4 desktops.
-**Apply** changes the count, **Save** also persists it in `vtk.ini`, and **Reset**
+The count changes immediately. **Save** keeps it in `vtk.ini`, and **Reset**
 returns to one. Reducing the count moves windows from removed desktops to the
 last remaining desktop.
 
@@ -316,8 +318,8 @@ preference for a registered widget. `settings_save()` persists preferences
 even when the widget is later unregistered. `app.fini()` clears registrations.
 
 Open **Start → Settings → Bar widgets** to change which widgets are enabled.
-Apply changes the desktop, Save keeps the choices across sessions, and Reset
-restores each widget's default. Use `default_disabled: true` to opt in to a
+Changes take effect immediately. **Save** keeps the choices across sessions,
+and **Reset** restores each widget's default. Use `default_disabled: true` to opt in to a
 widget. A widget with an `on_configure` callback also gets a **Configure...**
 button, including while disabled. The callback receives the Settings window
 as its dialog owner. Widget code manages its own configuration and saves any
