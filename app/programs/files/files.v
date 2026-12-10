@@ -80,11 +80,6 @@ fn pane_from(c &vtk.Ctl) ?&Pane {
 	return c.context[Pane]()
 }
 
-// files_window identifies the windows Files created.
-fn files_window(w &vtk.Ctl) bool {
-	return w.kind == .window && pane_from(w) != none
-}
-
 // ---------------------------------------------------------------------------
 // Pane state
 // ---------------------------------------------------------------------------
@@ -311,16 +306,18 @@ fn (mut p Pane) press(e vtk.Event, mut app vtk.App) {
 fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut p := pane_from(c) or { return false }
 	if e.button in [.wheel_up, .wheel_down, .wheel_left, .wheel_right] { return false }
-	if e.pressed && !e.motion && e.button == .left {
-		if p.shared.drag.active {
-			cancel_drag(mut app, mut p)
+	if !c.has_mouse_capture() {
+		p.pressing = false
+		p.marquee = none
+		cancel_drag(mut app, mut p)
+		if e.pressed && !e.motion && e.button == .left {
+			p.press(e, mut app)
 			return true
 		}
-		p.press(e, mut app)
-		return true
+		return false
 	}
 	if p.shared.drag.active {
-		if !e.pressed && !e.motion && e.button == .left {
+		if !e.pressed && !e.motion && e.button in [.left, .none] {
 			finish_drag(mut app, mut p, e)
 		} else {
 			update_drag(mut app, mut p, e)
@@ -842,7 +839,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 // between windows opened from the desktop menu as well.
 fn shared_for(mut app vtk.App) &Shared {
 	for w in app.window_list() {
-		if w.is_closed() || !files_window(w) { continue }
+		if w.is_closed() { continue }
 		if p := pane_from(w) { return p.shared }
 	}
 	return &Shared{ app: app, favorites_path: vtk.file_favorites_path() }

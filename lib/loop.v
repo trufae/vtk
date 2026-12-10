@@ -276,7 +276,11 @@ pub fn (mut app App) dispatch(e Event) {
 			app.set_manage_mode(.off)
 			app.clear_mouse()
 			if c := app.drag {
-				if c.mouse_capture { c.invalidate_paint() }
+				if app.overlay != none {
+					app.invalidate_area(Rect{0, 0, app.width, app.height})
+				} else if c.mouse_capture {
+					c.invalidate_paint()
+				}
 			}
 			app.drag = none
 			app.scroll_drag = none

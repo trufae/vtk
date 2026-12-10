@@ -40,6 +40,9 @@ pub fn (app &App) mouse_position() (int, int) { return app.mouse_x, app.mouse_y 
 // bubble to its parents. Keyboard focus and mouse capture are independent.
 pub fn (app &App) hovered_ctl() ?&Ctl { return app.hover }
 
+// mouse_capture_ctl returns the control that owns the current mouse drag.
+pub fn (app &App) mouse_capture_ctl() ?&Ctl { return app.drag }
+
 // has_mouse_capture reports whether the control owns the current mouse drag.
 pub fn (c &Ctl) has_mouse_capture() bool {
 	app := c.root().app or { return false }

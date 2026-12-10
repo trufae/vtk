@@ -46,18 +46,16 @@ fn (d &Drag) invalidate_ghost(mut app vtk.App) {
 	app.invalidate_area(vtk.Rect{0, d.ghost_top(height) - 1, 1, 5})
 }
 
+fn active_drag(app &vtk.App) ?Drag {
+	c := app.mouse_capture_ctl() or { return none }
+	p := pane_from(c) or { return none }
+	drag := p.shared.drag
+	if drag.active && c == p.canvas && drag.origin == p.id { return drag }
+	return none
+}
+
 fn draw_overlay(mut app vtk.App, mut s vtk.Screen) {
-	mut shared := ?&Shared(none)
-	for w in app.window_list() {
-		if !files_window(w) { continue }
-		if p := pane_from(w) {
-			shared = p.shared
-			break
-		}
-	}
-	sh := shared or { return }
-	drag := sh.drag
-	if !drag.active { return }
+	drag := active_drag(app) or { return }
 	t := app.theme
 	width, height := app.size()
 	label := drag_label(drag, s.ascii)

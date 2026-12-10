@@ -227,6 +227,40 @@ fn test_files_drop_targets_follow_the_visible_workspace() ! {
 	assert pane_under(app, x, y) == none
 }
 
+fn test_files_drag_preview_clears_when_mouse_capture_ends() ! {
+	root := util.temp_dir(pattern: 'vtk-files-drag-focus-')!
+	defer { os.rmdir_all(root) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	pane.entries = [Entry{name: 'first', path: 'first'}, Entry{name: 'second', path: 'second'}]
+	app.redraw()
+	area := pane.canvas.content_rect()
+	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + 1,
+		y: area.y + header_rows}
+	app.dispatch(press)
+	app.dispatch(vtk.Event{...press, x: 0, y: 0, motion: true})
+	app.step(0)
+	assert pane.canvas.has_mouse_capture()
+	assert app.snapshot().contains('drop on a folder')
+
+	app.dispatch(vtk.Event{kind: .focus_out})
+	app.step(0)
+	assert !pane.canvas.has_mouse_capture()
+	assert !app.snapshot().contains('drop on a folder')
+	app.dispatch(vtk.Event{kind: .focus_in})
+	field := pane.path_field.content_rect()
+	entry_press := vtk.Event{...press, x: field.x + 1, y: field.y}
+	app.dispatch(entry_press)
+	app.step(0)
+	assert pane.path_field.has_mouse_capture()
+	assert !app.snapshot().contains('drop on a folder')
+	app.dispatch(vtk.Event{...entry_press, pressed: false})
+	app.dispatch(vtk.Event{...press, y: press.y + 1})
+	assert pane.selected.len == 1 && 'second' in pane.selected
+	assert !pane.shared.drag.active
+}
+
 fn test_favorites_menu_saves_manages_and_updates_open_windows() ! {
 	root := util.temp_dir(pattern: 'vtk-files-favorites-')!
 	defer { os.rmdir_all(root) or {} }
