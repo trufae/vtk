@@ -68,12 +68,117 @@ fn (c &Ctl) tab_add_rect() Rect {
 	return Rect{x, c.tab_label_y(), min(max(0, c.tab_add_width() - 1), max(0, c.x + c.w - x)), min(1, strip.h)}
 }
 
+fn (c &Ctl) tab_viewport() Rect {
+	strip := c.tab_strip_rect()
+	return if c.tab_scroll_limit > 0 { tab_scrolling_viewport(strip) } else { strip }
+}
+
+fn tab_scrolling_viewport(strip Rect) Rect {
+	// Keep a gap beside each arrow when there is room for it.
+	margin := if strip.w >= 9 { 2 } else { 1 }
+	return strip.inset(Insets{left: margin, right: margin})
+}
+
+fn (c &Ctl) tab_scroll_arrow(direction int) Rect {
+	if c.tab_scroll_limit == 0 { return Rect{} }
+	strip := c.tab_strip_rect()
+	x := if direction < 0 { strip.x } else { strip.x + strip.w - 1 }
+	return Rect{x, c.tab_label_y(), 1, 1}
+}
+
 fn (c &Ctl) tab_page_insets() Insets {
 	border := int(!c.tab_headers_only && c.tab_style == .classic)
 	if c.tab_placement == .bottom {
 		return Insets{left: border, right: border, top: border, bottom: c.tab_header_rows()}
 	}
 	return Insets{left: border, right: border, top: c.tab_header_rows(), bottom: border}
+}
+
+fn (mut c Ctl) layout_tabs() {
+	if c.kids.len > 0 { c.value = clamp(c.value, 0, c.kids.len - 1) }
+	strip := c.tab_strip_rect()
+	c.tab_scroll_limit = 0
+	if c.kids.len > 0 && strip.h > 0 && c.tab_style != .combo {
+		c.layout_tab_headers(strip)
+	} else {
+		c.tab_scroll = 0
+		c.scroll_hold = false
+	}
+	for i, mut page in c.kids {
+		page.hidden = i != c.value
+		if !page.hidden { page.layout(c.content_rect().inset(c.tab_page_insets())) }
+	}
+}
+
+fn (mut c Ctl) layout_tab_headers(strip Rect) {
+	mut width := 0
+	for mut page in c.kids {
+		page.tab_w = min(text_width(page.text()) + 4, max(0, strip.w - 1))
+		width += page.tab_w + 1
+	}
+	// Reserve the arrows only if a header and its leading space still fit.
+	scrollable := width > strip.w && strip.w >= 7
+	view := if scrollable { tab_scrolling_viewport(strip) } else { strip }
+	mut x := view.x + 1
+	for mut page in c.kids {
+		page.tab_x = x
+		page.tab_w = min(page.tab_w, max(0, view.w - 1))
+		x += page.tab_w + 1
+	}
+	if scrollable { c.tab_scroll_limit = x - 1 - (view.x + view.w) }
+	if c.tab_scroll_limit == 0 { c.scroll_hold = false }
+	selected := c.kids[c.value]
+	c.tab_scroll = if c.scroll_hold {
+		clamp(c.tab_scroll, 0, c.tab_scroll_limit)
+	} else {
+		max(0, selected.tab_x + selected.tab_w - (view.x + view.w))
+	}
+	c.shift_tab_headers(-c.tab_scroll)
+}
+
+fn (mut c Ctl) shift_tab_headers(delta int) {
+	for mut page in c.kids { page.tab_x += delta }
+}
+
+fn (c &Ctl) tab_header_visible(page &Ctl, view Rect) bool {
+	return page.tab_w >= 4 && (c.tab_scroll_limit == 0
+		|| (page.tab_x >= view.x && page.tab_x + page.tab_w <= view.x + view.w))
+}
+
+fn (mut c Ctl) click_tab_scroll_arrow(x int, y int) bool {
+	if c.tab_scroll_limit == 0 { return false }
+	if c.tab_scroll_arrow(-1).contains(x, y) {
+		c.scroll_tab_headers(-1)
+	} else if c.tab_scroll_arrow(1).contains(x, y) {
+		c.scroll_tab_headers(1)
+	} else {
+		return false
+	}
+	return true
+}
+
+fn (mut c Ctl) scroll_tab_headers(direction int) {
+	view := c.tab_viewport()
+	mut next := if direction < 0 { 0 } else { c.tab_scroll_limit }
+	if direction < 0 {
+		for page in c.kids {
+			if page.tab_x >= view.x { break }
+			next = c.tab_scroll + page.tab_x - view.x
+		}
+	} else {
+		right := view.x + view.w
+		for page in c.kids {
+			if page.tab_x + page.tab_w <= right { continue }
+			next = c.tab_scroll + page.tab_x + page.tab_w - right
+			break
+		}
+	}
+	next = clamp(next, 0, c.tab_scroll_limit)
+	if next == c.tab_scroll { return }
+	c.shift_tab_headers(c.tab_scroll - next)
+	c.tab_scroll = next
+	c.scroll_hold = true
+	c.invalidate_paint()
 }
 
 fn (c &Ctl) first_tab_strip() ?&Ctl {
@@ -103,10 +208,12 @@ fn (mut strip Ctl) select_tab(index int) bool {
 	if strip.destroyed { return false }
 	selected := if strip.kids.len > 0 { clamp(index, 0, strip.kids.len - 1) } else { index }
 	changed := strip.value != selected
+	previous_scroll := strip.tab_scroll
 	strip.value = selected
 	strip.scroll_hold = false
 	if strip.kids.len == 0 { return changed }
 	strip.layout(strip.rect())
+	if !changed && strip.tab_scroll != previous_scroll { strip.invalidate_paint() }
 	if mut app := strip.root().app {
 		if focus := app.focus {
 			if strip.contains_ctl(focus) && !focus.visible() {
@@ -126,7 +233,11 @@ fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 		if c.tab_style == .combo {
 			app.draw_combo_field(c, strip, strip, app.hovers(c, strip))
 		} else {
-			app.draw_tab_strip(c, strip, fg, bg)
+			app.draw_tab_strip(c, c.tab_viewport(), fg, bg)
+			if c.tab_scroll_limit > 0 {
+				app.draw_tab_scroll_arrow(c, -1, bg)
+				app.draw_tab_scroll_arrow(c, 1, bg)
+			}
 		}
 		if c.tab_add != none {
 			area := c.tab_add_rect()
@@ -139,6 +250,16 @@ fn (mut app App) draw_tabs(mut c Ctl, fg int, bg int) {
 	for mut page in c.kids {
 		if !page.hidden { app.draw_ctl(mut page) }
 	}
+}
+
+fn (mut app App) draw_tab_scroll_arrow(c &Ctl, direction int, bg int) {
+	area := c.tab_scroll_arrow(direction)
+	t := app.theme
+	available := if direction < 0 { c.tab_scroll > 0 } else { c.tab_scroll < c.tab_scroll_limit }
+	active := available && !c.disabled
+	fg := if active { t.accent } else { t.dim }
+	glyph := if direction < 0 { `‹` } else { `›` }
+	app.screen.put(area.x, area.y, glyph, fg, hover_background(bg, fg, active && app.hovers(c, area)), 0)
 }
 
 fn (mut app App) draw_tab_strip(c &Ctl, strip Rect, fg int, bg int) {
@@ -156,7 +277,7 @@ fn (mut app App) draw_tab_strip(c &Ctl, strip Rect, fg int, bg int) {
 	dragging := c.reorderable && app.drag != none && app.drag.kind == .tabpage
 		&& same_ctl(app.drag.parent, c) && c.kids.index(app.drag) == c.value
 	for i, page in c.kids {
-		if dragging && same_ctl(app.drag, page) { continue }
+		if !c.tab_header_visible(page, strip) || (dragging && same_ctl(app.drag, page)) { continue }
 		app.draw_tab_header(c, page, page.tab_x, i == c.value, fg, bg)
 	}
 	// Paint the grabbed header last, following the pointer at its grab offset.
@@ -202,7 +323,7 @@ fn (mut app App) draw_tab_header(c &Ctl, page &Ctl, x int, selected bool, fg int
 }
 
 fn (mut c Ctl) drag_tab(page &Ctl, e Event) {
-	strip := c.tab_strip_rect()
+	strip := c.tab_viewport()
 	if !strip.contains(e.x, e.y) { return }
 	from := c.kids.index(page)
 	if from < 0 || from != c.value { return }

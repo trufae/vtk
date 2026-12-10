@@ -186,6 +186,8 @@ mut:
 	ph            int
 	tab_x         int
 	tab_w         int
+	tab_scroll    int
+	tab_scroll_limit int
 	tab_style     TabStyle
 	tab_placement TabPlacement
 	tab_add       ?Callback

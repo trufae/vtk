@@ -239,14 +239,17 @@ fn (mut c Ctl) measure_scroll_box(width int) {
 
 fn (mut c Ctl) layout(r Rect) {
 	c.layout_bounds(r)
+	if c.kind == .tabs {
+		c.layout_tabs()
+		return
+	}
 	if mut term := c.term {
 		area := c.terminal_rect()
 		if area.w > 0 && area.h > 0 { term.resize(area.w, area.h) }
 		return
 	}
 	mut kids := c.content_kids()
-	// Removing the active tab can leave only hidden pages until layout selects one.
-	if kids.len == 0 && c.kind != .window && (c.kind != .tabs || c.kids.len == 0) { return }
+	if kids.len == 0 && c.kind != .window { return }
 	match c.kind {
 		.window {
 			if !c.is_fullscreen() {
@@ -368,32 +371,10 @@ fn (mut c Ctl) layout(r Rect) {
 			}
 			c.ph = padded_extent(y - c.y + rowh, c.padding.top, c.padding.bottom)
 		}
-		.group, .tabs, .tabpage {
-			if c.kind == .tabs {
-				c.value = clamp(c.value, 0, c.kids.len - 1)
-				mut selected := c.kids[c.value]
-				insets := c.tab_page_insets()
-				strip := c.tab_strip_rect()
-				separate_headers := strip.h > 0 && c.tab_style != .combo
-				mut x := strip.x + 1
-				for i, mut page in c.kids {
-					page.hidden = i != c.value
-					if !separate_headers { continue }
-					page.tab_x = x
-					page.tab_w = min(text_width(page.text()) + 4, max(0, strip.w - 1))
-					x += page.tab_w + 1
-				}
-				if separate_headers {
-					// Keep the selected header visible when the strip is wider than the pane.
-					offset := max(0, selected.tab_x + selected.tab_w - (strip.x + strip.w))
-					for mut page in c.kids { page.tab_x -= offset }
-				}
-				selected.layout(c.content_rect().inset(insets))
-			} else {
-				padding := if c.kind == .group { 1 } else { 0 }
-				for mut child in kids {
-					child.layout(Rect{c.x + padding, c.y + padding, c.w - 2 * padding, c.h - 2 * padding})
-				}
+		.group, .tabpage {
+			padding := if c.kind == .group { 1 } else { 0 }
+			for mut child in kids {
+				child.layout(Rect{c.x + padding, c.y + padding, c.w - 2 * padding, c.h - 2 * padding})
 			}
 		}
 		.scroll {

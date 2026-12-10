@@ -954,6 +954,7 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if e.button != .left || !e.pressed || e.motion { return }
+	if c.kind == .tabs && c.click_tab_scroll_arrow(e.x, e.y) { return }
 	app.set_focus(c)
 	if c.scrollbar && e.x == c.x + c.w - 1 {
 		total, view := c.scroll_dimensions()
@@ -996,14 +997,14 @@ fn (mut app App) mouse(e Event) {
 			if add := c.tab_add {
 				if c.tab_add_rect().contains(e.x, e.y) { add(mut c, mut app); return }
 			}
-			headers := c.tab_strip_rect()
+			headers := c.tab_viewport()
 			if !headers.contains(e.x, e.y) { return }
 			if c.tab_style == .combo {
 				app.open_menu(c, headers.x, headers.y + 1)
 				return
 			}
 			for i, page in c.kids {
-				if page.tab_w >= 4 && e.x >= page.tab_x && e.x < page.tab_x + page.tab_w {
+				if c.tab_header_visible(page, headers) && e.x >= page.tab_x && e.x < page.tab_x + page.tab_w {
 					c.select_tab(i)
 					if c.reorderable {
 						app.drag = page

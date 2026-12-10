@@ -236,6 +236,104 @@ fn test_tab_mouse_targets_include_both_header_rows_and_exclude_the_page_frame() 
 	assert pages.value == 1 && pages.kids[1].visible()
 }
 
+fn test_overflow_arrows_reveal_headers_without_changing_the_active_page() {
+	for style in [TabStyle.classic, .button] {
+		mut app := new_app()
+		defer { app.fini() }
+		app.desktop = false
+		mut w := app.window('Tabs', 34, 10)
+		mut pages := tabs()
+		pages.set_tab_style(style)
+		if style == .button { pages.set_tab_placement(.bottom) }
+		pages.set_tab_add(fn (mut tabs Ctl, mut _ App) { tabs.data++ })
+		probe := &TabReorderProbe{}
+		pages.set_context(probe)
+		pages.changed = tabs_changed
+		mut input := entry('Draft', 0)
+		first := pages.add_tab('First', mut input)
+		for title in ['Second tab', 'Third channel', 'Fourth', 'Last'] {
+			mut content := label('Page: ${title}')
+			pages.add_tab(title, mut content)
+		}
+		w.add(mut pages)
+		app.set_focus(input)
+		app.redraw()
+		left, right := pages.tab_scroll_arrow(-1), pages.tab_scroll_arrow(1)
+		view := pages.tab_viewport()
+		y := pages.tab_label_y()
+		last := pages.kids.last()
+		assert left.x < view.x && right.x < pages.tab_add_rect().x
+		assert app.screen.cells[y * app.width + left.x].glyph == '‹'
+		assert app.screen.cells[y * app.width + right.x].glyph == '›'
+		assert last.tab_x >= right.x
+		for _ in pages.kids {
+			tabs_mouse_click(mut app, right.x, y)
+			app.step(0)
+			assert pages.value == 0 && first.visible() && input.has_focus()
+			assert probe.changes == 0
+		}
+		app.redraw()
+		assert last.tab_x >= view.x && last.tab_x + last.tab_w == view.x + view.w
+		assert app.snapshot().split('\n')[y].contains('Last')
+		tabs_mouse_click(mut app, last.tab_x + 2, y)
+		assert pages.value == 4 && last.visible() && probe.changes == 1
+		for _ in 0 .. pages.kids.len + 1 {
+			tabs_mouse_click(mut app, left.x, y)
+		}
+		app.step(0)
+		assert pages.value == 4 && probe.changes == 1 && first.tab_x == view.x + 1
+		assert app.snapshot().split('\n')[y].contains('First')
+		app.dispatch(Event{key: int(Key.end)})
+		app.step(0)
+		assert app.snapshot().split('\n')[y].contains('Last') && probe.changes == 1
+		add := pages.tab_add_rect()
+		tabs_mouse_click(mut app, add.x + 1, add.y)
+		assert pages.data == 1 && pages.value == 4
+		w.w = 78
+		app.redraw()
+		row := app.snapshot().split('\n')[pages.tab_label_y()]
+		assert row.contains('First') && row.contains('Last')
+		assert !row.contains('‹') && !row.contains('›')
+	}
+}
+
+fn test_overflow_draws_complete_headers_and_uses_the_strip_background() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.desktop = false
+	app.theme = theme_preset(.ansi)
+	app.theme.ascii = true
+	mut w := app.window('Settings', 50, 10)
+	mut pages := tabs()
+	for title in ['Appearance', 'Desktop', 'Input', 'Bar widgets'] {
+		mut content := label('Page: ${title}')
+		pages.add_tab(title, mut content)
+	}
+	w.add(mut pages)
+	pages.set_value(1, notify: false)
+	app.redraw()
+	left, right := pages.tab_scroll_arrow(-1), pages.tab_scroll_arrow(1)
+	tabs_mouse_click(mut app, right.x, right.y)
+	app.redraw()
+	view := pages.tab_viewport()
+	first := pages.kids[0]
+	assert first.tab_x < view.x && first.tab_x + first.tab_w > view.x
+	row := app.snapshot().split('\n')[left.y]
+	assert row.contains('Desktop') && row.contains('Input') && row.contains('Bar widgets')
+	assert !row.contains('ance')
+	start := left.y * app.width
+	assert app.screen.cells[start + left.x].glyph == '<'
+	assert app.screen.cells[start + left.x].fg == app.theme.accent
+	assert app.screen.cells[start + left.x].bg == app.theme.bg
+	assert app.screen.cells[start + right.x].glyph == '>'
+	assert app.screen.cells[start + right.x].fg == app.theme.dim
+	assert app.screen.cells[start + right.x].bg == app.theme.bg
+	assert app.screen.cells[start + left.x + 1].glyph == ' '
+	assert app.screen.cells[start + right.x - 1].glyph == ' '
+	tabs_mouse_click(mut app, view.x, view.y)
+	assert pages.value == 1
+}
+
 fn test_programmatic_tab_selection_repairs_focus_before_notification() {
 	for focusable in [false, true] {
 		mut app := new_app()
@@ -296,7 +394,8 @@ fn test_control_number_selects_tabs_from_page_content_or_elsewhere_in_the_window
 	assert inside.text() == '9' && pages.value == 0 && probe.changes == 0
 	app.dispatch(input.feed('\x1b[57;5u')[0])
 	assert pages.value == 8 && probe.changes == 1 && pages.kids[8].visible()
-	assert pages.kids[8].tab_x + pages.kids[8].tab_w == pages.x + pages.w - 1
+	view := pages.tab_viewport()
+	assert pages.kids[8].tab_x + pages.kids[8].tab_w == view.x + view.w
 	assert same_ctl(app.focus, pages)
 	app.set_focus(outside)
 	app.dispatch(input.feed('\x1b[27;5;49~')[0])
@@ -549,17 +648,18 @@ fn test_tab_drag_at_clipped_edges_reaches_tabs_beyond_a_narrow_strip() {
 	w.add(mut pages)
 	app.redraw()
 	first := pages.kids[0]
+	view := pages.tab_viewport()
 	x, y := first.tab_x + 2, pages.y
 	app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true })
 	for expected in [1, 2] {
-		app.dispatch(Event{ kind: .mouse, x: pages.x + pages.w - 3, y: y, button: .left, pressed: true, motion: true })
-		app.dispatch(Event{ kind: .mouse, x: pages.x + pages.w - 2, y: y, button: .left, pressed: true, motion: true })
+		app.dispatch(Event{ kind: .mouse, x: view.x + view.w - 2, y: y, button: .left, pressed: true, motion: true })
+		app.dispatch(Event{ kind: .mouse, x: view.x + view.w - 1, y: y, button: .left, pressed: true, motion: true })
 		app.redraw()
 		assert pages.value == expected && pages.kids[expected] == first
 	}
 	for expected in [1, 0] {
-		app.dispatch(Event{ kind: .mouse, x: pages.x + 2, y: y, button: .left, pressed: true, motion: true })
-		app.dispatch(Event{ kind: .mouse, x: pages.x + 1, y: y, button: .left, pressed: true, motion: true })
+		app.dispatch(Event{ kind: .mouse, x: view.x + 1, y: y, button: .left, pressed: true, motion: true })
+		app.dispatch(Event{ kind: .mouse, x: view.x, y: y, button: .left, pressed: true, motion: true })
 		app.redraw()
 		assert pages.value == expected && pages.kids[expected] == first
 	}
