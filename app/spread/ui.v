@@ -502,6 +502,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 		grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return }
 	}
 	match action {
+		.about { return } // The dialog opens before worksheet edits are committed.
 		.new_book, .demo {
 			if !view.may_replace_workbook(mut app) { return }
 			view.replace_book(if action == .demo { demo_book() } else { blank_book() }, mut app)
