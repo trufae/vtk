@@ -68,6 +68,16 @@ fn click(mut app vtk.App, control &vtk.Ctl, column int, row int) {
 	app.dispatch(event)
 }
 
+fn answer_close(mut app vtk.App, window &vtk.Ctl, accept bool) {
+	app.after(0, fn [window, accept] (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing IRC close dialog') }
+		assert dialog.text() == 'Close IRC' && dialog.get_modal_owner() == ?&vtk.Ctl(window)
+		assert dialog.children()[0].children()[0].text() == 'Disconnect and close the IRC window?'
+		if accept { app.dispatch(vtk.Event{ key: int(vtk.Key.tab) }) }
+		app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
+	})
+}
+
 fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
 	mut listener := net.listen_tcp(.ip, '127.0.0.1:0')!
 	defer { listener.close() or {} }
@@ -137,9 +147,13 @@ fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
 	wait_for_text(mut app, server, 'PART #CHAT')!
 	assert tabs.children().map(it.text()) == ['Server', 'Alicia']
 	assert tabs.children()[1].children()[0].text().contains('<Alicia> Private message')
+	answer_close(mut app, window, false)
+	assert !app.close(mut window) && !window.is_closed()
+	assert input.has_focus()
 	input.set_text('/nick NewGuest')
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	wait_for_text(mut app, window, 'NewGuest@127.0.0.1 - IRC')!
+	answer_close(mut app, window, true)
 	assert app.close(mut window)
 	assert window.text() == 'IRC'
 	peer.wait()!

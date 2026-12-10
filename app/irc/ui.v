@@ -100,6 +100,24 @@ pub fn launch(mut app vtk.App, args []string) {
 	}
 	client.address.submit = connect_from_field
 	client.nick.submit = connect_from_field
+	window.closing = fn [client] (mut owner vtk.Ctl, mut app vtk.App) bool {
+		question := if client.session == none {
+			'Close the IRC window?'
+		} else {
+			'Disconnect and close the IRC window?'
+		}
+		focus := app.focused_ctl()
+		if app.confirm_for(&owner, 'Close IRC', question) { return true }
+		if previous := focus {
+			if current := app.focused_ctl() {
+				if current.owner_window() == ?&vtk.Ctl(&owner)
+					&& previous.owner_window() == current.owner_window() {
+					app.set_focus(previous)
+				}
+			}
+		}
+		return false
+	}
 	cleanup := fn [mut client] (mut _ vtk.Ctl, mut app vtk.App) {
 		client.stop(mut app, '')
 	}

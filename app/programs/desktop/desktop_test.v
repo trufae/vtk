@@ -113,6 +113,15 @@ fn test_network_programs_open_gemini_and_irc() ! {
 		mut window := app.top_window() or { panic('missing ${title} window') }
 		assert window.text() == title
 		assert !contains_terminal(window)
+		if title == 'IRC' {
+			app.after(0, fn [window] (mut app vtk.App) {
+				dialog := app.top_window() or { panic('missing IRC close dialog') }
+				assert dialog.get_modal_owner() == ?&vtk.Ctl(window)
+				assert dialog.children()[0].children()[0].text() == 'Close the IRC window?'
+				mut yes := dialog.get_default_button() or { panic('missing confirmation button') }
+				yes.fire()
+			})
+		}
 		assert app.close(mut window)
 	}
 }
