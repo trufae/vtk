@@ -28,6 +28,11 @@ const size_t *vtk_test_abi_layout(size_t *count)
         FIELD(vtk_app_info, icon), FIELD(vtk_app_info, description),
         FIELD(vtk_app_info, category), FIELD(vtk_app_info, author),
         FIELD(vtk_app_info, copyright), FIELD(vtk_app_info, licenses),
+
+        sizeof(vtk_image_draw_options),
+        FIELD(vtk_image_draw_options, mode), FIELD(vtk_image_draw_options, color_depth),
+        FIELD(vtk_image_draw_options, fit), FIELD(vtk_image_draw_options, fg),
+        FIELD(vtk_image_draw_options, bg),
     };
     *count = ARRAY_LEN(layout);
     return layout;
@@ -49,6 +54,11 @@ const int32_t *vtk_test_abi_values(size_t *count)
         VTK_MOUSE_WHEEL_UP, VTK_MOUSE_WHEEL_DOWN, VTK_MOUSE_WHEEL_LEFT, VTK_MOUSE_WHEEL_RIGHT,
         VTK_BOLD, VTK_UNDERLINE, VTK_ITALIC, VTK_REVERSE, VTK_STRIKETHROUGH,
         VTK_KEY_PRESS, VTK_KEY_REPEAT, VTK_KEY_RELEASE,
+        VTK_IMAGE_RGB8, VTK_IMAGE_RGBA8,
+        VTK_IMAGE_BLOCKS, VTK_IMAGE_BLOCKS_GRAY, VTK_IMAGE_BRAILLE,
+        VTK_IMAGE_BRAILLE_FOREGROUND, VTK_IMAGE_BRAILLE_MONO, VTK_IMAGE_ASCII,
+        VTK_IMAGE_ASCII_COLOR, VTK_IMAGE_ASCII_BACKGROUND,
+        VTK_IMAGE_TRUECOLOR, VTK_IMAGE_ANSI256, VTK_IMAGE_CONTAIN, VTK_IMAGE_STRETCH,
     };
     *count = ARRAY_LEN(values);
     return values;

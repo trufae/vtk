@@ -41,6 +41,10 @@ static void paint(vtk_control *canvas, vtk_screen *screen, void *userdata) {
 	vtk_screen_text(screen, area.x, area.y, "C canvas", vtk_color_rgb(50, 80, 120), 0, VTK_BOLD);
 	vtk_screen_put(screen, area.x + 8, area.y, '!', 15, 0, 0);
 	vtk_screen_restore_clip(screen, previous);
+	const uint8_t rgb[] = {255, 0, 0, 0, 0, 255};
+	vtk_rect image = {area.x + 9, area.y, 1, 1};
+	assert(!vtk_screen_draw_image(screen, image, rgb, sizeof(rgb) - 1, 1, 2, VTK_IMAGE_RGB8, NULL));
+	assert(vtk_screen_draw_image(screen, image, rgb, sizeof(rgb), 1, 2, VTK_IMAGE_RGB8, NULL));
 	state->paints++;
 }
 
@@ -104,6 +108,7 @@ static void test_canvas(void) {
 	assert(vtk_app_copy_snapshot(state.app, snapshot, sizeof(snapshot)) < sizeof(snapshot));
 	assert(strstr(snapshot, "C canvas") != NULL);
 	assert(strstr(snapshot, "C canvas!") == NULL);
+	assert(strstr(snapshot, "\xe2\x96\x80") != NULL);
 
 	int painted = state.paints;
 	vtk_control_invalidate_paint(state.canvas);

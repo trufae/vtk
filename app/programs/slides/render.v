@@ -1,9 +1,5 @@
 module slides
 
-import image
-import image.jpeg
-import image.png
-import io
 import math
 import os
 import strconv
@@ -36,17 +32,9 @@ mut:
 }
 
 @[heap]
-struct SlideImage {
-mut:
-	width  int
-	height int
-	pixels []int
-}
-
-@[heap]
 struct ImageCache {
 mut:
-	entries map[string]&SlideImage
+	entries map[string]vtk.RasterImage
 }
 
 struct SlidePaint {
@@ -64,21 +52,6 @@ mut:
 struct ImageLink {
 	alt  string
 	path string
-}
-
-struct BytesReader {
-	bytes []u8
-mut:
-	pos int
-}
-
-fn (mut r BytesReader) read(mut buf []u8) !int {
-	if r.pos >= r.bytes.len {
-		return io.Eof{}
-	}
-	n := copy(mut buf, r.bytes[r.pos..])
-	r.pos += n
-	return n
 }
 
 fn slide_background() int {
@@ -400,8 +373,8 @@ fn draw_shapes(mut screen vtk.Screen, text string, area vtk.Rect, bg int, option
 			path := resolve_slide_image(options.base_dir, link.path)
 			asset := options.cache.get(path)
 			height := image_height(asset, bounds.w, bounds.h, options.preview)
-			draw_image(mut screen, vtk.Rect{bounds.x, bounds.y + (bounds.h - height) / 2, bounds.w, height},
-				link.alt, path, options.cache, bg, options.preview)
+			draw_slide_image(mut screen, vtk.Rect{bounds.x, bounds.y + (bounds.h - height) / 2, bounds.w, height},
+				link.alt, &asset, bg, options.preview)
 			continue
 		}
 		shape := parse_shape(line, area, accent_on(bg)) or { continue }
@@ -600,76 +573,27 @@ fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg i
 	})
 }
 
-fn (mut cache ImageCache) get(path string) &SlideImage {
+fn (mut cache ImageCache) get(path string) vtk.RasterImage {
 	if image := cache.entries[path] { return image }
-	loaded := load_slide_image(path) or {
-		failed := &SlideImage{}
-		cache.entries[path] = failed
-		return failed
-	}
+	loaded := vtk.load_image(path, max_dimension: 240) or { vtk.RasterImage{} }
 	cache.entries[path] = loaded
 	return loaded
 }
 
-fn load_slide_image(path string) !&SlideImage {
-	data := os.read_bytes(path)!
-	mut decoded := ?image.Image(none)
-	if data.len >= 8 && data[0] == 0x89 && data[1] == `P` && data[2] == `N` && data[3] == `G` {
-		decoded = png.decode(BytesReader{ bytes: data })!
-	} else if data.len >= 3 && data[0] == 0xff && data[1] == 0xd8 && data[2] == 0xff {
-		decoded = jpeg.decode(BytesReader{ bytes: data })!
-	} else {
-		decoded = png.decode(BytesReader{ bytes: data }) or {
-			jpeg.decode(BytesReader{ bytes: data })!
-		}
-	}
-	img := decoded or { return error('Unsupported image ${path}') }
-	bounds := img.bounds()
-	src_w, src_h := bounds.dx(), bounds.dy()
-	if src_w <= 0 || src_h <= 0 {
-		return error('Empty image ${path}')
-	}
-	max_w, max_h := 240, 240
-	mut scale := math.min(f64(max_w) / f64(src_w), f64(max_h) / f64(src_h))
-	if scale > 1 {
-		scale = 1
-	}
-	width := math.max(1, int(f64(src_w) * scale))
-	height := math.max(1, int(f64(src_h) * scale))
-	mut pixels := []int{len: width * height, init: -1}
-	for y in 0 .. height {
-		for x in 0 .. width {
-			sx := bounds.min.x + math.min(src_w - 1, x * src_w / width)
-			sy := bounds.min.y + math.min(src_h - 1, y * src_h / height)
-			color := img.at(sx, sy)
-			r, g, b, a := color.rgba()
-			if a == 0 {
-				pixels[y * width + x] = -1
-			} else {
-				pixels[y * width + x] = vtk.color_rgb(int(r >> 8), int(g >> 8), int(b >> 8))
-			}
-		}
-	}
-	return &SlideImage{
-		width:  width
-		height: height
-		pixels: pixels
-	}
-}
-
-fn image_height(img &SlideImage, width int, available int, preview bool) int {
-	if img.width <= 0 || img.height <= 0 {
+fn image_height(img &vtk.RasterImage, width int, available int, preview bool) int {
+	image_w, image_h := img.size()
+	if image_w == 0 {
 		return math.min(available, 3)
 	}
-	ideal := width * img.height / (img.width * 2)
+	ideal := width * image_h / (image_w * 2)
 	limit := if preview { math.min(available, 4) } else { math.min(available, 18) }
 	return vtk.clamp(ideal, 1, math.max(1, limit))
 }
 
-fn draw_image(mut screen vtk.Screen, area vtk.Rect, alt string, path string, cache &ImageCache, bg int, preview bool) {
-	img := cache.get(path)
+fn draw_slide_image(mut screen vtk.Screen, area vtk.Rect, alt string, img &vtk.RasterImage, bg int, preview bool) {
 	screen.fill(area, ` `, slide_foreground(), bg)
-	if img.width == 0 || img.height == 0 {
+	image_w, _ := img.size()
+	if image_w == 0 {
 		screen.frame(area, false, slide_dim(), bg)
 		text := if alt == '' { '[image]' } else { '[${alt}]' }
 		width := vtk.text_width(text)
@@ -677,30 +601,7 @@ fn draw_image(mut screen vtk.Screen, area vtk.Rect, alt string, path string, cac
 			truncate_plain(text, math.max(1, area.w - 2)), slide_dim(), bg, 0)
 		return
 	}
-	cell_w := math.min(area.w, math.max(1, area.h * 2 * img.width / img.height))
-	x := area.x + math.max(0, (area.w - cell_w) / 2)
-	for row in 0 .. area.h {
-		fy := f64(row * 2) / f64(math.max(1, area.h * 2))
-		fy2 := f64(row * 2 + 1) / f64(math.max(1, area.h * 2))
-		ty := math.min(img.height - 1, int(fy * f64(img.height)))
-		by := math.min(img.height - 1, int(fy2 * f64(img.height)))
-		for col in 0 .. cell_w {
-			fx := f64(col) / f64(cell_w)
-			tx := math.min(img.width - 1, int(fx * f64(img.width)))
-			top := img.pixels[ty * img.width + tx]
-			bottom := img.pixels[by * img.width + tx]
-			if top == -1 && bottom == -1 {
-				continue
-			}
-			if top == -1 {
-				screen.put(x + col, area.y + row, `▄`, bottom, bg, 0)
-			} else if bottom == -1 {
-				screen.put(x + col, area.y + row, `▀`, top, bg, 0)
-			} else {
-				screen.put(x + col, area.y + row, `▀`, top, bottom, 0)
-			}
-		}
-	}
+	screen.draw_image(area, img, bg: bg)
 	if !preview && alt != '' && area.h > 1 {
 		width := vtk.text_width(alt)
 		screen.text(area.x + math.max(0, (area.w - width) / 2), area.y + area.h - 1,
@@ -943,8 +844,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			img := options.cache.get(resolved)
 			height := image_height(img, area.w, math.max(1, bottom - y), options.preview)
 			if height >= 1 {
-				draw_image(mut screen, vtk.Rect{area.x, y, area.w, height}, link.alt, resolved,
-					options.cache, bg, options.preview)
+				draw_slide_image(mut screen, vtk.Rect{area.x, y, area.w, height}, link.alt, &img, bg, options.preview)
 				y += height
 			}
 			i++

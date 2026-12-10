@@ -38,6 +38,10 @@ fn test_record_layouts_match_c_header() {
 		__offsetof(CAppInfo, icon), __offsetof(CAppInfo, description),
 		__offsetof(CAppInfo, category), __offsetof(CAppInfo, author),
 		__offsetof(CAppInfo, copyright), __offsetof(CAppInfo, licenses),
+
+		uint(sizeof(CImageDrawOptions)),
+		__offsetof(CImageDrawOptions, mode), __offsetof(CImageDrawOptions, color_depth),
+		__offsetof(CImageDrawOptions, fit), __offsetof(CImageDrawOptions, fg), __offsetof(CImageDrawOptions, bg),
 	])
 }
 
@@ -58,5 +62,11 @@ fn test_shared_enum_values_match_c_header() {
 		i32(vtk.MouseButton.wheel_up), i32(vtk.MouseButton.wheel_down), i32(vtk.MouseButton.wheel_left), i32(vtk.MouseButton.wheel_right),
 		i32(vtk.bold), i32(vtk.underline), i32(vtk.italic), i32(vtk.reverse), i32(vtk.strikethrough),
 		i32(vtk.KeyAction.press), i32(vtk.KeyAction.repeat), i32(vtk.KeyAction.release),
+		i32(vtk.ImagePixelFormat.rgb8), i32(vtk.ImagePixelFormat.rgba8),
+		i32(vtk.ImageMode.blocks), i32(vtk.ImageMode.blocks_gray), i32(vtk.ImageMode.braille),
+		i32(vtk.ImageMode.braille_foreground), i32(vtk.ImageMode.braille_mono), i32(vtk.ImageMode.ascii),
+		i32(vtk.ImageMode.ascii_color), i32(vtk.ImageMode.ascii_background),
+		i32(vtk.ImageColorDepth.truecolor), i32(vtk.ImageColorDepth.ansi256),
+		i32(vtk.ImageFit.contain), i32(vtk.ImageFit.stretch),
 	])
 }

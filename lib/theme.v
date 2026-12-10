@@ -57,6 +57,8 @@ pub fn color_rgb(r int, g int, b int) int {
 
 pub fn color_256(index int) int { return 0x2000000 | clamp(index, 0, 255) }
 
+const ansi_cube_levels = [0, 95, 135, 175, 215, 255]!
+
 // color_as_rgb resolves a toolkit color to its 24-bit RGB value.
 pub fn color_as_rgb(color int) int {
 	if color & 0x1000000 != 0 { return color & 0xffffff }
@@ -69,9 +71,8 @@ pub fn color_as_rgb(color int) int {
 		level := 8 + (index - 232) * 10
 		return level << 16 | level << 8 | level
 	}
-	levels := [0, 95, 135, 175, 215, 255]
 	cube := index - 16
-	return levels[cube / 36] << 16 | levels[cube / 6 % 6] << 8 | levels[cube % 6]
+	return ansi_cube_levels[cube / 36] << 16 | ansi_cube_levels[cube / 6 % 6] << 8 | ansi_cube_levels[cube % 6]
 }
 
 fn color_blend(start int, end int, position int, span int) int {

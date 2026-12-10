@@ -93,6 +93,37 @@ enum vtk_text_attribute {
     VTK_STRIKETHROUGH = 16
 };
 
+enum vtk_image_pixel_format {
+    VTK_IMAGE_RGB8,
+    VTK_IMAGE_RGBA8
+};
+
+enum vtk_image_mode {
+    VTK_IMAGE_BLOCKS,
+    VTK_IMAGE_BLOCKS_GRAY,
+    VTK_IMAGE_BRAILLE,
+    VTK_IMAGE_BRAILLE_FOREGROUND,
+    VTK_IMAGE_BRAILLE_MONO,
+    VTK_IMAGE_ASCII,
+    VTK_IMAGE_ASCII_COLOR,
+    VTK_IMAGE_ASCII_BACKGROUND
+};
+
+enum vtk_image_color_depth {
+    VTK_IMAGE_TRUECOLOR,
+    VTK_IMAGE_ANSI256
+};
+
+enum vtk_image_fit {
+    VTK_IMAGE_CONTAIN,
+    VTK_IMAGE_STRETCH
+};
+
+typedef struct vtk_image_draw_options {
+    int32_t mode, color_depth, fit;
+    int32_t fg, bg;
+} vtk_image_draw_options;
+
 typedef struct vtk_event {
     int32_t kind, key;
     const char *text;
@@ -238,6 +269,13 @@ void vtk_screen_put(vtk_screen *screen, int32_t x, int32_t y, uint32_t glyph,
 void vtk_screen_text(vtk_screen *screen, int32_t x, int32_t y, const char *text,
     int32_t fg, int32_t bg, int32_t attr);
 void vtk_screen_fill(vtk_screen *screen, vtk_rect rect, uint32_t glyph, int32_t fg, int32_t bg);
+/* Packed RGB8 or straight-alpha RGBA8 pixels are borrowed only during this call.
+ * Rect uses cell coordinates, width and height use pixels. NULL options select
+ * truecolor half blocks, centered aspect fit, white foreground and black background.
+ * Returns false for invalid source dimensions, byte count or options. */
+bool vtk_screen_draw_image(vtk_screen *screen, vtk_rect rect, const uint8_t *pixels,
+    size_t length, int32_t width, int32_t height, int32_t format,
+    const vtk_image_draw_options *options);
 
 /* Dialogs use the supplied window as owner. Pass NULL for an app modal dialog.
  * Choice and color dialogs return -1 on cancellation.

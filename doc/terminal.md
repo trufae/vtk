@@ -103,6 +103,31 @@ Use `screen.html_rows()` to export the current frame to a styled HTML fragment
 for a monospace container. It preserves terminal colors and text attributes.
 Each column occupies `1ch` and each row occupies `2ch`.
 
+### Drawing images
+
+Load a PNG or JPEG once, then draw it into a canvas rectangle in cell coordinates.
+
+```v
+image := vtk.load_image('photo.jpg', max_dimension: 240)!
+screen.draw_image(canvas.content_rect(), &image, mode: .braille, color_depth: .ansi256)
+```
+
+`raster_image(bytes, width, height, .rgb8)` also accepts a packed framebuffer.
+Use `.rgba8` for straight alpha. This constructor shares the source buffer, so a
+caller can update its pixels in place before the next draw. Draws sample the
+source directly and respect the screen clip.
+
+- **Half blocks** use a top and bottom sample per cell. Use `.blocks` for color or `.blocks_gray` for grayscale.
+- **Braille** uses a 2 × 4 sample grid. Use `.braille` for foreground and background colors, `.braille_foreground` for foreground color, or `.braille_mono` for one foreground color.
+- **ASCII** uses a brightness ramp. Use `.ascii`, `.ascii_color`, or `.ascii_background` for monochrome, foreground color, or foreground and background colors.
+
+The defaults are color half blocks, truecolor, and centered aspect fit. Set
+`fit: .stretch` to fill the rectangle. ASCII-only screens use ASCII glyphs
+automatically. `fg` sets the monochrome foreground. `bg` supplies the background
+for foreground-only modes and the alpha matte for modes that draw background
+colors. Cells with fully transparent samples leave the existing screen contents
+in place.
+
 VTK measures terminal widths per Unicode grapheme, including emoji with
 presentation selectors, skin tones, flags, and ZWJ sequences. Drawing,
 alignment, wrapping, and hit testing use the same widths. The terminal parser

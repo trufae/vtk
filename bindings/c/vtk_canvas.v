@@ -9,6 +9,14 @@ struct CRect {
 	height i32
 }
 
+struct CImageDrawOptions {
+	mode        i32
+	color_depth i32
+	fit         i32
+	fg          i32
+	bg          i32
+}
+
 fn (r CRect) rect() vtk.Rect {
 	return vtk.Rect{int(r.x), int(r.y), int(r.width), int(r.height)}
 }
@@ -88,6 +96,26 @@ fn screen_fill(mut screen vtk.Screen, rect CRect, glyph u32, fg i32, bg i32) {
 	if glyph <= 0x10ffff && !(glyph >= 0xd800 && glyph <= 0xdfff) {
 		screen.fill(rect.rect(), rune(glyph), int(fg), int(bg))
 	}
+}
+
+@[export: 'vtk_screen_draw_image']
+fn screen_draw_image(mut screen vtk.Screen, rect CRect, pixels &u8, length uint, width i32, height i32, format i32, options &CImageDrawOptions) bool {
+	if isnil(pixels) || length > max_i32 { return false }
+	pixel_format := vtk.ImagePixelFormat.from(format) or { return false }
+	mut style := vtk.ImageDrawOptions{}
+	if !isnil(options) {
+		style = vtk.ImageDrawOptions{
+			mode: vtk.ImageMode.from(options.mode) or { return false }
+			color_depth: vtk.ImageColorDepth.from(options.color_depth) or { return false }
+			fit: vtk.ImageFit.from(options.fit) or { return false }
+			fg: int(options.fg)
+			bg: int(options.bg)
+		}
+	}
+	data := unsafe { pixels.vbytes(int(length)) }
+	image := vtk.raster_image(data, int(width), int(height), pixel_format) or { return false }
+	screen.draw_image(rect.rect(), &image, style)
+	return true
 }
 
 @[export: 'vtk_color_rgb']

@@ -449,8 +449,13 @@ fn test_showcase_deck_renders_and_resolves_its_image() {
 			base_dir: os.dir(path)
 		})
 		assert screen.snapshot().contains(plain_title(slide.body))
+		if slide.body.contains('![VTK Desktop]') {
+			assert screen.snapshot().contains('▀')
+		}
 	}
-	assert cache.entries.len == 1 && cache.entries.values()[0].width > 0
+	assert cache.entries.len == 1
+	width, _ := cache.entries.values()[0].size()
+	assert width > 0
 }
 
 fn test_filmstrip_thumbnails_keep_aspect_when_resized() {

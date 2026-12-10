@@ -180,6 +180,12 @@ functions to paint in terminal cells. Borrow the screen only for the callback.
 Call `vtk_control_invalidate_paint` after changing the content to schedule a
 repaint.
 
+`vtk_screen_draw_image` draws packed RGB8 or straight-alpha RGBA8 pixels inside a
+cell rectangle. The pixel buffer is borrowed for the call. Pass `NULL` options
+for truecolor half blocks with centered aspect fit, or pass `vtk_image_draw_options`
+to choose Braille, ASCII, color depth, scaling, and fallback colors. See
+[Drawing images](terminal.md#drawing-images) for the mode behavior.
+
 Attach commands with `vtk_add_menu` and `vtk_menu_item`. A key or mouse callback
 returns true when it consumes an event. Make a canvas focusable to receive
 keyboard input. Enable mouse capture to keep receiving a drag after it leaves
