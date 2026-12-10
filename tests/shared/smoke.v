@@ -51,6 +51,7 @@ fn main() {
 			'vtk-clock':       'VTK Clock'
 			'vtk-files':       'Files'
 			'vtk-gemini':      'Gemini'
+			'vtk-irc':         'IRC'
 			'vtk-manpages':    'Manpages'
 			'vtk-paint':       'Paint'
 			'vtk-slides':      'VTK Slides'

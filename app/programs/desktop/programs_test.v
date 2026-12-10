@@ -77,7 +77,7 @@ fn test_discovered_executable_opens_its_plugin_in_the_desktop() ! {
 	configure_programs(mut app, catalog, launcher)
 	app.app_menu(0, 31)
 	app.dispatch(vtk.Event{ key: int(vtk.Key.right) })
-	for _ in 0 .. 3 { app.dispatch(vtk.Event{ key: int(vtk.Key.down) }) }
+	for _ in 0 .. 4 { app.dispatch(vtk.Event{ key: int(vtk.Key.down) }) }
 	app.dispatch(vtk.Event{ key: int(vtk.Key.right) })
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	assert (app.top_window() or { panic('missing native window') }).text() == 'Canvas editor'

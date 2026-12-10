@@ -9,7 +9,7 @@ pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Gemini'
 	description: 'Browse Gemini capsules'
-	category:    'utilities'
+	category:    'network'
 }
 
 const home = '# Gemini\n\nEnter a Gemini address above, or follow a link.\n\n=> gemini://geminiprotocol.net/ Project Gemini\n'

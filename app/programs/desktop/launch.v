@@ -1,6 +1,7 @@
 module desktop
 
 import vtk
+import vtk.app.irc
 import vtk.app.programs.calc
 import vtk.app.programs.clock
 import vtk.app.programs.common
@@ -18,6 +19,7 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 		'clock' { clock.open_or_raise(mut app) }
 		'files' { files.launch_request(mut app, request) }
 		'gemini' { gemini.launch(mut app, request.args) }
+		'irc' { irc.launch(mut app, request.args) }
 		'manpages' { manpages.launch(mut app, request.args) }
 		'paint' {
 			if request.args.len > 0 {

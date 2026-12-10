@@ -93,6 +93,30 @@ fn test_program_windows_open_and_quit_on_shared_desktop() ! {
 	app.fini()
 }
 
+fn test_network_programs_open_gemini_and_irc() ! {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.start_programs = true
+	app.dispatch(vtk.Event{kind: .resize, width: 120, height: 40})
+	configure_bundled_test_programs(mut app)!
+	for index, title in ['Gemini', 'IRC'] {
+		app.app_menu(0, 39)
+		app.dispatch(vtk.Event{key: int(vtk.Key.right)})
+		for _ in 0 .. 3 { app.dispatch(vtk.Event{key: int(vtk.Key.down)}) }
+		app.dispatch(vtk.Event{key: int(vtk.Key.right)})
+		app.redraw()
+		assert app.snapshot().contains('Network')
+		assert app.snapshot().contains('Gemini')
+		assert app.snapshot().contains('IRC')
+		for _ in 0 .. index { app.dispatch(vtk.Event{key: int(vtk.Key.down)}) }
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+		mut window := app.top_window() or { panic('missing ${title} window') }
+		assert window.text() == title
+		assert !contains_terminal(window)
+		assert app.close(mut window)
+	}
+}
+
 fn test_clock_reuses_existing_window_even_when_renamed() {
 	mut app := vtk.new_app()
 	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})

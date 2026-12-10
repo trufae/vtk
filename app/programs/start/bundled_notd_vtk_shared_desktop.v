@@ -1,6 +1,7 @@
 module start
 
 import os
+import vtk.app.irc
 import vtk.app.programs.calc
 import vtk.app.programs.clock
 import vtk.app.programs.files
@@ -16,6 +17,7 @@ pub const apps = {
 	'clock':       clock.app_info
 	'files':       files.app_info
 	'gemini':      gemini.app_info
+	'irc':         irc.app_info
 	'manpages':    manpages.app_info
 	'paint':       paint.app_info
 	'slides':      slides.app_info

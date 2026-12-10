@@ -114,7 +114,7 @@ launching shell's working directory. Apps run from your regular shell start
 as standalone apps.
 
 Open **Start → Programs** to browse the **Office**, **Graphics**, **Utilities**,
-**Games**, and **Other** categories. Categories appear when they have entries.
+**Network**, **Games**, and **Other** categories. Categories appear when they have entries.
 Hover over an application to see its description in a tooltip. Terminal is under
 **Start → Programs → Utilities**.
 Choose **Start → Run...** to enter an executable and its arguments. Quote paths
@@ -122,9 +122,18 @@ or arguments with spaces. The shared desktop opens apps with companion plugins
 in desktop windows. Terminal keeps the output from other commands visible
 after they exit.
 
-Run `build/apps/vtk-gemini gemini://geminiprotocol.net/` to open the Gemini
-browser from the shared build. Pass multiple URLs to open them in separate
-tabs. Press **Ctrl+L** for the address bar, **Ctrl+T** for a new tab, **Alt+W** to
+Open **Start → Programs → Network → IRC** and enter a server and nickname.
+Use `ircs://host[:port]` for TLS or `irc://host[:port]` for plain TCP. A bare
+hostname uses TLS. Choose **Connect**, then type `/join #channel` in the
+message field. Use `/msg nickname message` to send a private message and
+`/help` to list chat commands. To connect from the shell, pass the server
+and nickname to `build/irc` or `build/apps/vtk-irc`. TLS verifies the server
+against the system CA bundle or the PEM bundle at `SSL_CERT_FILE`.
+
+Open **Start → Programs → Network → Gemini** or run
+`build/apps/vtk-gemini gemini://geminiprotocol.net/` from the shared build.
+Pass multiple URLs to open them in separate tabs.
+Press **Ctrl+L** for the address bar, **Ctrl+T** for a new tab, **Alt+W** to
 close the active tab, or **F5** to reload. Click links in rendered Gemtext to
 follow them. On the first visit, Gemini saves the server's certificate
 fingerprint and expiry for its hostname and port in `vtk/gemini-certificates.json`

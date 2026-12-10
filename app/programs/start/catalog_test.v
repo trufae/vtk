@@ -43,7 +43,7 @@ fn fixture_executable(directory string, name string) !string {
 fn test_discovered_apps_are_grouped_by_category() ! {
 	directory := util.temp_dir(pattern: 'vtk-categories-')!
 	defer { os.rmdir_all(directory) or {} }
-	for category in ['games', 'extra', 'utilities', 'graphics', 'office'] {
+	for category in ['games', 'extra', 'network', 'utilities', 'graphics', 'office'] {
 		executable := fixture_executable(directory, 'vtk-test-${category}')!
 		info := vtk.AppInfo{ name: category, category: category }
 		os.write_file(executable + '.vtk-app', info.encode())!
@@ -51,8 +51,8 @@ fn test_discovered_apps_are_grouped_by_category() ! {
 	catalog := load(os.join_path(directory, 'desktop.ini'), os.join_path(directory, 'menu.ini'),
 		directory)
 	programs := catalog.programs.filter(it.bundled == '')
-	assert programs.map(it.info.name) == ['office', 'graphics', 'utilities', 'games', 'extra']
-	assert programs.map(it.info.category_label()) == ['Office', 'Graphics', 'Utilities', 'Games', 'Other']
+	assert programs.map(it.info.name) == ['office', 'graphics', 'utilities', 'network', 'games', 'extra']
+	assert programs.map(it.info.category_label()) == ['Office', 'Graphics', 'Utilities', 'Network', 'Games', 'Other']
 }
 
 fn test_menu_cache_refreshes_metadata_and_tracks_effective_path() ! {
