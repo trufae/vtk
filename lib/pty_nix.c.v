@@ -141,17 +141,21 @@ fn (mut p Pty) alive() bool {
 
 fn (mut p Pty) close() {
 	if p.fd < 0 { return }
+	// Drop the master before reaping so a shell blocked on terminal I/O can exit.
+	C.close(p.fd)
 	if p.alive() {
 		C.kill(p.pid, C.SIGHUP)
-		// Never wait indefinitely for a child which ignores SIGHUP.
-		if p.alive() {
-			C.kill(p.pid, C.SIGKILL)
-			mut status := 0
-			C.waitpid(p.pid, &status, 0)
+		// Wait only after successfully terminating a child which ignores SIGHUP.
+		if p.alive() && C.kill(p.pid, C.SIGKILL) == 0 {
+			mut status := i32(0)
+			for {
+				if C.waitpid(p.pid, &status, 0) >= 0 || C.errno != C.EINTR { break }
+			}
 			p.reaped = true
+		} else {
+			p.alive()
 		}
 	}
-	C.close(p.fd)
 	p.fd = -1
 	p.read_buffer = []
 }

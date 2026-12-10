@@ -58,7 +58,8 @@ cc my-app.c $(pkg-config --cflags --libs vtk) -o my-app
 
 With r2pm, `r2pm -r pkg-config --cflags --libs vtk` looks up the installed
 package. In a V C binding, add `#pkgconfig vtk` and `#include <vtk.h>` to
-consume the same flags. For Vala, use them when compiling and linking the C
+consume the same flags and build the client as described under
+[Link from V](#link-from-v). For Vala, use them when compiling and linking the C
 generated from your Vala source and bindings. On Windows, keep the installed
 `bin` directory on `PATH` so clients can load `vtk.dll`.
 
@@ -214,16 +215,25 @@ fn main() {
 	app := C.vtk_app_new()
 	window := C.vtk_app_window(app, c'Hello', 40, 12)
 	mut title := [6]char{}
-	C.vtk_control_copy_text(window, &title[0], title.len)
-	println(unsafe { cstring_to_vstring(&title[0]) })
+	if C.vtk_control_copy_text(window, &title[0], title.len) == 5 {
+		println(unsafe { tos(&u8(&title[0]), 5) })
+	}
 	C.vtk_app_free(app)
 }
 ```
 
-On macOS and Linux, save it as `hello.v` and build it with the platform C compiler.
+Build V clients of the C SDK with `-gc none`. The shared library already has
+a Boehm garbage collector. On Linux, a second collector in the client can
+overwrite its thread suspension signal handlers when the library uses workers.
+The client must release its own heap allocations. The shared library continues
+to collect its allocations. A native V application can `import vtk` to use V's
+default GC.
+
+On macOS and Linux, save the example as `hello.v` and build it with the platform
+C compiler.
 
 ```sh
-v -cc cc -cflags "-I\"$VTK_DIR/include\"" \
+v -cc cc -gc none -cflags "-I\"$VTK_DIR/include\"" \
   -ldflags "-L\"$VTK_LIB_DIR\" -lvtk -Wl,-rpath,\"$VTK_LIB_DIR\"" \
   -o hello-v hello.v
 ./hello-v

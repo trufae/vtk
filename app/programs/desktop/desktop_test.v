@@ -48,13 +48,14 @@ fn test_slides_launched_from_desktop_dispatches_toolbar_and_menu_actions() ! {
 	for _ in 0 .. 2 { app.dispatch(vtk.Event{key: int(vtk.Key.right)}) }
 	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
 	slides := app.top_window() or { panic('missing Slides window') }
-	editor := app.focused_ctl() or { panic('missing slide editor') }
-	mode := editor.markdown_mode()
+	preview := app.focused_ctl() or { panic('missing slide preview') }
+	assert preview.kind == .canvas
 	app.redraw()
 	slides_body := slides.children().filter(it.kind == .box)[0]
 	source := slides_body.children()[0].children().filter(it.text() == 'Source')[0].rect()
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: source.x, y: source.y})
-	assert editor.markdown_mode() != mode
+	editor := app.focused_ctl() or { panic('missing slide editor') }
+	assert editor.kind == .markdown && editor.markdown_mode() == .source
 	notes := slides_body.children()[1].children()[1].children().filter(it.kind == .multiline)[0]
 	notes_hidden := notes.hidden
 	notes_button := slides_body.children()[0].children().filter(it.text() == 'Notes')[0].rect()
