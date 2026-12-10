@@ -15,8 +15,9 @@ const max_history = 300
 const max_tabs = 32
 
 struct Transcript {
-	page &vtk.Ctl
-	view &vtk.Ctl
+	page   &vtk.Ctl
+	view   &vtk.Ctl
+	roster ?&Roster
 mut:
 	target string
 	lines  []string
@@ -26,19 +27,20 @@ mut:
 @[heap]
 struct Client {
 mut:
-	address      &vtk.Ctl
-	nick         &vtk.Ctl
-	button       &vtk.Ctl
-	tabs         &vtk.Ctl
-	entry        &vtk.Ctl
-	status       &vtk.Ctl
-	logs         []Transcript
-	session      ?Session
-	timer        int
-	registered   bool
-	current_nick string
-	casemapping  string
-	chantypes    string = '#&+!'
+	address       &vtk.Ctl
+	nick          &vtk.Ctl
+	button        &vtk.Ctl
+	tabs          &vtk.Ctl
+	entry         &vtk.Ctl
+	status        &vtk.Ctl
+	logs          []Transcript
+	session       ?Session
+	timer         int
+	registered    bool
+	current_nick  string
+	casemapping   string
+	chantypes     string = '#&+!'
+	name_prefixes string = '@+'
 }
 
 pub fn run_args(args []string) {
@@ -67,7 +69,6 @@ pub fn launch(mut app vtk.App, args []string) {
 	bar.add(mut client.nick)
 	bar.add(mut client.button)
 	body.add(mut bar)
-	client.tabs.set_tab_style(.button)
 	client.add_log('')
 	body.add(mut client.tabs)
 	mut compose := vtk.toolbar()
@@ -125,6 +126,7 @@ fn (mut c Client) start(mut app vtk.App) {
 	c.registered = false
 	c.casemapping = ''
 	c.chantypes = '#&+!'
+	c.name_prefixes = '@+'
 	session := Session{}
 	c.session = session
 	c.button.set_text('Disconnect')
@@ -153,6 +155,16 @@ fn (mut c Client) stop(mut app vtk.App, status string) {
 		app.cancel_hook(c.timer)
 		c.button.set_text('Connect')
 		c.status.set_text(status)
+		if status != '' {
+			for log in c.logs {
+				if mut roster := log.roster {
+					roster.names = map[string]string{}
+					roster.reply = none
+					roster.dirty = true
+					roster.flush()
+				}
+			}
+		}
 	}
 }
 
@@ -161,9 +173,27 @@ fn (mut c Client) add_log(target string) int {
 	view.readonly = true
 	view.scrollbar = true
 	view.set_wrap_mode(.word)
+	mut content := view
+	mut roster := ?&Roster(none)
+	if c.is_channel(target) {
+		mut names := vtk.multiline('')
+		names.readonly = true
+		names.scrollbar = true
+		mut sidebar := vtk.box(true)
+		sidebar.min_w = 10
+		sidebar.add(mut vtk.label('Members'))
+		sidebar.add(mut names)
+		mut panes := vtk.split(false, 750)
+		panes.resizable = true
+		panes.add(mut view)
+		panes.add(mut sidebar)
+		content = panes
+		roster = &Roster{ view: names }
+	}
 	c.logs << Transcript{
-		page:   c.tabs.add_tab(if target == '' { 'Server' } else { log_text(target) }, mut view)
+		page:   c.tabs.add_tab(if target == '' { 'Server' } else { log_text(target) }, mut content)
 		view:   view
+		roster: roster
 		target: target
 	}
 	return c.logs.len - 1
@@ -202,6 +232,7 @@ fn log_text(text string) string {
 
 fn (mut c Client) flush() {
 	for mut log in c.logs {
+		if mut roster := log.roster { roster.flush() }
 		if !log.dirty { continue }
 		log.dirty = false
 		if log.lines.len > max_history { log.lines.delete_many(0, log.lines.len - max_history) }
@@ -285,6 +316,22 @@ fn (mut c Client) receive(mut app vtk.App, update Update) {
 			for param in msg.params {
 				if param.starts_with('CASEMAPPING=') { c.casemapping = param.all_after('=') }
 				if param.starts_with('CHANTYPES=') { c.chantypes = param.all_after('=') }
+				if param.starts_with('PREFIX=(') { c.name_prefixes = param.all_after(')') }
+			}
+		}
+		'353', '366' {
+			channel_param := if msg.command == '353' { 2 } else { 1 }
+			room_name := msg.params[channel_param] or { '' }
+			if roster_index := c.find_log(room_name) {
+				if mut roster := c.logs[roster_index].roster {
+					if msg.command == '353' {
+						names := msg.params[3] or { return }
+						roster.names_chunk(names, c.name_prefixes, c.casemapping)
+					} else {
+						roster.finish_names(c.casemapping)
+					}
+					return
+				}
 			}
 		}
 		'PRIVMSG', 'NOTICE' {
@@ -322,12 +369,28 @@ fn (mut c Client) receive(mut app vtk.App, update Update) {
 				&& irc_key(msg.params[1] or { '' }, c.casemapping) == irc_key(c.current_nick, c.casemapping))) {
 				c.remove_log(mut app, index)
 			} else if index > 0 {
+				if mut roster := c.logs[index].roster {
+					match msg.command {
+						'JOIN' {
+							roster.change(MemberChange{ kind: .join, nick: msg.sender }, c.casemapping)
+						}
+						'PART' {
+							roster.change(MemberChange{ kind: .leave, nick: msg.sender }, c.casemapping)
+						}
+						'KICK' {
+							kicked := msg.params[1] or { '' }
+							roster.change(MemberChange{ kind: .leave, nick: kicked }, c.casemapping)
+						}
+						else {}
+					}
+				}
 				c.append(index, '${msg.sender} ${msg.command} ${msg.params.join(' ')}')
 				return
 			}
 		}
 		'NICK' {
 			if !is_target(target) { return }
+			c.change_channel_members(MemberChange{ kind: .rename, nick: msg.sender, next: target })
 			if own {
 				c.current_nick = target
 				c.show_session_status()
@@ -340,7 +403,14 @@ fn (mut c Client) receive(mut app vtk.App, update Update) {
 				}
 			}
 		}
+		'QUIT' { c.change_channel_members(MemberChange{ kind: .leave, nick: msg.sender }) }
 		else {}
 	}
 	c.append(0, '${msg.command} ${msg.params.join(' ')}')
+}
+
+fn (mut c Client) change_channel_members(change MemberChange) {
+	for log in c.logs {
+		if mut roster := log.roster { roster.change(change, c.casemapping) }
+	}
 }

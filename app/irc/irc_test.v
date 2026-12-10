@@ -33,12 +33,18 @@ fn irc_peer(mut listener net.TcpListener) ! {
 	assert conn.read_line() == 'USER Guest 0 * :VTK IRC\r\n'
 	conn.write_string(':test 001 Guest :Wel')!
 	time.sleep(2 * poll_timeout)
-	conn.write_string('come\r\nPING :heartbeat\r\n')!
+	conn.write_string('come\r\n:test 005 Guest PREFIX=(ov)!+ :are supported\r\nPING :heartbeat\r\n')!
 	assert conn.read_line() == 'PONG :heartbeat\r\n'
 	assert conn.read_line() == 'JOIN #chat\r\n'
-	conn.write_string(':Guest!g@host JOIN #chat\r\n@time=now :Alice!a@host PRIVMSG #CHAT :Hello there\r\n')!
+	conn.write_string(':Guest!g@host JOIN #chat\r\n' +
+		':test 353 Guest = #CHAT :!Alice Guest +Bob\r\n' +
+		':Bob!b@host NICK :Bobby\r\n:Dylan!d@host PART #chat\r\n' +
+		':test 353 Guest = #chat :+Dylan Carol\r\n:test 366 Guest #chat :End of NAMES\r\n' +
+		'@time=now :Alice!a@host PRIVMSG #CHAT :Hello there\r\n')!
 	assert conn.read_line() == 'PRIVMSG #chat :Hi Alice\r\n'
-	conn.write_string(':Alice!a@host PRIVMSG Guest :Private message\r\n')!
+	conn.write_string(':Carol!c@host QUIT :Leaving\r\n:Eve!e@host JOIN #CHAT\r\n' +
+		':Alice!a@host KICK #chat Bobby :Bye\r\n:Alice!a@host NICK :Alicia\r\n' +
+		':Alicia!a@host PRIVMSG Guest :Private message\r\n')!
 	assert conn.read_line() == 'PART #chat\r\n'
 	conn.write_string(':Guest!g@host PART #CHAT\r\n')!
 	assert conn.read_line() == 'QUIT :Leaving\r\n'
@@ -76,18 +82,28 @@ fn test_chat_window_exchanges_irc_messages_and_disconnects_on_close() ! {
 	for tabs.children().len < 2 && time.ticks() < deadline { app.step(25) }
 	assert tabs.children().map(it.text()) == ['Server', '#chat']
 	assert tabs.get_value() == 1
-	chat := tabs.children()[1].children()[0]
-	assert chat.is_readonly()
+	page := tabs.children()[1]
+	panes := page.children()[0].children()
+	chat := panes[0]
+	members := panes[1].children()[1]
+	assert chat.is_readonly() && members.is_readonly()
 	wait_for_text(mut app, chat, '<Alice> Hello there')!
+	assert members.text() == 'Alice\nBobby\nCarol\nGuest'
+	app.redraw()
+	assert page.rect().y == tabs.rect().y + 2
+	assert members.rect().x > chat.rect().x + chat.rect().w
+	assert app.snapshot().contains('Members')
 	input.set_text('Hi Alice')
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	wait_for_text(mut app, chat, '<Guest> Hi Alice')!
+	wait_for_text(mut app, members, 'Alicia\nEve\nGuest')!
+	assert members.text() == 'Alicia\nEve\nGuest'
 	input.set_text('/part')
 	app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
 	server := tabs.children()[0].children()[0]
 	wait_for_text(mut app, server, 'PART #CHAT')!
-	assert tabs.children().map(it.text()) == ['Server', 'Alice']
-	assert tabs.children()[1].children()[0].text().contains('<Alice> Private message')
+	assert tabs.children().map(it.text()) == ['Server', 'Alicia']
+	assert tabs.children()[1].children()[0].text().contains('<Alicia> Private message')
 	assert app.close(mut window)
 	peer.wait()!
 }
