@@ -102,18 +102,18 @@ fn test_files_pane_uses_the_shared_wheel_step() ! {
 	defer { app.fini() }
 	mut pane := new_files_window(mut app, shared_for(mut app), root)
 	app.redraw()
-	assert pane.view == .list && pane.top == 0
+	assert pane.view == .list && pane.canvas.top == 0
 	area := pane.canvas.rect()
 	x, y := area.x + 2, area.y + header_rows
 	mut input := vtk.Input{}
 	for event in input.feed('\x1b[<65;${x + 1};${y + 1}M'.repeat(4)) { app.dispatch(event) }
-	assert pane.top == 1
+	assert pane.canvas.top == 1
 
 	app.wheel_lines = 4
 	app.dispatch(vtk.Event{kind: .mouse, button: .wheel_down, pressed: true, x: x, y: y})
-	assert pane.top == 5
+	assert pane.canvas.top == 5
 	app.dispatch(vtk.Event{kind: .mouse, button: .wheel_up, pressed: true, x: x, y: y})
-	assert pane.top == 1
+	assert pane.canvas.top == 1
 }
 
 fn test_files_scrollbar_drag_preserves_selection() ! {
@@ -132,18 +132,21 @@ fn test_files_scrollbar_drag_preserves_selection() ! {
 		area := pane.canvas.rect()
 		press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + area.w - 1,
 			y: area.y + 1}
+		assert pane_under(mut app, press.x, press.y) == none
+		assert pane_under(mut app, press.x - 1, press.y) == ?&Pane(pane)
 		app.dispatch(press)
-		assert pane.top == 0
+		assert pane.canvas.top == 0 && !pane.canvas.has_mouse_capture()
 		assert pane.selected.len == 1 && pane.selected[pane.entries[0].path]
 		motion := vtk.Event{...press, motion: true, x: area.x - 1, y: area.y + area.h}
 		app.dispatch(motion)
 		columns := if view == .icons { pane.icon_cols() } else { 1 }
 		rows := if view == .icons { pane.icon_rows() } else { pane.list_rows() }
-		assert pane.top == ((pane.entries.len + columns - 1) / columns - rows) * columns
+		assert pane.canvas.top == (pane.entries.len + columns - 1) / columns - rows
 		assert pane.selected.len == 1 && pane.selected[pane.entries[0].path]
 		assert !pane.marquee && !pane.shared.drag.active
 		app.dispatch(vtk.Event{...motion, pressed: false, motion: false})
-		assert !pane.canvas.has_mouse_capture()
+		app.dispatch(vtk.Event{...press, button: .wheel_up})
+		assert pane.canvas.top == (pane.entries.len + columns - 1) / columns - rows - 1
 	}
 }
 

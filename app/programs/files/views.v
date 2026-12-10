@@ -170,6 +170,16 @@ fn (mut p Pane) icon_rows() int {
 	return math.max(1, p.canvas.rect().h / tile_height)
 }
 
+fn pane_rows(c &vtk.Ctl) (int, int) {
+	p := pane_from(c) or { return 0, 0 }
+	if p.issue != '' { return 0, 0 }
+	if p.view == .icons {
+		cols := p.icon_cols()
+		return (p.entries.len + cols - 1) / cols, p.icon_rows()
+	}
+	return p.entries.len, p.list_rows()
+}
+
 // ---------------------------------------------------------------------------
 // Painting
 // ---------------------------------------------------------------------------
@@ -212,11 +222,6 @@ fn paint_pane(mut c vtk.Ctl, mut s vtk.Screen) {
 		.list { p.paint_list(mut s, r, t) }
 		.icons { p.paint_icons(mut s, r, t) }
 		.columns { p.paint_columns(mut s, r, t) }
-	}
-	if bar := p.scrollbar(r) {
-		x := r.x + r.w - 1
-		s.fill(vtk.Rect{x, r.y, 1, r.h}, `░`, t.dim, t.bg)
-		s.fill(vtk.Rect{x, r.y + bar.y, 1, bar.height}, `█`, t.frame, t.bg)
 	}
 	if p.marquee {
 		band := vtk.Rect{r.x + p.mq_x, r.y + p.mq_y, math.max(2, p.mq_x2 - p.mq_x + 1), math.max(2, p.mq_y2 - p.mq_y + 1)}
@@ -289,7 +294,7 @@ fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 			s.fill(vtk.Rect{r.x, y, r.w, 1}, `─`, t.dim, t.bg)
 			continue
 		}
-		index := p.top + i - header_rows
+		index := p.canvas.top + i - header_rows
 		if index < 0 || index >= p.entries.len { break }
 		e := p.entries[index]
 		sel := p.selected[e.path]
@@ -319,7 +324,7 @@ fn (p &Pane) paint_icons(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 	cols := p.icon_cols()
 	rows := p.icon_rows()
 	has_focus := focused(p.canvas, p)
-	start := (p.top / cols) * cols
+	start := p.canvas.top * cols
 	for slot in 0 .. rows * cols {
 		index := start + slot
 		if index >= p.entries.len { break }
@@ -382,7 +387,7 @@ fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 		if w < 4 { continue }
 		cursor := if last { p.cursor } else { col.cursor }
 		rows := math.max(1, r.h - 1)
-		top := if last { p.top } else { math.max(0, cursor - rows + 1) }
+		top := if last { p.canvas.top } else { math.max(0, cursor - rows + 1) }
 		s.fill(vtk.Rect{x, r.y, w, 1}, ` `, t.accent, t.bg)
 		s.text(x, r.y, clip_text(' ${os.base(col.path)} ' + arrow, w, ellipsis(s)), t.accent,
 			t.bg, vtk.bold)
@@ -420,23 +425,4 @@ fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme) {
 			s.fill(vtk.Rect{x + w, r.y, 1, r.h}, `│`, t.dim, t.bg)
 		}
 	}
-}
-
-struct PaneScrollbar {
-	y       int // Thumb offset from the top of the pane.
-	height  int
-	limit   int // Maximum first visible row.
-	columns int
-}
-
-fn (p &Pane) scrollbar(r vtk.Rect) ?PaneScrollbar {
-	if p.issue != '' || p.view == .columns || r.w < 3 || r.h < 3 { return none }
-	columns := if p.view == .icons { p.icon_cols() } else { 1 }
-	visible := if p.view == .icons { p.icon_rows() } else { p.list_rows() }
-	total := (p.entries.len + columns - 1) / columns
-	if total <= visible { return none }
-	limit := total - visible
-	height := math.max(1, r.h * visible / total)
-	y := vtk.clamp(p.top / columns, 0, limit) * (r.h - height) / limit
-	return PaneScrollbar{y: y, height: height, limit: limit, columns: columns}
 }

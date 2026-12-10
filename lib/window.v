@@ -243,6 +243,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.reordered = none
 	c.tab_add = none
 	c.paint = none
+	c.canvas_rows = none
 	c.md.linkfn = none
 	app.dirty = true
 }

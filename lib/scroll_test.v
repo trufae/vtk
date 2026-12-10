@@ -143,7 +143,7 @@ fn test_scrollbar_drag_starts_at_the_current_position() {
 	view := c.editor_height()
 	track := c.y + 1
 	rows := c.editor_rows().len
-	thumb, at := scrollbar_thumb(rows, view, start)
+	thumb, at := scrollbar_thumb(rows, view, start, view)
 	assert thumb > 1 && at + thumb < view
 	thumb_y := track + at
 	for y in [track - 1, track + view] {
@@ -203,4 +203,42 @@ fn test_wheel_does_not_reposition_or_release_a_dragged_scrollbar() {
 	assert c.top > top
 	app.dispatch(Event{ kind: .mouse, button: .left, x: x, y: y + 1 })
 	assert app.scroll_drag == none
+}
+
+fn test_canvas_scrollbar_owns_the_painted_column_when_visible() {
+	mut app := new_app()
+	app.desktop = false
+	mut window := app.window('Scrollable canvas', 28, 12)
+	mut c := canvas(1, 1, fn (mut ctl Ctl, mut s Screen) {
+		s.fill(ctl.rect(), `#`, white, black)
+	})
+	c.expand = true
+	c.scrollbar = true
+	c.row_count = 30
+	c.canvas_rows = fn (ctl &Ctl) (int, int) { return ctl.row_count, 3 }
+	c.mouse_capture = true
+	c.mousefn = fn (mut ctl Ctl, _ Event, mut _ App) bool {
+		ctl.data++
+		return true
+	}
+	window.add(mut c)
+	app.redraw()
+	x, y := c.x + c.w - 1, c.y
+	assert app.screen.cells[y * app.width + x - 1].glyph == '#'
+	assert app.screen.cells[y * app.width + x].glyph == '█'
+	press := Event{kind: .mouse, button: .left, pressed: true, x: x, y: y}
+	app.dispatch(Event{...press, button: .wheel_down})
+	assert c.top == 1 && c.data == 0
+	app.dispatch(press)
+	assert same_ctl(app.scroll_drag, c) && app.drag == none && c.data == 0
+	app.dispatch(Event{...press, x: x - 2, y: y + c.h, motion: true})
+	assert c.top == 27 && c.data == 0
+	app.dispatch(Event{...press, x: x - 2, pressed: false})
+	assert app.scroll_drag == none && c.data == 0
+
+	c.row_count = 3
+	app.redraw()
+	assert c.top == 0 && app.screen.cells[y * app.width + x].glyph == '#'
+	app.dispatch(press)
+	assert c.data == 1 && c.has_mouse_capture()
 }

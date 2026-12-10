@@ -313,7 +313,16 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		}
 		.canvas {
 			app.fill_ctl(c, white, black)
+			total, view := c.canvas_scroll_dimensions()
+			if view > 0 { c.top = clamp(c.top, 0, max(0, total - view)) }
+			track := c.scrollbar_track(total, view, 0)
+			clip := app.screen.clip
+			if track.w > 0 { app.screen.set_clip(c.content_rect().inset(Insets{right: track.w})) }
 			if paint := c.paint { paint(mut c, mut app.screen) }
+			if track.w > 0 {
+				app.screen.restore_clip(clip)
+				app.paint_scrollbar(c, track, total, view)
+			}
 		}
 		.terminal { app.screen.set_clip(c.content_rect()); app.draw_terminal(mut c) }
 		.split {
@@ -354,16 +363,44 @@ fn (mut app App) draw_combo_field(c &Ctl, field Rect, surface Rect, hovered bool
 }
 
 fn (mut app App) draw_scrollbar(c &Ctl, total int, viewport int, inset int) {
-	if !c.scrollbar || c.w < 1 || viewport < 1 { return }
-	t := app.theme
-	app.screen.fill(Rect{c.x + c.w - 1, c.y + inset, 1, viewport}, `░`, t.dim, t.bg)
-	thumb, at := scrollbar_thumb(total, viewport, c.scroll_position())
-	app.screen.fill(Rect{c.x + c.w - 1, c.y + inset + at, 1, thumb}, `█`, t.frame, t.bg)
+	app.paint_scrollbar(c, c.scrollbar_track(total, viewport, inset), total, viewport)
 }
 
-fn scrollbar_thumb(total int, viewport int, top int) (int, int) {
-	thumb := max(1, int(i64(viewport) * viewport / max(viewport, total)))
-	at := if total > viewport { int(i64(top) * (viewport - thumb) / (total - viewport)) } else { 0 }
+fn (c &Ctl) scrollbar_track(total int, view int, inset int) Rect {
+	if !c.scrollbar || c.w < 1 || view < 1 { return Rect{} }
+	if c.kind == .canvas {
+		if total <= view || c.w < 2 || c.h < 2 { return Rect{} }
+		return Rect{c.x + c.w - 1, c.y, 1, c.h}
+	}
+	return Rect{c.x + c.w - 1, c.y + inset, 1, view}
+}
+
+// canvas_viewport is the canvas drawing area after reserving a visible scrollbar.
+pub fn (c &Ctl) canvas_viewport() Rect {
+	if c.kind != .canvas || !c.scrollbar { return c.content_rect() }
+	total, view := c.canvas_scroll_dimensions()
+	return c.content_rect().inset(Insets{right: c.scrollbar_track(total, view, 0).w})
+}
+
+fn (c &Ctl) canvas_scroll_dimensions() (int, int) {
+	if rows := c.canvas_rows {
+		total, view := rows(c)
+		return max(0, total), max(0, view)
+	}
+	return 0, 0
+}
+
+fn (mut app App) paint_scrollbar(c &Ctl, track Rect, total int, view int) {
+	if track.w == 0 { return }
+	t := app.theme
+	app.screen.fill(track, `░`, t.dim, t.bg)
+	thumb, at := scrollbar_thumb(total, view, c.scroll_position(), track.h)
+	app.screen.fill(Rect{track.x, track.y + at, track.w, thumb}, `█`, t.frame, t.bg)
+}
+
+fn scrollbar_thumb(total int, viewport int, top int, track int) (int, int) {
+	thumb := max(1, int(i64(track) * viewport / max(viewport, total)))
+	at := if total > viewport { int(i64(top) * (track - thumb) / (total - viewport)) } else { 0 }
 	return thumb, at
 }
 
@@ -379,6 +416,7 @@ fn (c &Ctl) scroll_position() int {
 
 fn (mut c Ctl) scroll_dimensions() (int, int) {
 	match c.kind {
+		.canvas { return c.canvas_scroll_dimensions() }
 		.table { return c.table_view_row_count() - c.table_frozen_height(), max(1, c.h - 1 - c.table_frozen_height()) }
 		.tree { return c.tree_layout().height(), c.h }
 		.multiline, .markdown { return c.editor_rows().len, c.editor_height() }

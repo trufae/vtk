@@ -58,7 +58,6 @@ mut:
 	cursor_path string
 	anchor      int = -1
 	anchor_path string
-	top         int
 	view        View
 	sort        SortBy
 	descending  bool
@@ -66,7 +65,6 @@ mut:
 	history     []string
 	ahead       []string
 	cols        []Column
-	scroll_grab ?int
 	pressing    bool
 	press_row   int = -1
 	press_empty bool
@@ -143,40 +141,17 @@ fn (mut p Pane) navigate(path string, remember bool) bool {
 	p.cursor_path = ''
 	p.anchor = -1
 	p.anchor_path = ''
-	p.top = 0
+	p.canvas.top = 0
 	p.refresh()
 	return true
 }
 
 fn (mut p Pane) ensure_visible() {
-	if p.entries.len == 0 {
-		p.top = 0
-		return
-	}
-	if p.view == .icons {
-		cols := p.icon_cols()
-		rows := p.icon_rows()
-		row := math.max(0, p.cursor) / cols
-		first := p.top / cols
-		if row < first { p.top = row * cols }
-		if row >= first + rows { p.top = (row - rows + 1) * cols }
-		p.top = vtk.clamp(p.top, 0, math.max(0, p.entries.len - 1))
-		return
-	}
-	rows := p.list_rows()
-	cursor := math.max(0, p.cursor)
-	if cursor < p.top { p.top = cursor }
-	if cursor >= p.top + rows { p.top = cursor - rows + 1 }
-	p.top = vtk.clamp(p.top, 0, math.max(0, p.entries.len - rows))
-}
-
-fn (mut p Pane) scroll(delta int) {
-	if p.entries.len == 0 { return }
 	columns := if p.view == .icons { p.icon_cols() } else { 1 }
-	visible := if p.view == .icons { 1 } else { p.list_rows() }
-	limit := math.max(0, p.entries.len - visible)
-	p.top = int(math.clip(i64(p.top) + i64(delta) * i64(columns), 0, i64(limit)))
-	p.canvas.invalidate_paint()
+	total, visible := pane_rows(p.canvas)
+	row := math.max(0, p.cursor) / columns
+	top := vtk.clamp(p.canvas.top, row - visible + 1, row)
+	p.canvas.top = vtk.clamp(top, 0, math.max(0, total - visible))
 }
 
 fn (mut p Pane) update_status() {
@@ -372,40 +347,13 @@ fn (mut p Pane) release(x int, y int, mut app vtk.App) {
 
 fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut p := pane_from(c) or { return false }
-	if e.button == .wheel_up || e.button == .wheel_down {
-		p.scroll(app.wheel_delta(e))
-		return true
-	}
+	if e.button in [.wheel_up, .wheel_down, .wheel_left, .wheel_right] { return false }
 	area := c.rect()
 	lx, ly := e.x - area.x, e.y - area.y
-	if grab := p.scroll_grab {
-		if e.pressed && c.has_mouse_capture() {
-			if e.motion && e.button == .left {
-				if bar := p.scrollbar(area) {
-					row := ly - grab
-					if row != bar.y {
-						travel := area.h - bar.height
-						// Round up so the thumb reaches the requested track row.
-						top := (vtk.clamp(row, 0, travel) * bar.limit + travel - 1) / travel
-						p.top = top * bar.columns
-					}
-				}
-			}
-			return true
-		}
-		p.scroll_grab = none
-	}
 	if e.pressed && !e.motion && e.button == .left {
 		if p.shared.drag.active {
 			cancel_drag(mut app, mut p)
 			return true
-		}
-		if lx == area.w - 1 {
-			if bar := p.scrollbar(area) {
-				p.release(lx, ly, mut app)
-				p.scroll_grab = ly - bar.y
-				return true
-			}
 		}
 		p.press(lx, ly, e, mut app)
 		return true
@@ -692,7 +640,8 @@ enum FilesAction {
 
 fn set_view(mut p Pane, view View) {
 	p.view = view
-	p.top = 0
+	p.canvas.top = 0
+	p.canvas.scrollbar = view != .columns
 	if view == .columns { p.build_columns() }
 	p.update_status()
 	p.canvas.invalidate()
@@ -916,6 +865,8 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	canvas.expand = true
 	canvas.focusable = true
 	canvas.mouse_capture = true
+	canvas.scrollbar = true
+	canvas.canvas_rows = pane_rows
 	canvas.set_context(p)
 	canvas.mousefn = pane_mouse
 	canvas.keyfn = pane_key

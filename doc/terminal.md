@@ -93,6 +93,12 @@ For a non-expanding canvas in a scroll pane's vertical box, set
 terminal cells. The canvas uses the available width and its fitted height
 contributes to the scroll range.
 
+For a canvas that draws a range of rows, set `canvas.canvas_rows` to a callback
+that returns the total and visible row counts. Use `content_rect()` to calculate
+the counts and `canvas.top` as the first row to draw. With `canvas.scrollbar = true`,
+VTK reserves the last column when the rows overflow and handles pointer input
+there. Use `canvas_viewport()` when hit testing the canvas separately.
+
 `app.overlay` is an optional `fn (mut vtk.App, mut vtk.Screen)` painter that runs
 after windows, notices and popups. Use it for floating feedback such as drag
 previews. It follows partial repaint clipping, so invalidate the old and new

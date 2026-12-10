@@ -627,12 +627,36 @@ pub fn (mut app App) scroll_ctl(mut c Ctl, rows int) bool {
 			return true
 		}
 	}
-	if c.kind !in [.scroll, .table, .tree, .multiline, .markdown, .terminal] || (c.kind == .scroll && c.kids.len == 0) {
+	if c.kind !in [.canvas, .scroll, .table, .tree, .multiline, .markdown, .terminal]
+		|| (c.kind == .scroll && c.kids.len == 0) {
 		return false
 	}
 	total, viewport := c.scroll_dimensions()
 	if c.kind == .terminal && total <= viewport { return false }
+	if c.kind == .canvas && (viewport == 0 || total <= viewport) { return false }
 	return c.scroll_rows(rows, total, viewport)
+}
+
+fn (mut app App) scrollbar_mouse(mut c Ctl, e Event) bool {
+	if !c.scrollbar || e.x != c.x + c.w - 1 { return false }
+	total, view := c.scroll_dimensions()
+	if view <= 0 { return false }
+	inset := match c.kind {
+		.table { 1 + c.table_frozen_height() }
+		.markdown { int(c.md.ruler_top) }
+		else { 0 }
+	}
+	over_track := c.scrollbar_track(total, view, inset).contains(e.x, e.y)
+	if !over_track { return c.kind != .canvas }
+	if e.pressed && !e.motion && e.button == .left {
+		app.scroll_drag = c
+		app.scroll_drag_y, app.scroll_drag_last_y = e.y, e.y
+		app.scroll_drag_top = c.scroll_position()
+		app.scroll_total, app.scroll_view = total, view
+	} else if e.button in [.wheel_up, .wheel_down] {
+		app.scroll_ctl(mut c, app.wheel_delta(e))
+	}
+	return true
 }
 
 fn (mut app App) mouse(e Event) {
@@ -693,8 +717,10 @@ fn (mut app App) mouse(e Event) {
 		}
 		if e.y == app.scroll_drag_last_y { return }
 		app.scroll_drag_last_y = e.y
-		total, view := if c.kind == .terminal { c.scroll_dimensions() } else { app.scroll_total, app.scroll_view }
+		total, view := if c.kind in [.canvas, .terminal] { c.scroll_dimensions() } else { app.scroll_total, app.scroll_view }
 		if total <= view { return }
+		track := c.scrollbar_track(total, view, 0)
+		if track.h == 0 { return }
 		limit := total - view
 		// Keep the anchor at the live end when terminal history grows during a drag.
 		start_top := if app.scroll_drag_top == app.scroll_total - app.scroll_view {
@@ -703,11 +729,11 @@ fn (mut app App) mouse(e Event) {
 			clamp(app.scroll_drag_top, 0, limit)
 		}
 		delta := e.y - app.scroll_drag_y
-		thumb, start := scrollbar_thumb(total, view, start_top)
+		thumb, start := scrollbar_thumb(total, view, start_top, track.h)
 		top := if delta == 0 {
 			start_top
 		} else {
-			scrollbar_top(start + delta, max(1, view - thumb), limit)
+			scrollbar_top(start + delta, max(1, track.h - thumb), limit)
 		}
 		rows := top - c.scroll_position()
 		if rows != 0 { c.scroll_rows(rows, total, view) }
@@ -918,6 +944,7 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if e.button.is_wheel() && app.repeats_wheel(e, w) { return }
+	if c.kind == .canvas && app.scrollbar_mouse(mut c, e) { return }
 	if e.button == .right && e.pressed {
 		mut p := c
 		for {
@@ -960,23 +987,7 @@ fn (mut app App) mouse(e Event) {
 	if e.button != .left || !e.pressed || e.motion { return }
 	if c.kind == .tabs && c.click_tab_scroll_arrow(e.x, e.y) { return }
 	app.set_focus(c)
-	if c.scrollbar && e.x == c.x + c.w - 1 {
-		total, view := c.scroll_dimensions()
-		if view > 0 {
-			inset := match c.kind {
-				.table { 1 + c.table_frozen_height() }
-				.markdown { int(c.md.ruler_top) }
-				else { 0 }
-			}
-			if e.y >= c.y + inset && e.y < c.y + inset + view {
-				app.scroll_drag = c
-				app.scroll_drag_y, app.scroll_drag_last_y = e.y, e.y
-				app.scroll_drag_top = c.scroll_position()
-				app.scroll_total, app.scroll_view = total, view
-			}
-			return
-		}
-	}
+	if c.kind != .canvas && app.scrollbar_mouse(mut c, e) { return }
 	match c.kind {
 		.split {
 			if c.resizable && c.split_divider().contains(e.x, e.y) { app.drag = c }

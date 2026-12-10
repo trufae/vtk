@@ -79,6 +79,9 @@ pub interface ControlContext {}
 pub type Callback = fn (mut Ctl, mut App)
 pub type KeyCallback = fn (mut Ctl, Event, mut App) bool
 pub type ScrollCallback = fn (mut Ctl, int, mut App) bool
+// CanvasRowsCallback returns the total and visible logical rows for a canvas.
+// The canvas paints from Ctl.top. Return zero visible rows to disable scrolling.
+pub type CanvasRowsCallback = fn (&Ctl) (int, int)
 pub type CloseCallback = fn (mut Ctl, mut App) bool
 pub type CellCallback = fn (&Ctl, int, int) string
 pub type PaintCallback = fn (mut Ctl, mut Screen)
@@ -106,6 +109,7 @@ pub mut:
 	destroy       ?Callback
 	cellfn        ?CellCallback
 	paint         ?PaintCallback
+	canvas_rows   ?CanvasRowsCallback
 	mousefn       ?KeyCallback
 	mouse_enter   ?Callback
 	mouse_leave   ?Callback

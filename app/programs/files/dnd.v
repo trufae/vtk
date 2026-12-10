@@ -106,7 +106,11 @@ fn pane_under(mut app vtk.App, x int, y int) ?&Pane {
 	for i := windows.len - 1; i >= 0; i-- {
 		w := windows[i]
 		if w.is_closed() || w.is_minimized() || !w.rect().contains(x, y) { continue }
-		if c := w.hit(x, y) { return pane_at_ctl(c) }
+		if c := w.hit(x, y) {
+			p := pane_at_ctl(c) or { return none }
+			if p.canvas.canvas_viewport().contains(x, y) { return p }
+		}
+		return none
 	}
 	return none
 }
@@ -116,13 +120,13 @@ fn hit_entry(p &Pane, x int, y int) (int, int) {
 	match p.view {
 		.list {
 			if y < header_rows { return -1, -1 }
-			index := p.top + y - header_rows
+			index := p.canvas.top + y - header_rows
 			if index >= p.entries.len { return -1, -1 }
 			return -1, index
 		}
 		.icons {
 			cols := p.icon_cols()
-			start := (p.top / cols) * cols
+			start := p.canvas.top * cols
 			index := start + (y / tile_height) * cols + x / tile_width
 			if index >= p.entries.len { return -1, -1 }
 			return -1, index
@@ -134,7 +138,7 @@ fn hit_entry(p &Pane, x int, y int) (int, int) {
 			if y < 1 { return -1, -1 }
 			col := p.cols[column]
 			rows := math.max(1, p.canvas.rect().h - 1)
-			top := if column == p.cols.len - 1 { p.top } else { math.max(0, col.cursor - rows + 1) }
+			top := if column == p.cols.len - 1 { p.canvas.top } else { math.max(0, col.cursor - rows + 1) }
 			index := top + y - 1
 			if index >= p.column_entries(column).len { return -1, -1 }
 			return column, index
@@ -287,7 +291,7 @@ fn (mut p Pane) marquee_select(x int, y int) {
 	match p.view {
 		.icons {
 			cols := p.icon_cols()
-			start := (p.top / cols) * cols
+			start := p.canvas.top * cols
 			for index, entry in p.entries {
 				slot := index - start
 				if slot < 0 { continue }
@@ -300,7 +304,7 @@ fn (mut p Pane) marquee_select(x int, y int) {
 		}
 		.list {
 			for index, entry in p.entries {
-				row_y := index - p.top + header_rows
+				row_y := index - p.canvas.top + header_rows
 				if row_y >= lo_y && row_y <= hi_y { p.selected[entry.path] = true }
 			}
 		}

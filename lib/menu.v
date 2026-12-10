@@ -208,7 +208,7 @@ fn (mut app App) popup_scrollbar_press(at int, y int) {
 	}
 	owner := p.popup_owner or { return }
 	body := p.popup_body()
-	thumb, start := scrollbar_thumb(owner.kids.len, body.h, p.top)
+	thumb, start := scrollbar_thumb(owner.kids.len, body.h, p.top, body.h)
 	row := y - body.y
 	if row < start || row >= start + thumb {
 		app.scroll_popup(at, if row < start { -body.h } else { body.h })
@@ -226,7 +226,7 @@ fn (mut app App) drag_popup_scrollbar(p &Ctl, y int) {
 	}
 	owner := p.popup_owner or { return }
 	body := p.popup_body()
-	thumb, start := scrollbar_thumb(owner.kids.len, body.h, p.top)
+	thumb, start := scrollbar_thumb(owner.kids.len, body.h, p.top, body.h)
 	travel := body.h - thumb
 	row := y - body.y - app.popup_thumb_offset
 	if travel <= 0 || row == start { return }
