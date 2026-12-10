@@ -31,7 +31,8 @@ enum vtk_theme_preset {
     VTK_THEME_TEAL,
     VTK_THEME_MODERN,
     VTK_THEME_SERIAL,
-    VTK_THEME_WINEIGHT
+    VTK_THEME_WINEIGHT,
+    VTK_THEME_ANSI
 };
 
 enum vtk_event_kind {

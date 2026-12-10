@@ -5,6 +5,7 @@ Window title="VML preferences" width=54 height=18 dismissable {
 			Grid {
 				Label text=Theme;
 				Combo $theme col=1 value={theme_index(app.theme)} {
+					Item text=ANSI;
 					Item text=Borland;
 					Item text="Light Borland";
 					Item text=Dark;

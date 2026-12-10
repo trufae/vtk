@@ -2,7 +2,7 @@ module main
 
 import vtk
 
-const theme_presets = [vtk.Preset.borland, .light_borland, .dark, .light, .teal, .modern,
+const theme_presets = [vtk.Preset.ansi, .borland, .light_borland, .dark, .light, .teal, .modern,
 	.serial, .wineight]
 
 fn theme_index(current vtk.Theme) int {

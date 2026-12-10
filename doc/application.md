@@ -223,16 +223,22 @@ in code, or with `wheel_lines` in the `[vtk]` section of `~/vtk.ini`.
 
 Settings persist theme colors, the desktop background, the bar position and clock,
 shadows, inactive dimming, mouse cursor options, Vim mode, and move/resize
-bindings. Theme presets are Borland, Light Borland, Dark, Light, Teal, Modern,
-Serial and `wineight`. Selecting `wineight` enables title gradients and uses a
+bindings. **ANSI** is the default theme and follows the terminal palette.
+Choose **Borland** for the DOS Turbo Vision colors in fixed VGA RGB, including
+the gray desktop and menus, blue windows, and green buttons.
+[Borland Turbo Vision palette](https://github.com/keskival/turbo-pascal-experiments/blob/master/SOURCE/APP.PAS)
+[IBM VGA color set](https://ardent-tool.com/video/IBM_VGA_XGA_Technical_Reference_Manual_May92.pdf#page=35)
+
+Other presets include Light Borland, Dark, Light, Teal, Modern, Serial and
+`wineight`. Selecting `wineight` enables title gradients and uses a
 Windows 98-style RGB palette with a teal desktop, silver controls, white
 fields, navy selections, and blue active titles. Inactive titles fade from
 gray to silver.
 `app.theme` can be edited directly. Window titlebars use `title`, `title_bg` and
 `title_bg_end`. Dimmed inactive titles use `inactive_title`, `inactive_title_bg`
 and `inactive_title_bg_end`. Gradients span the title and its window buttons.
-Focused controls use the `focus_fg` and `focus_bg` pair. Dark and Modern use
-RGB palettes for consistent contrast across terminal color schemes.
+Focused controls use the `focus_fg` and `focus_bg` pair. Borland, Dark and Modern
+use RGB palettes for consistent colors across truecolor terminals.
 `color_rgb` and `color_256` provide extended colors.
 Serial uses basic ANSI colors and ASCII fallbacks when gradients are off.
 

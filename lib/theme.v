@@ -82,7 +82,7 @@ fn color_blend(start int, end int, position int, span int) int {
 		((start & 255) * (span - position) + (end & 255) * position) / span)
 }
 
-const theme_names = ['Borland', 'Light Borland', 'Dark', 'Light', 'Teal', 'Modern', 'Serial', 'wineight']
+const theme_names = ['Borland', 'Light Borland', 'Dark', 'Light', 'Teal', 'Modern', 'Serial', 'wineight', 'ANSI']
 
 fn default_title_gradient_end(background int, foreground int, inactive bool) int {
 	for i in 0 .. theme_names.len {
@@ -103,12 +103,50 @@ pub enum Preset {
 	modern
 	serial
 	wineight
+	ansi
 }
 
 pub fn theme_preset(preset Preset) Theme {
 	mut t := Theme{}
 	match preset {
-		.borland {}
+		.borland {
+			// Turbo Vision's DOS desktop (0x71), blue windows (0x17/0x1F),
+			// menus (0x70/0x20), and controls (0x20/0x31) in VGA RGB.
+			dos_black := color_rgb(0, 0, 0)
+			dos_blue := color_rgb(0, 0, 170)
+			dos_green := color_rgb(0, 170, 0)
+			dos_cyan := color_rgb(0, 170, 170)
+			dos_gray := color_rgb(170, 170, 170)
+			dos_white := color_rgb(255, 255, 255)
+			t.desk_bg = dos_gray
+			t.desk_fg = dos_blue
+			t.bg = dos_blue
+			t.fg = dos_white
+			t.dim = dos_gray
+			t.frame = dos_white
+			t.title = dos_white
+			t.title_bg = dos_blue
+			t.title_bg_end = dos_black
+			t.inactive_title = dos_gray
+			t.inactive_title_bg = dos_blue
+			t.inactive_title_bg_end = dos_black
+			t.btn_bg = dos_green
+			t.btn_fg = dos_black
+			t.focus_bg = dos_cyan
+			t.focus_fg = dos_blue
+			t.field_bg = dos_blue
+			t.field_fg = dos_white
+			t.sel_bg = dos_green
+			t.sel_fg = dos_black
+			t.bar_bg = dos_gray
+			t.bar_fg = dos_black
+			t.menu_bg = dos_gray
+			t.menu_fg = dos_black
+			t.tool_bg = dos_cyan
+			t.tool_fg = dos_blue
+			t.accent = color_rgb(255, 255, 85)
+		}
+		.ansi {}
 		.light_borland {
 			t.bg = white
 			t.fg = black

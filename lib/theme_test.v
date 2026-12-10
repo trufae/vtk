@@ -38,11 +38,44 @@ fn test_titlebar_colors_roundtrip_through_settings_and_older_settings_still_load
 	assert loaded.theme.inactive_title_bg_end != loaded.theme.inactive_title_bg
 }
 
-// Reference xterm colors for the ANSI presets; Dark and Modern specify RGB.
+fn test_borland_uses_dos_rgb_colors_and_ansi_is_the_default() {
+	mut app := new_app()
+	assert app.theme == theme_preset(.ansi)
+	assert app.theme.bg == blue
+	t := theme_preset(.borland)
+	assert color_as_rgb(t.desk_fg) == 0x0000aa && color_as_rgb(t.desk_bg) == 0xaaaaaa
+	assert color_as_rgb(t.fg) == 0xffffff && color_as_rgb(t.bg) == 0x0000aa
+	assert color_as_rgb(t.btn_fg) == 0x000000 && color_as_rgb(t.btn_bg) == 0x00aa00
+	assert color_as_rgb(t.menu_fg) == 0x000000 && color_as_rgb(t.menu_bg) == 0xaaaaaa
+	$for field in Theme.fields {
+		$if field.typ is int {
+			assert t.$(field.name) & 0x1000000 != 0, field.name
+		}
+	}
+	app.theme = t
+	app.redraw()
+	mut terminal := new_terminal(app.width, app.height)
+	terminal.feed(app.screen.diff())
+	assert terminal.cells[0].fg == t.desk_fg && terminal.cells[0].bg == t.desk_bg
+}
+
+fn test_settings_roundtrip_dos_borland_and_original_ansi_palettes() ! {
+	path := os.join_path(os.temp_dir(), 'vtk-borland-${os.getpid()}.ini')
+	defer { os.rm(path) or {} }
+	mut saved := new_app()
+	saved.settings_file(path)
+	mut loaded := new_app()
+	loaded.settings_file(path)
+	for preset in [Preset.borland, .ansi] {
+		saved.theme = theme_preset(preset)
+		saved.settings_save()!
+		loaded.settings_load()!
+		assert loaded.theme == saved.theme
+	}
+}
+
 fn theme_test_luminance(color int) f64 {
-	ansi := [0x000000, 0xcd0000, 0x00cd00, 0xcdcd00, 0x0000ee, 0xcd00cd, 0x00cdcd, 0xe5e5e5,
-		0x7f7f7f, 0xff0000, 0x00ff00, 0xffff00, 0x5c5cff, 0xff00ff, 0x00ffff, 0xffffff]
-	rgb := if color & 0x1000000 != 0 { color & 0xffffff } else { ansi[color] }
+	rgb := color_as_rgb(color)
 	mut channels := []f64{}
 	for shift in [16, 8, 0] {
 		value := f64((rgb >> shift) & 255) / 255.0

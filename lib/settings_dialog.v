@@ -159,7 +159,7 @@ fn (mut app App) refresh_bar_widget_settings() {
 }
 
 fn (mut s Settings) sync(app &App) {
-	mut selected := 0
+	mut selected := int(Preset.ansi)
 	for i in 0 .. theme_names.len {
 		preset := theme_preset(Preset.from(i) or { continue })
 		if Theme{ ...app.theme, desk_bg: preset.desk_bg } == preset { selected = i }
@@ -287,7 +287,6 @@ pub fn (mut app App) settings_dialog() {
 	mut theme_row := box(false)
 	mut theme_label := label('Theme:')
 	theme_row.add(mut theme_label)
-	s.theme.expand = true
 	theme_row.add(mut s.theme)
 	appearance.add(mut theme_row)
 	mut desktop_row := box(false)

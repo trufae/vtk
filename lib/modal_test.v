@@ -391,6 +391,7 @@ fn change_settings_appearance(mut app App) {
 	buttons := body.kids.last().kids
 	app.redraw()
 	assert form.kids[0].text() == '' && theme.y == form.y + 1
+	assert theme.w == theme.pw && theme.x + theme.w < form.x + form.w
 	assert theme.value == int(Preset.dark)
 	app.set_focus(gradient)
 	app.dispatch(Event{ key: int(Key.space) })
@@ -428,13 +429,14 @@ fn check_saved_settings_appearance_and_reset(mut app App) {
 	assert app.theme == theme_preset(.light)
 	app.set_focus(theme)
 	app.dispatch(Event{ key: int(Key.down) })
-	for _ in 0 .. theme.kids.len { app.dispatch(Event{ key: int(Key.down) }) }
+	for _ in int(Preset.light) .. int(Preset.wineight) { app.dispatch(Event{ key: int(Key.down) }) }
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert theme.kids[theme.value].text() == 'wineight' && gradient.value == 1
 	assert app.theme == theme_preset(.wineight) && app.title_gradient
 	app.set_focus(buttons[1])
 	app.dispatch(Event{ key: int(Key.enter) })
 	assert app.theme == theme_default() && !app.title_gradient && gradient.value == 0
+	assert theme.value == int(Preset.ansi)
 	assert !app.settings_saved()
 	app.close(mut settings)
 }

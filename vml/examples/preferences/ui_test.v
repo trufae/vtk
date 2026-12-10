@@ -20,7 +20,7 @@ fn test_preferences_show_current_settings_and_apply_each_theme() {
 	mut defaults := body[4].children()[0]
 	mut apply := body[4].children()[1]
 	assert theme.children().len == theme_presets.len
-	assert theme.get_value() == 2 && desktops.get_value() == 3
+	assert theme.get_value() == 3 && desktops.get_value() == 3
 	assert cursor.get_value() == 1 && gradient.get_value() == 1
 	desktops.set_value(4)
 	cursor.set_value(0)
