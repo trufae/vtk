@@ -1,7 +1,6 @@
 module slides
 
 import encoding.base64
-import math
 import os
 import strconv
 import vtk
@@ -43,6 +42,9 @@ mut:
 	slides              []Slide
 	thumbnails          []&vtk.Ctl
 	path                string
+	saved_file_text     string
+	declined_file_text  ?string
+	reload_hook         int
 	dirty               bool
 	undo_stack          []DeckEdit
 	redo_stack          []DeckEdit
@@ -256,20 +258,79 @@ fn (deck &Deck) base_dir() string {
 	return if deck.path == '' { os.getwd() } else { os.dir(deck.path) }
 }
 
+fn read_deck_file(path string) !string {
+	stat := os.stat(path)!
+	if stat.get_filetype() != .regular { return error('Not a regular deck file: ${path}') }
+	return os.read_file(path)
+}
+
+fn (mut deck Deck) watch_file(text string, mut app vtk.App) {
+	deck.saved_file_text = text
+	deck.declined_file_text = none
+	if deck.reload_hook == 0 {
+		deck.reload_hook = app.every(1000, fn [mut deck] (mut app vtk.App) {
+			deck.check_for_reload(mut app)
+		})
+	}
+}
+
+fn deck_destroyed(mut window vtk.Ctl, mut app vtk.App) {
+	mut deck := window.context[Deck]() or { return }
+	if deck.reload_hook != 0 {
+		app.cancel_hook(deck.reload_hook)
+		deck.reload_hook = 0
+	}
+}
+
+fn (mut deck Deck) check_for_reload(mut app vtk.App) {
+	focus := app.focused_ctl() or { return }
+	if focus.owner_window() != ?&vtk.Ctl(deck.window) { return }
+	path := deck.path
+	text := read_deck_file(path) or { return }
+	if text == deck.saved_file_text {
+		deck.declined_file_text = none
+		return
+	}
+	if deck.declined_file_text == ?string(text) { return }
+	filename := os.file_name(path)
+	prompt := '${filename} changed on disk.' + if deck.dirty { '\nReloading will discard unsaved changes.' } else { '' }
+	choice := app.choice_for(deck.window, 'Reload slides?', ['Keep editing', 'Reload'], 2, prompt: prompt)
+	if deck.window.is_closed() || deck.path != path { return }
+	if choice != 1 {
+		deck.declined_file_text = text
+		return
+	}
+	latest := read_deck_file(path) or {
+		app.notify(err.msg(), 3000)
+		return
+	}
+	deck.load_text(latest, deck.current, mut app)
+}
+
 fn (mut deck Deck) save(save_as bool, mut app vtk.App) bool {
 	mut path := deck.path
 	if path == '' || save_as {
 		path = app.file_save_for(deck.window, 'Save slides',
 			if path == '' { 'slides.md' } else { path }) or { return false }
 	}
-	if path == '' || (os.abs_path(path) != os.abs_path(deck.path) && !common.confirm_replace(mut app, deck.window, path)) {
+	if path == '' { return false }
+	if os.abs_path(path) == os.abs_path(deck.path) {
+		if text := read_deck_file(path) {
+			if text != deck.saved_file_text && !app.confirm_for(deck.window, 'Overwrite slides?',
+				'This deck changed on disk. Overwrite the disk version?') {
+				return false
+			}
+		}
+	} else if !common.confirm_replace(mut app, deck.window, path) {
 		return false
 	}
-	vtk.save_atomic(path, deck.text()) or {
+	text := deck.text()
+	vtk.save_atomic(path, text) or {
 		app.notify(err.msg(), 3000)
 		return false
 	}
 	deck.path = path
+	deck.watch_file(text, mut app)
 	deck.saved_revision = deck.revision()
 	deck.last_text_edit = 0
 	deck.dirty = false
@@ -287,21 +348,22 @@ fn (mut deck Deck) open(recent ?string, mut app vtk.App) {
 		directory := if deck.path == '' { os.getwd() } else { os.dir(deck.path) }
 		app.file_pick_for(deck.window, directory) or { return }
 	}
-	text := os.read_file(path) or {
+	text := read_deck_file(path) or {
 		app.notify(err.msg(), 3000)
 		return
 	}
-	deck.slides = parse_deck(text)
-	deck.next_id = deck.slides.len + 1
-	for slide in deck.slides {
-		deck.next_id = math.max(deck.next_id, slide.id + 1)
-	}
 	deck.path = path
-	deck.reset_history()
-	deck.current = 0
-	deck.sync_presentation(mut app)
-	deck.rebuild_thumbnails(mut app)
-	deck.select(0, mut app)
+	deck.load_text(text, 0, mut app)
 	app.remember_recent_file(recent_scope, path)
 	app.notify('Opened ${path}', 1500)
+}
+
+fn (mut deck Deck) load_text(text string, index int, mut app vtk.App) {
+	deck.slides = parse_deck(text)
+	deck.next_id = deck.slides.len + 1
+	deck.watch_file(text, mut app)
+	deck.reset_history()
+	deck.sync_presentation(mut app)
+	deck.rebuild_thumbnails(mut app)
+	deck.select(index, mut app)
 }

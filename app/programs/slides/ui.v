@@ -605,19 +605,19 @@ fn new_deck_state(window &vtk.Ctl) &Deck {
 }
 
 fn new_deck(mut app vtk.App, path string) {
-	slides := if path == '' {
-		demo_deck()
-	} else {
-		text := os.read_file(path) or {
-			app.notify(err.msg(), 3000)
-			return
-		}
-		parse_deck(text)
+	if path == '' {
+		open_deck_window(mut app, '', demo_deck())
+		return
 	}
-	open_deck_window(mut app, path, slides)
+	text := read_deck_file(path) or {
+		app.notify(err.msg(), 3000)
+		return
+	}
+	mut deck := open_deck_window(mut app, path, parse_deck(text))
+	deck.watch_file(text, mut app)
 }
 
-fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
+fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	width, height := app.size()
 	mut deck := new_deck_state(app.window('VTK Slides', if width > 20 { width } else { 100 },
 		if height > 10 { height - 1 } else { 30 }, application_id: application_id))
@@ -628,6 +628,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	deck.next_id = deck.slides.len + 1
 	deck.window.set_context(deck)
 	deck.window.closing = closing
+	deck.window.destroy = deck_destroyed
 	deck.window.keyfn = slide_key
 	mut body := vtk.box(true)
 	mut toolbar := vtk.toolbar()
@@ -759,6 +760,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) {
 	deck.refresh()
 	deck.focus_slide(mut app)
 	app.remember_recent_file(recent_scope, path)
+	return deck
 }
 
 pub fn launch(mut app vtk.App) {

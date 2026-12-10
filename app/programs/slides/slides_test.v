@@ -183,6 +183,69 @@ fn test_incomplete_fence_cannot_hide_following_slides_or_notes() {
 	assert parsed[1].body == '# Next slide'
 }
 
+fn check_deck_without_reload_prompt(mut deck Deck, mut app vtk.App) {
+	hook := app.after(0, fn (mut _ vtk.App) { panic('unexpected reload prompt') })
+	deck.check_for_reload(mut app)
+	app.cancel_hook(hook)
+}
+
+fn test_open_deck_offers_to_reload_external_markdown_edits() {
+	path := os.join_path(os.temp_dir(), 'vtk-slides-reload-${os.getpid()}.md')
+	defer { os.rm(path) or {} }
+	os.write_file(path, '# First\n${slide_separator}\n# Original\n') or { panic(err) }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	open_file(mut app, path)
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	deck.select(1, mut app)
+	deck.change_text(.body, '# Unsaved', mut app)
+	changed := '# First\n${slide_separator}\n# External\n'
+	present_slide(mut deck, 1, false, mut app)
+	os.write_file(path, changed) or { panic(err) }
+	check_deck_without_reload_prompt(mut deck, mut app)
+	deck.stop_presentation(mut app)
+	app.after(1050, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing reload prompt') }
+		assert dialog.text() == 'Reload slides?'
+		app.redraw()
+		assert app.snapshot().contains('Reloading will discard unsaved changes.')
+		mut keep_editing := dialog.children()[0].children().last().children()[0]
+		keep_editing.fire()
+	})
+	for _ in 0 .. 25 {
+		app.step(60)
+		if deck.declined_file_text != none { break }
+	}
+	assert deck.declined_file_text == ?string(changed)
+	check_deck_without_reload_prompt(mut deck, mut app)
+	assert deck.dirty && deck.slides[1].body == '# Unsaved'
+	app.after(0, fn (mut app vtk.App) {
+		mut dialog := app.top_window() or { panic('missing overwrite prompt') }
+		assert dialog.text() == 'Overwrite slides?'
+		app.close(mut dialog)
+	})
+	assert !deck.save(false, mut app)
+	assert (os.read_file(path) or { panic(err) }) == changed
+
+	os.write_file(path, '# First\n${slide_separator}\n${hidden_slide_marker}\n# Updated\n') or { panic(err) }
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing reload prompt') }
+		assert dialog.text() == 'Reload slides?'
+		mut reload := dialog.children()[0].children().last().children()[1]
+		reload.fire()
+	})
+	deck.check_for_reload(mut app)
+	assert deck.current == 1 && deck.editor.text() == '# Updated'
+	assert deck.slides[1].hidden && !deck.dirty && deck.undo_stack.len == 0
+	deck.change_text(.body, '# Saved in Slides', mut app)
+	assert deck.save(false, mut app)
+	check_deck_without_reload_prompt(mut deck, mut app)
+	assert deck.slides[1].body == '# Saved in Slides' && !deck.dirty
+	app.close(mut deck.window)
+	app.step(0)
+	assert deck.reload_hook == 0
+}
+
 fn test_deck_undo_crosses_slide_edits_and_reordering() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
