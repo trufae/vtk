@@ -244,6 +244,10 @@ void vtk_window_on_destroy(vtk_control *window, vtk_destroy_callback callback, v
 vtk_control *vtk_canvas(vtk_control *parent, int32_t width, int32_t height,
     vtk_paint_callback callback, void *userdata);
 vtk_control *vtk_add_menu(vtk_control *parent, const char *title);
+/* Replaces the control's attached menu. Populate it with vtk_menu_item. */
+vtk_control *vtk_control_add_context_menu(vtk_control *control);
+/* Return true to open the attached menu on right-click or Ctrl+click. NULL clears the callback. */
+void vtk_control_on_context_menu(vtk_control *control, vtk_input_callback callback, void *userdata);
 /* shortcut is a display hint. Bind keys with vtk_control_on_key. */
 vtk_control *vtk_menu_item(vtk_control *menu, const char *title, const char *shortcut,
     vtk_change_callback callback, void *userdata);

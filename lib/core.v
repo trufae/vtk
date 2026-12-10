@@ -111,6 +111,9 @@ pub mut:
 	paint         ?PaintCallback
 	canvas_rows   ?CanvasRowsCallback
 	mousefn       ?KeyCallback
+	// Runs on a context press before the attached menu opens. Return false
+	// to decline, or true to use the menu currently attached with set_menu.
+	prepare_context_menu ?KeyCallback
 	mouse_enter   ?Callback
 	mouse_leave   ?Callback
 	data          i64
@@ -174,6 +177,7 @@ mut:
 	selected_node ?&Ctl
 	default_button ?&Ctl
 	popup_owner   ?&Ctl
+	popup_context ?&Ctl
 	menu          ?&Ctl
 	application_id string
 	modal_scope   ?ModalScope

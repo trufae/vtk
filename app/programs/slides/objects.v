@@ -163,6 +163,33 @@ fn workspace_area(c &vtk.Ctl) vtk.Rect {
 	return fit_slide(c.content_rect().inset(vtk.Insets{ left: 2, right: 2, top: 1, bottom: 1 }))
 }
 
+fn object_at(objects []SlideObject, area vtk.Rect, x int, y int) ?SlideObject {
+	if !area.contains(x, y) { return none }
+	for i := objects.len - 1; i >= 0; i-- {
+		if objects[i].bounds.contains(x, y) { return objects[i] }
+	}
+	return none
+}
+
+fn workspace_context(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	mut deck := c.context[Deck]() or { return false }
+	slide := deck.slides[deck.current] or { return false }
+	area := slide_interior(workspace_area(c), true)
+	deck.selected_object = -1
+	deck.object_drag = none
+	app.set_focus(c)
+	app.invalidate()
+	if object := object_at(slide_objects(slide.body, area), area, e.x, e.y) {
+		deck.selected_object = object.index
+	}
+	if menu := c.context_menu() {
+		for mut item in menu.children() {
+			if item.data == i64(SlideAction.delete_object) { item.disabled = deck.selected_object < 0 }
+		}
+	}
+	return true
+}
+
 fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	mut deck := c.context[Deck]() or { return false }
 	slide := deck.slides[deck.current] or { return false }
@@ -180,9 +207,7 @@ fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		}
 		deck.object_drag = none
 		app.set_focus(c)
-		for index := objects.len - 1; index >= 0; index-- {
-			object := objects[index]
-			if !area.contains(e.x, e.y) || !object.bounds.contains(e.x, e.y) { continue }
+		if object := object_at(objects, area, e.x, e.y) {
 			resize := deck.selected_object == object.index && e.x == object.handle_x && e.y == object.handle_y
 			deck.selected_object = object.index
 			deck.object_drag = ObjectDrag{ object: object, x: e.x, y: e.y, line: object.line, resize: resize }
@@ -212,6 +237,18 @@ fn (mut deck Deck) add_object(line string, mut app vtk.App) {
 	deck.selected_object = lines.count('\n') + 1
 }
 
+fn (mut deck Deck) delete_object(mut app vtk.App) bool {
+	if deck.selected_object < 0 { return false }
+	slide := deck.slides[deck.current] or { return false }
+	area := slide_interior(workspace_area(deck.canvas), true)
+	index := deck.selected_object
+	deck.selected_object = -1
+	deck.object_drag = none
+	if !slide_objects(slide.body, area).any(it.index == index) { return false }
+	deck.replace_slide_body(replace_object_line(slide.body, index, ''), mut app)
+	return true
+}
+
 fn (mut deck Deck) object_key(e vtk.Event, mut app vtk.App) bool {
 	if e.ctrl || e.alt || deck.selected_object < 0 { return false }
 	slide := deck.slides[deck.current] or { return false }
@@ -222,9 +259,7 @@ fn (mut deck Deck) object_key(e vtk.Event, mut app vtk.App) bool {
 		return true
 	}
 	if e.key == int(vtk.Key.delete) {
-		deck.replace_slide_body(replace_object_line(slide.body, deck.selected_object, ''), mut app)
-		deck.selected_object = -1
-		return true
+		return deck.delete_object(mut app)
 	}
 	dx, dy := match e.key {
 		int(vtk.Key.left) { -2, 0 }

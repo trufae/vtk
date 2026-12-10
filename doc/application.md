@@ -49,7 +49,9 @@ after a terminal temporarily becomes too small to contain the minimum sizes.
 Set `window.controls` to a bitmask of `vtk.window_menu`, `vtk.window_minimize`,
 `vtk.window_maximize`, and `vtk.window_close` to choose the title buttons.
 On the app bar's `[= AppName]` button, click `=` for the window actions menu
-or click its name to raise and restore the window.
+or click its name to raise and restore the window. Right-click or Ctrl+click
+anywhere on the button or the window frame for window actions. A minimized
+window's menu includes **Restore window**.
 Buttons keep their creation order when windows are raised, minimized or pinned.
 
 ## Keyboard shortcuts
@@ -78,13 +80,15 @@ to the application.
 | w | Pick a window, including minimized windows. |
 | m / r | Move or resize with arrows or h/j/k/l. Enter commits. Escape cancels. |
 | v | Browse widgets with j/k, arrows, or Tab. Enter activates a button or hands input to the selected control. |
-| c | Move the software cursor with arrows or h/j/k/l. Enter clicks and Space starts or ends a left-button drag. |
+| c | Move the software cursor with the mouse, arrows, or h/j/k/l. Enter clicks, R right-clicks, and Space starts or ends a left-button drag. |
 | t | Open Tiling mode. |
 
-Pointer mode also accepts r for right click, b for middle click, x for double
-click, u/d for vertical scrolling, and bracket keys for horizontal scrolling.
-Press ? to browse pointer commands. Pointer mode works with the normal cursor
-setting off and releases a held button when you leave the mode.
+After opening a context menu in Pointer mode, move the cursor onto a command
+and press Enter or click it. Press Escape to dismiss the menu.
+Pointer mode also accepts b for middle click, x for double click, u/d for
+vertical scrolling, and bracket keys for horizontal scrolling. Press ? to
+browse pointer commands. Pointer mode works with the normal cursor setting
+off and releases a held button when you leave the mode.
 
 Ctrl+1 through Ctrl+9 select tabs in their current order. The shortcut uses
 the tab strip containing focus, or the first visible strip in the active window.
@@ -321,7 +325,13 @@ Cancel any program-owned timers when unregistering a widget.
 
 An optional `on_click` callback receives left, middle, and right mouse presses
 with zero-based screen coordinates. It runs on the app's event loop when the
-widget is visible and modal input allows it. `bar_widget_enabled(id)` returns
+widget is visible and modal input allows it. Use `event.is_context_click()`
+to open a menu on right-click or Ctrl+click. The desktop clock uses these
+gestures for its calendar and clock format. The same gestures open launch and
+settings commands on the desktop background and desktop-switching actions on
+the numbered buttons.
+
+`bar_widget_enabled(id)` returns
 an optional boolean, and `set_bar_widget_enabled(id, enabled)` changes the
 preference for a registered widget. `settings_save()` persists preferences
 even when the widget is later unregistered. `app.fini()` clears registrations.

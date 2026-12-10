@@ -237,8 +237,8 @@ fn (mut app App) paint_band(band Rect) {
 	}
 	app.screen.restore_clip(workspace_clip)
 	app.draw_notices()
-	if band.contains(0, app.bar_y()) { app.draw_bar() }
 	if band.contains(0, app.bar_y()) {
+		app.draw_bar()
 		status := app.manage_status()
 		if status != '' {
 			app.screen.fill(Rect{0, app.bar_y(), app.width, 1}, ` `, app.theme.bar_fg, app.theme.bar_bg)
@@ -664,6 +664,7 @@ fn (mut app App) scrollbar_mouse(mut c Ctl, e Event) bool {
 }
 
 fn (mut app App) mouse(e Event) {
+	context_click := e.is_context_click()
 	passive := e.motion && !e.pressed && e.button == .none && app.drag == none
 		&& app.scroll_drag == none
 	if e.button.is_wheel() {
@@ -687,7 +688,7 @@ fn (mut app App) mouse(e Event) {
 	}
 	now := app.now()
 	last_title := app.title_click
-	double_title_click := e.pressed && !e.motion && e.button == .left && last_title != none
+	double_title_click := e.pressed && !e.motion && e.button == .left && !context_click && last_title != none
 		&& e.x == app.title_click_x && e.y == app.title_click_y && now - app.title_click_at < 400
 	if (e.pressed && !e.motion) || (e.button == .left && (e.x != app.title_click_x || e.y != app.title_click_y)) {
 		app.title_click = none
@@ -837,19 +838,24 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if app.popups.len > 0 {
-		app.popup_mouse(e)
-		return
+		if !context_click || app.popups.any(it.rect().contains(e.x, e.y)) {
+			app.popup_mouse(e)
+			return
+		}
+		start_open := app.app_popup != none && app.bar_start_at(e.x, e.y)
+		app.close_popups()
+		if start_open { return }
 	}
 	if app.bar_mouse(e) { return }
 	for mut n in app.notices {
 		if n.closed { continue }
 		if n.rect.contains(e.x, e.y) {
-			if e.pressed && e.button == .left && e.x >= n.rect.x + n.rect.w - 4 && app.blocker(none) == none { n.closed = true }
+			if e.pressed && e.button == .left && !context_click && e.x >= n.rect.x + n.rect.w - 4 && app.blocker(none) == none { n.closed = true }
 			return
 		}
 	}
 	mut w := app.window_at(e.x, e.y) or {
-		if e.pressed && e.button == .right && app.blocker(none) == none { app.app_menu(e.x, e.y) }
+		if context_click && app.blocker(none) == none { app.app_menu(e.x, e.y) }
 		return
 	}
 	if mut blocked := app.blocker(w) {
@@ -858,8 +864,10 @@ fn (mut app App) mouse(e Event) {
 	}
 	if e.pressed && !e.motion && !same_ctl(app.input_window(), w) { app.raise(mut w) }
 	if w.on_frame(e.x, e.y) {
-		if e.button == .right && e.pressed && w.controls & window_menu != 0 {
-			app.window_menu(mut w, e.x, e.y)
+		if context_click {
+			if !app.control_context_menu(mut w, e) && w.controls & window_menu != 0 {
+				app.window_menu(mut w, e.x, e.y)
+			}
 			return
 		}
 		if e.button != .left || !e.pressed || e.motion { return }
@@ -948,17 +956,8 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if e.button.is_wheel() && app.repeats_wheel(e, w) { return }
+	if context_click && app.control_context_menu(mut c, e) { return }
 	if c.kind == .canvas && app.scrollbar_mouse(mut c, e) { return }
-	if e.button == .right && e.pressed {
-		mut p := c
-		for {
-			if p.menu != none {
-				app.open_menu(p.menu, e.x, e.y)
-				return
-			}
-			p = p.parent or { break }
-		}
-	}
 	if f := c.mousefn {
 		c.sync_edit_view()
 		handled := f(mut c, e, mut app)
@@ -969,6 +968,10 @@ fn (mut app App) mouse(e Event) {
 			app.dirty = true
 		}
 		if handled || !eligible { return }
+	}
+	if context_click {
+		if c.kind in [.entry, .multiline, .markdown] && app.editor_context_menu(mut c, e) { return }
+		if c.kind == .terminal && app.terminal_context_menu(mut c, e) { return }
 	}
 	if passive { return }
 	if !e.button.is_wheel() && !c.content_rect().contains(e.x, e.y)

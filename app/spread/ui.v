@@ -375,6 +375,21 @@ fn (mut view BookView) finish_edits(mut app vtk.App) bool {
 	return true
 }
 
+fn sheet_context_menu(mut grid vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	row, column := grid.table_cell_at(e.x, e.y) or { return false }
+	mut context := grid.context[SheetView]() or { return false }
+	context.view.commit_formula() or { app.notify(err.msg(), 3000); return false }
+	grid.table_finish_edit(true) or { app.notify(err.msg(), 3000); return false }
+	x, y := grid.table_view_column(column), grid.table_view_row(row)
+	if x < 0 || y < 0 { return false }
+	range := grid.table_selection()
+	if x < range.x || x > range.x2 || y < range.y || y > range.y2 {
+		grid.table_select(x, y, x, y)
+	}
+	app.set_focus(grid)
+	return true
+}
+
 fn (mut view BookView) add_sheet(sheet &Sheet) {
 	mut grid := vtk.table(sheet_cell, sheet.data.cells.len)
 	for column in 0 .. sheet.columns() { add_grid_column(mut grid, column, sheet.data.widths) }
@@ -409,6 +424,12 @@ fn (mut view BookView) add_sheet(sheet &Sheet) {
 	context.apply_layout()
 	grid.table.sorted, grid.table.column_resized = sheet_sort_changed, sheet_width_changed
 	grid.changed, grid.keyfn = sheet_selected, sheet_key
+	grid.prepare_context_menu = sheet_context_menu
+	mut menu := vtk.context_menu()
+	for action in [SheetAction.edit, .copy, .paste, .paste_values] { view.add_command(mut menu, action) }
+	menu.menu_separator()
+	for action in [SheetAction.insert_row, .insert_column, .choose_dropdown, .chart] { view.add_command(mut menu, action) }
+	grid.set_menu(mut menu)
 	mut page := view.tabs.add_tab(sheet.data.name, mut workspace)
 	page.set_context(context)
 	grid.table_select(0, 0, 0, 0)

@@ -90,6 +90,12 @@ mut:
 	key_extra_modifiers int
 }
 
+// is_context_click identifies a secondary press, including plain Ctrl+click.
+pub fn (e Event) is_context_click() bool {
+	return e.kind == .mouse && e.pressed && !e.motion
+		&& (e.button == .right || (e.button == .left && e.ctrl && !e.shift && !e.alt))
+}
+
 // key_id identifies a key across press and release, even if Shift changes in between.
 pub fn (e Event) key_id() int {
 	return if e.key_base != 0 { e.key_base } else { lower_key(e.key) }

@@ -4,6 +4,28 @@ import io.util
 import os
 import vtk
 
+fn test_file_context_targets_the_item_under_the_pointer() ! {
+	root := util.temp_dir(pattern: 'vtk-files-context-')!
+	defer { os.rmdir_all(root) or {} }
+	os.write_file(os.join_path(root, 'a.txt'), '')!
+	os.write_file(os.join_path(root, 'b.txt'), '')!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	pane.set_cursor(0, false)
+	app.redraw()
+	area := pane.entry_grid().area
+	click := vtk.Event{kind: .mouse, button: .left, ctrl: true, pressed: true, x: area.x + 1, y: area.y + 1}
+	app.dispatch(click)
+	app.redraw()
+	assert pane.cursor == 1 && pane.selected.len == 1 && app.snapshot().contains('Copy paths')
+	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	assert app.clipboard_text() == os.join_path(os.real_path(root), 'b.txt')
+	app.dispatch(vtk.Event{...click, y: area.y, shift: true})
+	assert pane.selected.len == 2
+}
+
 fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	root := util.temp_dir(pattern: 'vtk-files-location-')!
 	defer { os.rmdir_all(root) or {} }

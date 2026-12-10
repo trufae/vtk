@@ -145,3 +145,19 @@ fn (mut c Ctl) terminal_paste(text string) {
 	c.terminal_live()
 	term.write(if term.bracketed_paste { '\x1b[200~' + text + '\x1b[201~' } else { text })
 }
+
+fn (mut app App) terminal_context_menu(mut c Ctl, e Event) bool {
+	term := c.term or { return false }
+	mut menu := context_menu()
+	mut paste := target_menu_item(mut menu, &c, 'Paste', fn (mut target Ctl, mut app App) {
+		if app.clipboard != '' { target.terminal_paste(app.clipboard) }
+	})
+	paste.disabled = term.exited || app.clipboard == ''
+	mut live := target_menu_item(mut menu, &c, 'Scroll to bottom', fn (mut target Ctl, mut _ App) {
+		target.terminal_live()
+	}, shortcut: 'Shift-End')
+	live.disabled = term.view_offset == 0
+	app.set_focus(&c)
+	app.show_menu(menu, e.x, e.y, &c)
+	return true
+}

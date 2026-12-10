@@ -46,6 +46,17 @@ pub fn (c &Ctl) table_cell_rect(row int, column int) Rect {
 	return if r.w > 0 && view >= 0 { Rect{r.x, c.y + 1 + offset, r.w, 1} } else { Rect{} }
 }
 
+// table_cell_at returns source row and column indexes for a visible body cell.
+pub fn (c &Ctl) table_cell_at(x int, y int) ?(int, int) {
+	if c.kind != .table || y <= c.y || y >= c.y + c.h { return none }
+	column := c.table_hit_column(x)
+	if column < 0 { return none }
+	view_row := c.table_row_at_offset(y - c.y - 1)
+	row := c.table_row_at(view_row)
+	if row < 0 { return none }
+	return row, column
+}
+
 fn (c &Ctl) table_hit_column(x int) int {
 	if x < c.x + c.table_gutter() || x >= c.x + c.w - int(c.scrollbar) { return -1 }
 	for view in 0 .. c.kids.len {

@@ -87,16 +87,45 @@ fn paint(mut c vtk.Ctl, mut screen vtk.Screen) {
 
 fn mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	if !e.pressed || e.motion || e.button !in [.left, .right] { return false }
-	area := board_rect(c.rect())
-	if !area.contains(e.x, e.y) || (e.x - area.x) % tile_stride >= tile_width { return false }
+	tile := tile_at(c, e) or { return false }
 	mut game := c.context[Game]() or { return false }
-	game.selected = (e.y - area.y) * board_side + (e.x - area.x) / tile_stride
+	game.selected = tile
 	if e.button == .right {
 		game.board.toggle_flag(game.selected)
 	} else {
 		game.board.reveal(game.selected)
 	}
 	app.set_focus(c)
+	return true
+}
+
+fn tile_at(c &vtk.Ctl, e vtk.Event) ?int {
+	area := board_rect(c.rect())
+	if !area.contains(e.x, e.y) || (e.x - area.x) % tile_stride >= tile_width { return none }
+	return (e.y - area.y) * board_side + (e.x - area.x) / tile_stride
+}
+
+fn board_context_menu(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	mut game := c.context[Game]() or { return false }
+	tile := tile_at(c, e) or { -1 }
+	// Right-click flags a tile immediately. Ctrl+click offers both actions.
+	if tile >= 0 && e.button == .right { return false }
+	mut menu := vtk.context_menu()
+	if tile >= 0 {
+		game.selected = tile
+		menu.menu_item('Reveal', fn [mut game, tile] (mut _ vtk.Ctl, mut app vtk.App) {
+			game.board.reveal(tile)
+			app.invalidate()
+		}, shortcut: 'Enter')
+		menu.menu_item('Toggle flag', fn [mut game, tile] (mut _ vtk.Ctl, mut app vtk.App) {
+			game.board.toggle_flag(tile)
+			app.invalidate()
+		}, shortcut: 'F')
+		menu.menu_separator()
+	}
+	mut restart := menu.menu_item('New game', new_game, shortcut: 'Ctrl-N')
+	restart.set_context(game)
+	c.set_menu(mut menu)
 	return true
 }
 
@@ -159,6 +188,7 @@ pub fn launch(mut app vtk.App) {
 	mut field := vtk.canvas(canvas_width, canvas_height, paint)
 	field.focusable = true
 	field.mousefn = mouse
+	field.prepare_context_menu = board_context_menu
 	field.set_context(game)
 	window.add(mut field)
 	app.set_focus(field)

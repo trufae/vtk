@@ -268,6 +268,12 @@ fn new_calculator(mut app vtk.App) &Calculator {
 	menu_item(mut help, calc, 'About', .about)
 	mut body := vtk.box(true)
 	calc.display.expand = true
+	mut display_menu := vtk.context_menu()
+	display_menu.menu_item('Copy display', fn [calc] (mut _ vtk.Ctl, mut app vtk.App) {
+		app.clipboard_set(calc.entry)
+	})
+	menu_item(mut display_menu, calc, 'Clear', .clear, shortcut: 'C')
+	calc.display.set_menu(mut display_menu)
 	calc.display.focusable = true
 	calc.display.set_context(calc)
 	calc.display.keyfn = key

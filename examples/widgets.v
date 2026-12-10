@@ -20,7 +20,7 @@ fn show_calendar(mut app vtk.App) {
 fn calendar_action(mut _ vtk.Ctl, mut app vtk.App) { show_calendar(mut app) }
 
 fn clock_clicked(event vtk.Event, mut app vtk.App) {
-	if event.button == .right {
+	if event.is_context_click() {
 		mut menu := vtk.context_menu()
 		menu.menu_item('Calendar...', calendar_action)
 		app.open_menu(menu, event.x, event.y)

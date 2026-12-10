@@ -363,6 +363,32 @@ fn test_chart_grid_serializes_to_editable_chart_block() {
 	assert screen.snapshot().contains('■ Revenue')
 }
 
+fn test_slide_context_click_deletes_the_topmost_object_with_undo() {
+	for button in [vtk.MouseButton.right, .left] {
+		mut app := vtk.new_app()
+		defer { app.fini() }
+		mut deck := open_deck_window(mut app, '', [Slide{body: '# Shapes'}])
+		deck.add_object('fillrect 30 25 40 40 #008888', mut app)
+		deck.add_object('fillrect 30 25 40 40 #dd4411', mut app)
+		app.redraw()
+		before := deck.slides[0].body
+		area := slide_interior(workspace_area(deck.canvas), true)
+		object := slide_objects(before, area).last()
+		click := vtk.Event{kind: .mouse, button: button, ctrl: button == .left, pressed: true,
+			x: object.bounds.x + 1, y: object.bounds.y + 1}
+		app.dispatch(click)
+		app.dispatch(vtk.Event{...click, pressed: false, ctrl: false})
+		app.redraw()
+		assert app.snapshot().contains('Delete object')
+		assert deck.selected_object == object.index && deck.object_drag == none
+		assert deck.slides[0].body == before
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+		assert deck.slides[0].body.contains('#008888') && !deck.slides[0].body.contains('#dd4411')
+		app.dispatch(vtk.Event{key: int(`z`), ctrl: true})
+		assert deck.slides[0].body == before
+	}
+}
+
 fn test_presenter_view_keeps_notes_out_of_audience_view() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

@@ -207,7 +207,7 @@ fn (mut app App) tile_window_picker(anchor &Ctl, side TileSide) {
 		app.notify('Open another window to split this tile', 1800)
 		return
 	}
-	app.show_menu(menu, 0, app.work_area().y)
+	app.show_menu(menu, 0, app.work_area().y, none)
 }
 
 fn (mut app App) show_tile_menu() {
@@ -218,5 +218,5 @@ fn (mut app App) show_tile_menu() {
 			app.tile_key(Event{key: key})
 		}, shortcut: rune(key).str())
 	}
-	app.show_menu(menu, 0, app.work_area().y)
+	app.show_menu(menu, 0, app.work_area().y, none)
 }

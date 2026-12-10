@@ -51,15 +51,38 @@ pub fn (mut app App) open_menu(owner &Ctl, x int, y int) {
 	window := owner.owner_window()
 	if !owner.visible() || app.blocker(window) != none { return }
 	if w := window { if !same_app(w.app, &app) { return } }
-	app.show_menu(owner, x, y)
+	app.show_menu(owner, x, y, none)
 }
 
-fn (mut app App) show_menu(owner &Ctl, x int, y int) {
+fn (mut app App) control_context_menu(mut control Ctl, e Event) bool {
+	window := control.owner_window()
+	mut target := &control
+	for {
+		mut ready := true
+		if prepare := target.prepare_context_menu {
+			ready = prepare(mut target, e, mut app)
+			if !app.accepts_input_from(control, window) || !target.contains_ctl(control)
+				|| app.popups.len > 0 || app.placement != none { return true }
+		}
+		if ready {
+			if menu := target.menu {
+				if menu.visible() && menu.kids.len > 0 {
+					app.open_menu(menu, e.x, e.y)
+					return true
+				}
+			}
+		}
+		target = target.parent or { break }
+	}
+	return false
+}
+
+fn (mut app App) show_menu(owner &Ctl, x int, y int, source ?&Ctl) {
 	app.close_popups()
-	app.push_menu(owner, x, y)
+	app.push_menu(owner, x, y, source)
 }
 
-fn (mut app App) push_menu(owner &Ctl, x int, y int) {
+fn (mut app App) push_menu(owner &Ctl, x int, y int, source ?&Ctl) {
 	if owner.kids.len == 0 { return }
 	mut root := owner.root()
 	if root.kind == .window && !same_app(root.app, &app) { return }
@@ -71,6 +94,7 @@ fn (mut app App) push_menu(owner &Ctl, x int, y int) {
 		kind:  .popup
 		app:   app
 		popup_owner: owner
+		popup_context: source
 	x:     x
 	y:     y
 		value: if owner.kind in [.combo, .tabs] {
@@ -149,7 +173,8 @@ fn (p &Ctl) popup_row_at(x int, y int) ?(int, &Ctl) {
 
 fn (mut app App) popup_mouse(e Event) {
 	// Releases belong to the press that opened or selected an item.
-	if !e.pressed && e.button == .left { return }
+	if !e.pressed && !e.motion { return }
+	if e.is_context_click() { return }
 	press := e.pressed && !e.motion
 	wheel := e.button.is_wheel()
 	for at := app.popups.len - 1; at >= 0; at-- {
@@ -244,6 +269,9 @@ pub fn (mut app App) close_popups() {
 }
 
 fn (app &App) can_access_popup(popup &Ctl) bool {
+	if source := popup.popup_context {
+		if !app.accepts_input_from(source, source.owner_window()) { return false }
+	}
 	owner := popup.popup_owner or { return false }
 	if !owner.visible() || !app.can_access(owner) { return false }
 	if owner.kind == .tabs {
@@ -311,6 +339,10 @@ fn (mut app App) layout_popups() {
 fn (mut app App) choose_popup() {
 	if app.popups.len == 0 { return }
 	p := app.popups.last()
+	if app.popups.any(!app.can_access_popup(it)) {
+		app.close_popups()
+		return
+	}
 	mut owner := p.popup_owner or { return }
 	if p.value < 0 || p.value >= owner.kids.len { return }
 	mut item := owner.kids[p.value]
@@ -321,7 +353,7 @@ fn (mut app App) choose_popup() {
 			if app.popups.len == 0 || !same_ctl(app.popups.last(), p) || !same_ctl(item.parent, owner)
 				|| !app.can_access(item) || !item.visible() { return }
 		}
-		app.push_menu(item, p.x + p.w - 1, p.y + p.value)
+		app.push_menu(item, p.x + p.w - 1, p.y + p.value, none)
 		return
 	}
 	app.close_popups()
@@ -431,12 +463,12 @@ fn (mut app App) draw_popups() {
 	}
 }
 
-fn window_menu_item(mut menu Ctl, w &Ctl, title string, action Callback, options MenuItemOptions) &Ctl {
+fn target_menu_item(mut menu Ctl, control &Ctl, title string, action Callback, options MenuItemOptions) &Ctl {
 	mut item := menu.menu_item(title, fn [action] (mut item Ctl, mut app App) {
 		mut target := item.link or { return }
 		action(mut target, mut app)
 	}, options)
-	item.link = w
+	item.link = control
 	return item
 }
 
@@ -444,7 +476,11 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 	if !app.can_manage(&w) || !app.on_desktop(&w) || w.hidden || w.closed || w.disabled || app.blocker(&w) != none { return }
 	mut menu := context_menu()
 	app.add_window_actions(mut menu, &w)
-	app.show_menu(menu, x, y)
+	app.open_bar_menu(menu, x, y)
+}
+
+fn (mut app App) open_bar_menu(menu &Ctl, x int, y int) {
+	app.show_menu(menu, x, y, none)
 	if y == app.bar_y() && app.bar_height() > 0 && app.popups.len > 0 {
 		app.popup_at_bar = true
 		app.layout_popups()
@@ -452,30 +488,32 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 }
 
 fn (app &App) add_window_actions(mut menu Ctl, w &Ctl) {
-	window_menu_item(mut menu, w, 'Minimize', fn (mut target Ctl, mut app App) {
-		app.minimize(mut target)
-	})
-	window_menu_item(mut menu, w, if w.maximized { 'Restore' } else { 'Maximize' }, fn (mut target Ctl, mut app App) {
+	mut minimize := target_menu_item(mut menu, w, if w.minimized { 'Restore window' } else { 'Minimize' },
+		fn (mut target Ctl, mut app App) {
+			if target.minimized { app.raise(mut target) } else { app.minimize(mut target) }
+		})
+	minimize.disabled = w.is_modal()
+	target_menu_item(mut menu, w, if w.maximized { 'Restore' } else { 'Maximize' }, fn (mut target Ctl, mut app App) {
 		if target.maximized { app.restore(mut target) } else { app.maximize(mut target) }
 	})
-	mut fullscreen := window_menu_item(mut menu, w, if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' },
+	mut fullscreen := target_menu_item(mut menu, w, if w.is_fullscreen() { 'Exit fullscreen' } else { 'Fullscreen' },
 		fn (mut target Ctl, mut app App) { app.set_fullscreen(mut target, !target.is_fullscreen()) },
 		shortcut: app.window_key(.fullscreen))
 	fullscreen.disabled = w.is_modal()
 	check := if w.always_on_top { '[x]' } else { '[ ]' }
-	window_menu_item(mut menu, w, '${check} Always on top', fn (mut target Ctl, mut app App) {
+	target_menu_item(mut menu, w, '${check} Always on top', fn (mut target Ctl, mut app App) {
 		app.always_on_top(mut target, !target.always_on_top)
 	})
 	menu.menu_separator()
-	window_menu_item(mut menu, w, if w.tile_restore != none { 'Swap tile' } else { 'Move' }, fn (mut target Ctl, mut app App) {
+	target_menu_item(mut menu, w, if w.tile_restore != none { 'Swap tile' } else { 'Move' }, fn (mut target Ctl, mut app App) {
 		app.begin_placement(mut target, false)
 	})
-	window_menu_item(mut menu, w, if w.tile_restore != none { 'Resize divider' } else { 'Resize' }, fn (mut target Ctl, mut app App) {
+	target_menu_item(mut menu, w, if w.tile_restore != none { 'Resize divider' } else { 'Resize' }, fn (mut target Ctl, mut app App) {
 		app.begin_placement(mut target, true)
 	})
 	mut tile := menu.add_menu('Tile')
 	for side in [TileSide.left, .right, .top, .bottom] {
-		window_menu_item(mut tile, w, side.str().capitalize(), fn [side] (mut target Ctl, mut app App) {
+		target_menu_item(mut tile, w, side.str().capitalize(), fn [side] (mut target Ctl, mut app App) {
 			app.tile_side(mut target, side)
 		})
 	}
@@ -483,14 +521,14 @@ fn (app &App) add_window_actions(mut menu Ctl, w &Ctl) {
 		mut desktops := menu.add_menu('Move to desktop')
 		desktops.disabled = w.is_modal()
 		for desktop_id in 1 .. app.desktop_count + 1 {
-			mut item := window_menu_item(mut desktops, w, 'Desktop ${desktop_id}', fn [desktop_id] (mut target Ctl, mut app App) {
+			mut item := target_menu_item(mut desktops, w, 'Desktop ${desktop_id}', fn [desktop_id] (mut target Ctl, mut app App) {
 				app.move_window_to_desktop(mut target, desktop_id)
 			})
 			item.disabled = desktop_id == w.desktop_id
 		}
 	}
 	menu.menu_separator()
-	window_menu_item(mut menu, w, 'Close', fn (mut target Ctl, mut app App) {
+	target_menu_item(mut menu, w, 'Close', fn (mut target Ctl, mut app App) {
 		app.close(mut target)
 	})
 }

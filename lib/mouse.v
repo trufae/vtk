@@ -51,7 +51,8 @@ pub fn (c &Ctl) has_mouse_capture() bool {
 
 fn (mut app App) sync_mouse_motion() {
 	terminal_motion := app.terminals.any(it.term != none && !it.term.exited && it.term.mouse_mode == 1003 && it.is_drawable())
-	app.driver.set_mouse_motion((app.mouse_motion && !app.rendering.slow_terminal) || app.mouse_cursor.enabled || terminal_motion)
+	app.driver.set_mouse_motion(app.manage_mode == .pointer || app.mouse_cursor.enabled || terminal_motion
+		|| (app.mouse_motion && !app.rendering.slow_terminal))
 	app.sync_mouse_pointer()
 }
 
@@ -216,7 +217,7 @@ fn (mut app App) release_ctl(c &Ctl) {
 	if same_ctl(app.wheel_window, c) { app.clear_wheel() }
 	if c.contains_ctl(app.placement) { app.placement = none }
 	if c.contains_ctl(app.title_click) { app.title_click = none }
-	if app.popups.any(c.contains_ctl(it.popup_owner)) { app.close_popups() }
+	if app.popups.any(c.contains_ctl(it.popup_owner) || c.contains_ctl(it.popup_context)) { app.close_popups() }
 	if mut previous := app.keyboard_target {
 		if c.contains_ctl(previous) {
 			app.keyboard_target = none

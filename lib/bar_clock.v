@@ -5,7 +5,8 @@ import time
 const desktop_clock_id = 'vtk.clock'
 
 fn (mut app App) install_desktop_clock() {
-	app.register_bar_widget(desktop_clock_id, label: 'Clock', on_configure: configure_desktop_clock) or { panic(err) }
+	app.register_bar_widget(desktop_clock_id, label: 'Clock', on_click: desktop_clock_click,
+		on_configure: configure_desktop_clock) or { panic(err) }
 	refresh_desktop_clock(mut app)
 }
 
@@ -32,7 +33,21 @@ fn refresh_desktop_clock(mut app App) {
 	app.update_clock_text(now)
 }
 
-fn configure_desktop_clock(owner &Ctl, mut app App) {
+fn desktop_clock_click(e Event, mut app App) {
+	if !e.is_context_click() { return }
+	mut menu := context_menu()
+	menu.menu_item('Calendar...', fn (mut _ Ctl, mut app App) {
+		app.date_pick(app.top_window(), 'Calendar', time.now()) or {}
+	})
+	menu.menu_item('Clock format...', fn (mut _ Ctl, mut app App) {
+		clock_format(app.top_window(), mut app)
+	})
+	app.open_bar_menu(menu, e.x, e.y)
+}
+
+fn configure_desktop_clock(owner &Ctl, mut app App) { clock_format(owner, mut app) }
+
+fn clock_format(owner ?&Ctl, mut app App) {
 	mut body := box(true)
 	mut format := checkbox('Use 12-hour time', app.clock_12_hour)
 	body.add(mut format)

@@ -245,7 +245,7 @@ pub fn (mut app App) app_menu(x int, y int) {
 	menu.menu_separator()
 	mut quit := menu.menu_item('Quit', desktop_action)
 	quit.data = 2
-	app.show_menu(menu, x, y)
+	app.show_menu(menu, x, y, none)
 	if anchored && app.popups.len > 0 {
 		app.app_popup = app.popups[0]
 		app.popup_at_bar = true
@@ -284,26 +284,49 @@ fn (mut app App) bar_mouse(e Event) bool {
 	if !e.pressed || e.motion { return true }
 	if e.button in [.left, .middle, .right] && app.bar_widget_mouse(e) { return true }
 	end := app.bar_controls_end()
-	if e.button == .left && app.bar_desktops_rect(end).contains(e.x, e.y) {
-		app.switch_desktop((e.x - 8) / 3 + 1)
+	context_click := e.is_context_click()
+	if app.bar_desktops_rect(end).contains(e.x, e.y) {
+		desktop_id := (e.x - 8) / 3 + 1
+		if context_click {
+			app.desktop_button_menu(desktop_id, e.x, e.y)
+		} else if e.button == .left {
+			app.switch_desktop(desktop_id)
+		}
 		return true
 	}
 	buttons := app.bar_buttons_until(end)
-	if !buttons.contains(e.x, e.y) { return true }
-	mut x := buttons.x - app.bar_offset
-	for mut w in app.bar_windows() {
-		width := text_width(w.caption) + 5
-		if e.x >= x && e.x < x + width {
-			if e.button == .right || (e.button == .left && e.x == x + 1) {
-				app.window_menu(mut w, e.x, e.y)
-			} else {
-				app.raise(mut w)
+	if buttons.contains(e.x, e.y) {
+		mut x := buttons.x - app.bar_offset
+		for mut w in app.bar_windows() {
+			width := text_width(w.caption) + 5
+			if e.x >= x && e.x < x + width {
+				if context_click || (e.button == .left && e.x == x + 1) {
+					app.window_menu(mut w, e.x, e.y)
+				} else {
+					app.raise(mut w)
+				}
+				return true
 			}
-			return true
+			x += width
 		}
-		x += width
 	}
+	if context_click { app.app_menu(e.x, e.y) }
 	return true
+}
+
+fn (mut app App) desktop_button_menu(desktop_id int, x int, y int) {
+	mut menu := context_menu()
+	mut activate := menu.menu_item('Switch to Desktop ${desktop_id}', fn [desktop_id] (mut _ Ctl, mut app App) {
+		app.switch_desktop(desktop_id)
+	})
+	activate.disabled = desktop_id == app.active_desktop
+	if w := app.input_window() {
+		mut move := target_menu_item(mut menu, w, 'Move active window here', fn [desktop_id] (mut target Ctl, mut app App) {
+			app.move_window_to_desktop(mut target, desktop_id)
+		})
+		move.disabled = desktop_id == app.active_desktop || w.is_modal()
+	}
+	app.open_bar_menu(menu, x, y)
 }
 
 pub fn (mut app App) settings_file(path string) { app.settings_path = path }

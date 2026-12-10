@@ -971,6 +971,16 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	drawing.canvas.mousefn = mouse
 	drawing.canvas.mouse_leave = ruler_leave
 	bind(mut drawing.canvas, drawing)
+	mut canvas_menu := vtk.context_menu()
+	menu_item(mut canvas_menu, drawing, 'Undo stroke', .undo, shortcut: 'Ctrl-Z')
+	menu_item(mut canvas_menu, drawing, 'Redo stroke', .redo, shortcut: 'Ctrl-Y')
+	canvas_menu.menu_separator()
+	menu_item(mut canvas_menu, drawing, 'Cut', .cut, shortcut: 'Ctrl-X')
+	menu_item(mut canvas_menu, drawing, 'Copy', .copy, shortcut: 'Ctrl-C')
+	menu_item(mut canvas_menu, drawing, 'Paste', .paste, shortcut: 'Ctrl-V')
+	canvas_menu.menu_separator()
+	menu_item(mut canvas_menu, drawing, 'Page Settings...', .page)
+	drawing.canvas.set_menu(mut canvas_menu)
 	mut workspace := vtk.box(false)
 	workspace.expand = true
 	workspace.add(mut drawing.palette_slots[int(PalettePosition.left)])

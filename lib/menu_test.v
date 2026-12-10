@@ -98,6 +98,95 @@ fn popup_source(popup &Ctl) &Ctl {
 	return popup.popup_owner or { panic('expected a popup owner') }
 }
 
+fn test_context_gestures_prepare_and_retarget_menus_without_a_primary_click() {
+	mut app := new_app()
+	mut window := app.window('Context', 26, 10)
+	mut body := box(true)
+	mut first := button('First')
+	first.changed = fn (mut _ Ctl, mut app App) { app.clipboard_set('Primary') }
+	mut parent_menu := context_menu()
+	parent_menu.menu_item('Inherited', fn (mut _ Ctl, mut app App) { app.clipboard_set('Inherited') })
+	body.set_menu(mut parent_menu)
+	mut menu := context_menu()
+	menu.menu_item('Control', fn (mut _ Ctl, mut app App) { app.clipboard_set('Control') })
+	first.set_menu(mut menu)
+	first.prepare_context_menu = fn (mut c Ctl, e Event, mut _ App) bool {
+		c.data++
+		return e.ctrl
+	}
+	body.add(mut first)
+	window.add(mut body)
+	app.redraw()
+	mut input := Input{}
+	for e in input.feed('\x1b[<16;${first.x + 1};${first.y + 1}M\x1b[<0;${first.x + 1};${first.y + 1}m') {
+		app.dispatch(e)
+	}
+	assert first.data == 1 && app.clipboard_text() == ''
+	assert popup_source(app.popups[0]) == menu
+	pc := app.popups[0]
+	app.dispatch(Event{kind: .mouse, x: pc.x + 2, y: pc.y + 1, button: .left, ctrl: true, pressed: true})
+	assert app.popups.len == 1 && app.clipboard_text() == ''
+	app.dispatch(Event{key: int(Key.enter)})
+	assert app.clipboard_text() == 'Control'
+	app.dispatch(Event{kind: .mouse, x: first.x, y: first.y, button: .right, pressed: true, motion: true})
+	assert app.popups.len == 0 && first.data == 1
+	app.dispatch(Event{kind: .mouse, x: first.x, y: first.y, button: .right, pressed: true})
+	assert first.data == 2 && popup_source(app.popups[0]) == parent_menu
+	app.dispatch(Event{kind: .mouse, x: 2, y: app.bar_y(), button: .left, ctrl: true, pressed: true})
+	assert app.popups.len == 1 && app.app_popup != none
+}
+
+fn test_context_preparation_can_destroy_its_control() {
+	mut app := new_app()
+	mut window := app.window('Context', 28, 8)
+	mut control := button('Delete me')
+	control.changed = fn (mut _ Ctl, mut app App) { app.clipboard_set('Primary') }
+	control.prepare_context_menu = fn (mut c Ctl, _ Event, mut app App) bool {
+		app.destroy_ctl(mut c)
+		return true
+	}
+	window.add(mut control)
+	app.redraw()
+	app.dispatch(Event{kind: .mouse, x: control.x, y: control.y, button: .left, ctrl: true, pressed: true})
+	assert control.parent_ctl() == none && app.popups.len == 0 && app.clipboard_text() == ''
+}
+
+fn test_context_menu_restores_minimized_window_from_the_bar() {
+	for top in [true, false] {
+		mut app := new_app()
+		app.bar_top = top
+		mut window := app.window('Minimized', 26, 8)
+		app.minimize(mut window)
+		app.redraw()
+		x := app.bar_buttons_rect().x + 4
+		app.dispatch(Event{kind: .mouse, x: x, y: app.bar_y(), button: .left, ctrl: true, pressed: true})
+		assert window.is_minimized() && app.popups.len == 1
+		popup := app.popups[0]
+		assert !popup.rect().contains(x, app.bar_y())
+		assert popup_source(popup).kids[0].text() == 'Restore window'
+		app.dispatch(Event{key: int(Key.enter)})
+		assert !window.is_minimized()
+	}
+}
+
+fn test_editor_context_menu_preserves_selection_and_drops_with_its_source() {
+	mut app := new_app()
+	mut window := app.window('Editor', 26, 8)
+	mut editor := entry('alpha beta', 0)
+	window.add(mut editor)
+	app.redraw()
+	editor.select_bounds(0, 5)
+	click := Event{kind: .mouse, x: editor.x + 8, y: editor.y, button: .left, ctrl: true, pressed: true}
+	app.dispatch(click)
+	assert app.popups.len == 1 && editor.anchor == 0 && editor.cursor == 5
+	app.dispatch(Event{key: int(Key.down)})
+	app.dispatch(Event{key: int(Key.enter)})
+	assert app.clipboard_text() == 'alpha' && editor.text() == 'alpha beta'
+	app.dispatch(click)
+	editor.detach()
+	assert app.popups.len == 0
+}
+
 fn menu_test_launcher(mut app App) { app.clipboard = 'launched' }
 
 fn test_start_menu_order_and_desktop_app_details() {

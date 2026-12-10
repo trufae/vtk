@@ -640,7 +640,8 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 				+ 'Ctrl-Left and Ctrl-Right browse location history.\n'
 				+ 'F3 cycles the layout. F5 refreshes.\n'
 				+ 'Shift-click selects a range.\n'
-				+ 'Ctrl-click toggles an item.\n'
+				+ 'Ctrl-Shift-click toggles an item.\n'
+				+ 'Right-click or Ctrl-click opens item and folder actions.\n'
 				+ 'Drag files between folders.\n'
 				+ 'Hold Ctrl to copy or Shift to move.')
 		}
@@ -665,6 +666,35 @@ fn menu_item(mut menu vtk.Ctl, p &Pane, label string, action FilesAction, option
 	mut item := menu.menu_item(label, menu_action, options)
 	item.set_context(p)
 	item.data = i64(action)
+}
+
+fn pane_context_menu(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	mut p := pane_from(c) or { return false }
+	column, index := hit_entry(p, e.x, e.y)
+	mut menu := vtk.context_menu()
+	p.last_path = ''
+	app.set_focus(c)
+	if entry := entry_at(p, column, index) {
+		if column >= 0 && column < p.cols.len - 1 {
+			menu.menu_item('Open', fn [mut p, entry] (mut _ vtk.Ctl, mut app vtk.App) { p.open(mut app, entry) })
+			menu.menu_item('Copy path', fn [entry] (mut _ vtk.Ctl, mut app vtk.App) { app.clipboard_set(entry.path) })
+		} else {
+			if entry.path !in p.selected { p.select_only(index) }
+			p.cursor = index
+			p.cursor_path = entry.path
+			p.update_status()
+			menu_item(mut menu, p, 'Open', .open_item, shortcut: 'Enter')
+			menu_item(mut menu, p, 'Copy paths', .copy_paths)
+			menu_item(mut menu, p, 'Rename...', .rename, shortcut: 'F2')
+			menu_item(mut menu, p, 'Delete...', .delete_items, shortcut: 'Del')
+		}
+	} else {
+		menu_item(mut menu, p, 'New folder...', .new_folder)
+		menu_item(mut menu, p, 'Paste files', .import_files, shortcut: 'Ctrl-V')
+		menu_item(mut menu, p, 'Refresh', .refresh, shortcut: 'F5')
+	}
+	c.set_menu(mut menu)
+	return true
 }
 
 fn add_menus(mut win vtk.Ctl, mut p Pane) {
@@ -817,6 +847,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	canvas.canvas_rows = pane_rows
 	canvas.set_context(p)
 	canvas.mousefn = pane_mouse
+	canvas.prepare_context_menu = pane_context_menu
 	canvas.keyfn = pane_key
 
 	mut location := vtk.toolbar()

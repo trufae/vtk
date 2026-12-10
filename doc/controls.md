@@ -196,6 +196,34 @@ a redraw without firing `changed`.
 After assigning public fields on an attached control, call
 `control.invalidate()` to schedule a redraw.
 
+## Context menus
+
+Attach a menu with `set_menu`. Right-click or Ctrl+click opens the closest
+attached menu, starting with the control under the pointer and then checking
+its parents.
+
+```v
+mut menu := vtk.context_menu()
+menu.menu_item('Clear', clear_action)
+canvas.set_menu(mut menu)
+```
+
+Set `control.prepare_context_menu` to a `KeyCallback` to prepare a menu for the
+press. Use the event's `x` and `y` terminal-cell coordinates to resolve a target
+inside a canvas or table. The callback can change the menu's commands or
+attach a new menu. Return `true` to open the attached menu, or `false` to let
+the app consider an ancestor's menu and ordinary mouse handling. A control
+without an attached menu can still use the callback to build one on demand.
+
+`event.is_context_click()` recognizes a right-button press or a left-button
+press with Ctrl and no Shift or Alt. Use it in custom desktop bar click
+handlers. Use `app.open_menu(menu, x, y)` to open a menu explicitly.
+
+Text controls provide Cut, Copy, Paste and Select All where applicable.
+Right-click a Markdown link for link commands. Ctrl+click still follows a
+Markdown link when it has a link handler. An embedded terminal offers Paste
+and Scroll to bottom when its running program leaves mouse handling to VTK.
+
 ## Ownership and tree operations
 
 A subtree takes on the owning app when attached to one of its windows. This

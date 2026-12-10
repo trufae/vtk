@@ -31,6 +31,8 @@ const number_ring = 0.78
 const help_text = 'Drag the window frame or press Ctrl-F8 to resize the dial.\nThe short hand shows hours, the long hand minutes and the dotted hand seconds.\nThe bottom line shows the weekday, month, day and year.\nF1: this help; Ctrl-Q: quit.'
 
 enum ClockAction {
+	calendar
+	copy_time
 	help
 	about
 	quit
@@ -212,6 +214,8 @@ fn menu_action(mut c vtk.Ctl, mut app vtk.App) {
 	mut clock := c.context[Clock]() or { return }
 	cmd := ClockAction.from(c.data) or { return }
 	match cmd {
+		.calendar { app.date_pick(clock.window, 'Calendar', time.now()) or {} }
+		.copy_time { app.clipboard_set(clock_text(time.now())) }
 		.help { app.msgbox_for(clock.window, 'Clock keys', help_text) }
 		.about { app.about_app_for(clock.window, app_info) }
 		.quit { app.close(mut clock.window) }
@@ -236,6 +240,7 @@ fn new_clock(mut app vtk.App) &Clock {
 	clock.window.set_context(clock)
 	clock.window.keyfn = key
 	mut clock_menu := clock.window.add_menu('Clock')
+	menu_item(mut clock_menu, clock, 'Calendar...', .calendar)
 	menu_item(mut clock_menu, clock, 'Quit', .quit, shortcut: 'Ctrl-Q')
 	mut help := clock.window.add_menu('Help')
 	menu_item(mut help, clock, 'Keys', .help, shortcut: 'F1')
@@ -246,6 +251,10 @@ fn new_clock(mut app vtk.App) &Clock {
 	clock.dial.focusable = true
 	clock.dial.set_context(clock)
 	clock.dial.keyfn = key
+	mut dial_menu := vtk.context_menu()
+	menu_item(mut dial_menu, clock, 'Calendar...', .calendar)
+	menu_item(mut dial_menu, clock, 'Copy time', .copy_time)
+	clock.dial.set_menu(mut dial_menu)
 	body.add(mut clock.dial)
 	body.add(mut clock.status)
 	clock.window.add(mut body)

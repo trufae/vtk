@@ -32,13 +32,8 @@ pub fn (mut app App) copy_focus() bool {
 	mut c := app.focus or { return false }
 	if !app.can_access(c) || !c.visible() { return false }
 	editor := if draft := c.table.draft { draft } else { c }
-	if editor.kind in [.entry, .multiline, .markdown] && !editor.secret {
-		a, b := editor.selection()
-		if b > a {
-			app.clipboard_set(editor.text()[a..b])
-			return true
-		}
-		return false
+	if editor.kind in [.entry, .multiline, .markdown] {
+		return app.copy_editor_selection(editor)
 	}
 	if c.kind == .table && c.table.copyable && c.table_selection().x >= 0 {
 		if copy := c.table.copy_range {
@@ -49,4 +44,11 @@ pub fn (mut app App) copy_focus() bool {
 		return true
 	}
 	return false
+}
+
+fn (mut app App) copy_editor_selection(editor &Ctl) bool {
+	a, b := editor.selection()
+	if editor.secret || b <= a { return false }
+	app.clipboard_set(editor.text()[a..b])
+	return true
 }

@@ -27,6 +27,7 @@ struct canvas_state {
 	int closes;
 	int destroys;
 	int keyboard_presses;
+	int contexts;
 };
 
 static void paint(vtk_control *canvas, vtk_screen *screen, void *userdata) {
@@ -74,6 +75,15 @@ static void command(vtk_control *item, void *userdata) {
 	struct canvas_state *state = userdata;
 	assert(item != NULL);
 	state->commands++;
+}
+
+static bool prepare_context(vtk_control *canvas, const vtk_event *event, void *userdata) {
+	struct canvas_state *state = userdata;
+	assert(canvas == state->canvas);
+	assert(event->kind == VTK_EVENT_MOUSE && event->pressed && !event->motion);
+	assert(event->button == VTK_MOUSE_LEFT && event->ctrl);
+	state->contexts++;
+	return true;
 }
 
 static bool close_window(vtk_control *window, void *userdata) {
@@ -134,6 +144,19 @@ static void test_canvas(void) {
 	event.key = VTK_KEY_ENTER;
 	vtk_app_dispatch(state.app, &event);
 	assert(state.commands == 1);
+
+	vtk_control *context = vtk_control_add_context_menu(state.canvas);
+	assert(context != NULL);
+	vtk_menu_item(context, "Context command", NULL, command, &state);
+	vtk_control_on_context_menu(state.canvas, prepare_context, &state);
+	vtk_rect area = vtk_control_content_rect(state.canvas);
+	event = (vtk_event){.kind = VTK_EVENT_MOUSE, .button = VTK_MOUSE_LEFT,
+		.pressed = true, .ctrl = true, .x = area.x + 1, .y = area.y};
+	vtk_app_dispatch(state.app, &event);
+	assert(state.contexts == 1 && state.commands == 1);
+	event = (vtk_event){.kind = VTK_EVENT_KEY, .key = VTK_KEY_ENTER};
+	vtk_app_dispatch(state.app, &event);
+	assert(state.commands == 2);
 
 	vtk_app_set_clipboard_text(state.app, "VTK");
 	char text[4];

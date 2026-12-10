@@ -50,6 +50,12 @@ fn new_layer_panel() LayerPanel {
 fn (mut drawing Drawing) bind_layer_panel() {
 	bind(mut drawing.layer_panel.list, drawing)
 	drawing.layer_panel.list.keyfn = layer_list_key
+	drawing.layer_panel.list.prepare_context_menu = layer_context_menu
+	mut menu := vtk.context_menu()
+	menu_items(mut menu, drawing, [Command{'New layer...', .layer_new},
+		Command{'Move up', .layer_up}, Command{'Move down', .layer_down},
+		Command{'Delete layer...', .layer_delete}, Command{'Merge visible', .layer_merge}])
+	drawing.layer_panel.list.set_menu(mut menu)
 	bind(mut drawing.layer_panel.active_only, drawing)
 	drawing.layer_panel.active_only.changed = layer_view_changed
 	drawing.layer_panel.panel.add(mut drawing.layer_panel.active_only)
@@ -73,6 +79,13 @@ fn (mut drawing Drawing) bind_layer_panel() {
 		bind(mut button, drawing)
 		button.changed = layer_panel_action
 	}
+}
+
+fn layer_context_menu(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
+	row, _ := c.table_cell_at(e.x, e.y) or { return false }
+	c.set_value(row)
+	app.set_focus(c)
+	return true
 }
 
 fn layer_panel_action(mut c vtk.Ctl, mut app vtk.App) {

@@ -22,6 +22,7 @@ fn (mut app App) set_manage_mode(mode ManageMode) {
 	if mode == .pointer {
 		if app.mouse_x < 0 || app.mouse_y < 0 { app.move_pointer(app.width / 2, app.height / 2) }
 	}
+	if previous == .pointer || mode == .pointer { app.sync_mouse_motion() }
 	app.dirty = true
 	if previous == .off { app.sync_keyboard_focus() }
 }
@@ -34,7 +35,10 @@ fn (app &App) manage_status() string {
 		.off { '' }
 		.window { 'Manage  Enter commands  n/p windows  f fullscreen  v widgets  c pointer  t tiling' }
 		.widgets { 'Widgets  j/k focus  Enter use  Esc back' }
-		.pointer { 'Pointer  h/j/k/l move  Enter click  Space drag  ? commands  Esc back' }
+		.pointer {
+			if app.mouse_y == app.bar_y() && app.bar_height() > 0 { return '' }
+			'Pointer  Arrows move  Enter click  R right-click  Space drag  ? help  Esc back'
+		}
 		.tiles {
 			if app.tile_edit != none { return 'Resize divider  arrows or h/j/k/l  Enter apply  Esc cancel' }
 			if app.tile_command != .none { return 'Tiling  choose a direction  Esc cancel' }
@@ -104,11 +108,12 @@ fn (mut app App) manage_key(e Event) bool {
 			}
 		}
 		.pointer {
-			dx, dy := direction_step(e.key)
+			key := lower_key(e.key)
+			dx, dy := direction_step(key)
 			if dx != 0 || dy != 0 {
 				app.virtual_mouse(app.virtual_button, app.virtual_button != .none, true, dx, dy)
 			} else if e.key_action != .repeat {
-				app.pointer_command(e.key)
+				app.pointer_command(key)
 			}
 		}
 		.off, .tiles {}
@@ -163,7 +168,7 @@ fn (mut app App) show_manage_menu() {
 	menu.menu_item('Return to application', fn (mut _ Ctl, mut app App) {
 		app.set_manage_mode(.off)
 	}, shortcut: app.window_key(.manage))
-	app.show_menu(menu, 0, app.work_area().y)
+	app.show_menu(menu, 0, app.work_area().y, none)
 }
 
 fn (mut app App) manage_window_picker() {
@@ -178,7 +183,7 @@ fn (mut app App) manage_window_picker() {
 		item.link = w
 		item.disabled = app.blocker(w) != none
 	}
-	app.show_menu(menu, 0, app.work_area().y)
+	app.show_menu(menu, 0, app.work_area().y, none)
 }
 
 fn (mut app App) dispatch_mouse(e Event) {
@@ -247,7 +252,7 @@ fn (mut app App) pointer_command(key int) {
 					app.pointer_command(command)
 				}, shortcut: if command == int(Key.enter) { 'Enter' } else { rune(command).str() })
 			}
-			app.show_menu(menu, app.mouse_x, app.mouse_y)
+			app.show_menu(menu, app.mouse_x, app.mouse_y, none)
 			app.manage_popup = app.popups.len > 0
 		}
 		else {}

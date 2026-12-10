@@ -99,6 +99,8 @@ With `sortable` enabled, ordinary row-mode header clicks cycle ascending,
 descending and source order. Other selection modes use Ctrl-click to sort,
 leaving ordinary header clicks available for selection. Ctrl-Up/Down sorts the
 active column. `table_sort_state()` returns the source column and direction.
+`table_cell_at(x, y)` returns the source row and column of a visible cell for
+context menus and other pointer actions.
 `table.sort_header_rows` keeps leading rows out of sorts.
 `table_sort_range(column, direction, first, last)` sorts an inclusive interval
 of view rows, using complete rows and leaving the backing data untouched.

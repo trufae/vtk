@@ -4,6 +4,28 @@ import io.util
 import os
 import vtk
 
+fn test_cell_context_menu_keeps_ranges_and_targets_other_cells() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut view := create_view(mut app, demo_book())
+	current := view.current() or { panic('missing sheet') }
+	mut grid := current.grid
+	grid.table_select(1, 1, 2, 2)
+	app.redraw()
+	range := grid.table_selection()
+	cell := grid.table_cell_rect(2, 2)
+	app.dispatch(vtk.Event{kind: .mouse, button: .right, pressed: true, x: cell.x, y: cell.y})
+	assert grid.table_selection() == range
+	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	assert app.clipboard_text() == '4\t3.5\n12\t0.75'
+	other := grid.table_cell_rect(1, 0)
+	app.dispatch(vtk.Event{kind: .mouse, button: .left, ctrl: true, pressed: true, x: other.x, y: other.y})
+	assert grid.table_selection() == vtk.TableRange{0, 1, 0, 1}
+	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	assert grid.table_editing()
+}
+
 fn test_spreadsheet_uses_table_api_for_ranges_paste_sort_edit_and_undo() ! {
 	mut app := vtk.new_app()
 	app.desktop = false

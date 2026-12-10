@@ -91,6 +91,10 @@ gcc -std=c99 -I"$VTK_DIR/include" my-app.c -L"$VTK_LIB_DIR" -lvtk \
 
 ## Work with apps and controls
 
+- Use `vtk_control_add_context_menu` to attach a menu to a control. Populate it
+  with `vtk_menu_item` and `vtk_menu_separator`. VTK opens the menu on right-click
+  or Ctrl+click. An optional `vtk_control_on_context_menu` callback receives the
+  press coordinates before the menu opens. Return `true` to open the attached menu.
 - On the main thread, create an app with `vtk_app_new` and add a window with
   `vtk_app_window`. Window dimensions are in terminal cells. Pass the
   window or a box as the parent when creating a child control. For

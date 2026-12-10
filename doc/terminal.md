@@ -197,7 +197,9 @@ The cursor supports a single-cell glyph, foreground and background colors,
 and `attr`. `set_mouse_cursor` returns false for a wide, combining, or control glyph.
 ASCII themes translate its glyph using the normal fallback. Disable it with
 `app.set_mouse_cursor(vtk.MouseCursor{})`. `app.set_mouse_motion(false)` restores
-button/drag-only reporting when the software cursor is disabled. These settings
+button/drag-only reporting when the software cursor is disabled. Manage Pointer
+mode requests motion reports while active so the physical mouse can move the
+software cursor. These settings
 can change while the app runs. In Settings, **Block mouse cursor** controls
 visibility. **Transparent block mouse cursor** keeps the character under the
 pointer visible and uses the cursor colors for a contrasting highlight. Set

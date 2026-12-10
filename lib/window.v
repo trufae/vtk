@@ -224,8 +224,9 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.callback_context = none
 	c.terminal_workspace = none
 	c.prepare_submenu = none
+	c.prepare_context_menu = none
 	c.selected_node, c.default_button = none, none
-	c.popup_owner = none
+	c.popup_owner, c.popup_context = none, none
 	c.changed, c.submit, c.destroy = none, none, none
 	c.keyfn, c.keyboardfn, c.mousefn = none, none, none
 	c.mouse_enter, c.mouse_leave = none, none

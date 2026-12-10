@@ -810,11 +810,7 @@ fn (mut c Ctl) editor_key(e Event, mut app App) bool {
 			`r`, `y` { c.redo() }
 			`v` { c.replace_selection(app.clipboard) }
 			`x` {
-				a, b := c.selection()
-				if b > a && !c.secret {
-					app.clipboard_set(c.text()[a..b])
-					c.replace_selection('')
-				}
+				if app.copy_editor_selection(c) { c.replace_selection('') }
 			}
 			int(Key.backspace) {
 				if c.anchor < 0 || c.anchor == c.cursor {
@@ -870,25 +866,35 @@ fn (mut c Ctl) editor_key(e Event, mut app App) bool {
 	return true
 }
 
-fn (mut c Ctl) editor_mouse(e Event, mut app App) {
+fn (mut c Ctl) editor_hit(e Event) (TextRow, int) {
 	rows := c.editor_rows()
 	inset := if c.kind == .markdown { int(c.md.ruler_top) } else { 0 }
 	row := clamp(c.top + e.y - c.y - inset, 0, rows.len - 1)
 	column := max(0, e.x - c.x - c.editor_gutter() + c.left)
-	at := row_hit(rows[row], column, max(1, c.md.tab_width), c.secret)
+	return rows[row], row_hit(rows[row], column, max(1, c.md.tab_width), c.secret)
+}
+
+fn (row TextRow) link_at(at int) string {
+	for glyph in row.glyphs {
+		if glyph.at == at && glyph.link != '' { return glyph.link }
+	}
+	return ''
+}
+
+fn (mut c Ctl) editor_mouse(e Event, mut app App) {
+	row, at := c.editor_hit(e)
 	if c.kind == .markdown && !e.motion && (c.is_readonly() || e.ctrl) {
-		for glyph in rows[row].glyphs {
-			if glyph.at == at && glyph.link != '' {
-				if f := c.md.linkfn {
-					f(mut c, glyph.link, mut app)
-					app.dirty = true
-					return
-				}
+		if f := c.md.linkfn {
+			link := row.link_at(at)
+			if link != '' {
+				f(mut c, link, mut app)
+				app.dirty = true
+				return
 			}
 		}
 	}
 	if c.kind == .markdown && c.md.task_interactive && !e.motion {
-		for g in rows[row].glyphs {
+		for g in row.glyphs {
 			if g.at == at && g.task >= 0 {
 				if c.markdown_mode() in [.read, .source_read] || (c.md.last_task == g.task && app.now() - c.md.last_click < 400) {
 					c.toggle_task(g.task)

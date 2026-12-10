@@ -38,6 +38,7 @@ enum SlideAction {
 	quit
 	clone_slide
 	delete_slide
+	delete_object
 	move_up
 	move_down
 	toggle_slide_visibility
@@ -134,11 +135,28 @@ fn (mut deck Deck) rebuild_thumbnails(mut app vtk.App) {
 		thumb.focusable = false
 		thumb.mousefn = thumbnail_mouse
 		thumb.mouse_capture = true
+		thumb.prepare_context_menu = thumbnail_context
+		mut menu := vtk.context_menu()
+		menu_item(mut menu, deck, 'Present from here', .present, shortcut: 'F5')
+		menu.menu_separator()
+		menu_item(mut menu, deck, 'Clone slide', .clone_slide)
+		menu_item(mut menu, deck, 'Delete slide', .delete_slide)
+		menu_item(mut menu, deck, 'Move up', .move_up)
+		menu_item(mut menu, deck, 'Move down', .move_down)
+		thumb.set_menu(mut menu)
 		deck.sidebar_list.add(mut thumb)
 		deck.thumbnails << thumb
 	}
 	deck.sidebar_list.measure()
 	app.invalidate()
+}
+
+fn thumbnail_context(mut c vtk.Ctl, _ vtk.Event, mut app vtk.App) bool {
+	mut deck := c.context[Deck]() or { return false }
+	index := find_slide(deck, int(c.data))
+	if index < 0 { return false }
+	if index != deck.current { deck.select(index, mut app) }
+	return true
 }
 
 fn thumbnail_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
@@ -544,6 +562,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		}
 		.clone_slide { deck.clone_slide(mut app) }
 		.delete_slide { deck.delete_slide(mut app) }
+		.delete_object { deck.delete_object(mut app) }
 		.move_up { deck.move(-1, mut app) }
 		.move_down { deck.move(1, mut app) }
 		.toggle_slide_visibility { deck.toggle_slide_visibility(mut app) }
@@ -663,6 +682,14 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	deck.canvas.keyfn = slide_key
 	deck.canvas.mousefn = workspace_mouse
 	deck.canvas.mouse_capture = true
+	deck.canvas.prepare_context_menu = workspace_context
+	mut object_menu := vtk.context_menu()
+	menu_item(mut object_menu, deck, 'Delete object', .delete_object, shortcut: 'Del')
+	object_menu.menu_separator()
+	menu_item(mut object_menu, deck, 'Edit text', .edit_text)
+	menu_item(mut object_menu, deck, 'Background color...', .background)
+	menu_item(mut object_menu, deck, 'Present from here', .present, shortcut: 'F5')
+	deck.canvas.set_menu(mut object_menu)
 	editor_pane.add(mut deck.canvas)
 	deck.notes_sep.hidden = true
 	editor_pane.add(mut deck.editor)
@@ -699,6 +726,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	mut edit := deck.window.add_menu('Edit')
 	menu_item(mut edit, deck, 'Undo', .undo, shortcut: 'Ctrl-Z')
 	menu_item(mut edit, deck, 'Redo', .redo, shortcut: 'Ctrl-Y')
+	menu_item(mut edit, deck, 'Delete object', .delete_object, shortcut: 'Del')
 	edit.menu_separator()
 	menu_item(mut edit, deck, 'Clone slide', .clone_slide, shortcut: 'Ctrl-D')
 	menu_item(mut edit, deck, 'Delete slide', .delete_slide, shortcut: 'Ctrl-Shift-D')
