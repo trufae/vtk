@@ -680,24 +680,36 @@ fn (mut app App) mouse(e Event) {
 		return
 	}
 	if mut c := app.scroll_drag {
+		if e.button !in [.left, .none] { return }
 		if !e.pressed {
 			app.scroll_drag = none
 			return
 		}
+		if !e.motion || e.button != .left { return }
 		if c.kind == .popup {
 			app.drag_popup_scrollbar(c, e.y)
 			return
 		}
-		inset := if c.kind == .table {
-			1 + c.table_frozen_height()
-		} else if c.kind == .markdown {
-			int(c.md.ruler_top)
-		} else {
-			0
-		}
+		if e.y == app.scroll_drag_last_y { return }
+		app.scroll_drag_last_y = e.y
 		total, view := if c.kind == .terminal { c.scroll_dimensions() } else { app.scroll_total, app.scroll_view }
-		top := clamp((e.y - c.y - inset) * max(0, total - view) / max(1, view - 1), 0, total - view)
-		c.scroll_rows(top - c.scroll_position(), total, view)
+		if total <= view { return }
+		limit := total - view
+		// Keep the anchor at the live end when terminal history grows during a drag.
+		start_top := if app.scroll_drag_top == app.scroll_total - app.scroll_view {
+			limit
+		} else {
+			clamp(app.scroll_drag_top, 0, limit)
+		}
+		delta := e.y - app.scroll_drag_y
+		thumb, start := scrollbar_thumb(total, view, start_top)
+		top := if delta == 0 {
+			start_top
+		} else {
+			scrollbar_top(start + delta, max(1, view - thumb), limit)
+		}
+		rows := top - c.scroll_position()
+		if rows != 0 { c.scroll_rows(rows, total, view) }
 		return
 	}
 	if mut c := app.drag {
@@ -945,12 +957,17 @@ fn (mut app App) mouse(e Event) {
 	if c.scrollbar && e.x == c.x + c.w - 1 {
 		total, view := c.scroll_dimensions()
 		if view > 0 {
-			app.scroll_drag = c
-			app.scroll_total = total
-			app.scroll_view = view
-			inset := if c.kind == .table { 1 + c.table_frozen_height() } else { 0 }
-			top := clamp((e.y - c.y - inset) * max(0, total - view) / max(1, view - 1), 0, total - view)
-			c.scroll_rows(top - c.scroll_position(), total, view)
+			inset := match c.kind {
+				.table { 1 + c.table_frozen_height() }
+				.markdown { int(c.md.ruler_top) }
+				else { 0 }
+			}
+			if e.y >= c.y + inset && e.y < c.y + inset + view {
+				app.scroll_drag = c
+				app.scroll_drag_y, app.scroll_drag_last_y = e.y, e.y
+				app.scroll_drag_top = c.scroll_position()
+				app.scroll_total, app.scroll_view = total, view
+			}
 			return
 		}
 	}

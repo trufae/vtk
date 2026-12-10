@@ -100,9 +100,20 @@ fn test_terminal_scrollbar_has_its_own_column_and_captures_mouse() {
 	term.feed('live line')
 	term.feed('\x1b[?1000;1006;2004h')
 	x, y := pane.x + pane.w - 1, pane.y
-	app.dispatch(Event{kind: .mouse, x: x, y: y, button: .left, pressed: true})
-	assert same_ctl(app.scroll_drag, pane) && term.view_offset == term.history_size()
-	assert term.pending == ''
+	press := Event{kind: .mouse, x: x, y: y, button: .left, pressed: true}
+	app.dispatch(press)
+	assert same_ctl(app.scroll_drag, pane) && term.view_offset == 0 && term.pending == ''
+	app.dispatch(Event{...press, pressed: false})
+	bottom := Event{...press, y: y + pane.h - 1}
+	app.dispatch(bottom)
+	assert same_ctl(app.scroll_drag, pane) && term.view_offset == 0 && term.pending == ''
+	history := term.history_size()
+	term.feed('\r\nmore output')
+	assert term.history_size() > history
+	app.dispatch(Event{...bottom, x: x + 3, motion: true})
+	assert term.view_offset == 0
+	app.dispatch(Event{kind: .mouse, x: x + 3, y: y, button: .left, motion: true, pressed: true})
+	assert term.view_offset == term.history_size()
 	app.redraw()
 	assert app.screen.cursor_x == -1
 	assert app.screen.cells[y * app.width + pane.x].glyph == 'o'

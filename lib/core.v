@@ -547,6 +547,9 @@ mut:
 	drag             ?&Ctl
 	drag_mode        int
 	scroll_drag      ?&Ctl
+	scroll_drag_y    int
+	scroll_drag_last_y int
+	scroll_drag_top  int
 	popup_thumb_offset int
 	wheel_window     ?&Ctl
 	last_wheel       Event

@@ -367,6 +367,11 @@ fn scrollbar_thumb(total int, viewport int, top int) (int, int) {
 	return thumb, at
 }
 
+fn scrollbar_top(row int, travel int, limit int) int {
+	// Round up so the drawn thumb lands on the requested track row.
+	return int((i64(clamp(row, 0, travel)) * limit + travel - 1) / travel)
+}
+
 fn (c &Ctl) scroll_position() int {
 	if term := c.term { return term.history_size() - term.view_offset }
 	return c.top

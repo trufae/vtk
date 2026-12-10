@@ -127,6 +127,57 @@ fn test_sgr_wheel_axes_and_modifiers_remain_distinct() {
 	}
 }
 
+fn test_scrollbar_drag_starts_at_the_current_position() {
+	mut app := new_app()
+	app.desktop = false
+	mut window := app.window('Scrollbar', 42, 12)
+	mut c := markdown('line\n'.repeat(18))
+	c.scrollbar = true
+	c.md.ruler_top = true
+	window.add(mut c)
+	app.redraw()
+	app.scroll_ctl(mut c, 3)
+	app.redraw()
+	start := c.top
+	x := c.x + c.w - 1
+	view := c.editor_height()
+	track := c.y + 1
+	rows := c.editor_rows().len
+	thumb, at := scrollbar_thumb(rows, view, start)
+	assert thumb > 1 && at + thumb < view
+	thumb_y := track + at
+	for y in [track - 1, track + view] {
+		app.dispatch(Event{kind: .mouse, button: .left, pressed: true, x: x, y: y})
+		assert app.scroll_drag == none && c.top == start
+	}
+	for y in [thumb_y + thumb - 1, track + view - 1] {
+		press := Event{kind: .mouse, button: .left, pressed: true, x: x, y: y}
+		app.dispatch(press)
+		assert c.top == start && same_ctl(app.scroll_drag, c)
+		app.dispatch(Event{...press, pressed: false})
+		assert c.top == start && app.scroll_drag == none
+
+		app.dispatch(press)
+		move := Event{...press, x: x + 1, motion: true}
+		app.dispatch(move)
+		assert c.top == start
+		app.dispatch(Event{...move, y: y + 1})
+		app.redraw()
+		assert c.top > start
+		assert app.screen.cells[thumb_y * app.width + x].glyph == '░'
+		assert app.screen.cells[(thumb_y + 1) * app.width + x].glyph == '█'
+		app.dispatch(move)
+		assert c.top == start
+		app.dispatch(Event{...move, y: y - at})
+		assert c.top == 0
+		app.dispatch(Event{...move, y: y + view - thumb - at})
+		assert c.top == rows - view
+		app.dispatch(Event{...press, pressed: false})
+		assert c.top == rows - view && app.scroll_drag == none
+		app.scroll_ctl(mut c, start - c.top)
+	}
+}
+
 fn test_wheel_does_not_reposition_or_release_a_dragged_scrollbar() {
 	mut app := new_app()
 	app.desktop = false

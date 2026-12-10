@@ -231,9 +231,7 @@ fn (mut app App) drag_popup_scrollbar(p &Ctl, y int) {
 	row := y - body.y - app.popup_thumb_offset
 	if travel <= 0 || row == start { return }
 	limit := owner.kids.len - body.h
-	// Round up so the drawn thumb lands on the requested track row.
-	top := int((i64(clamp(row, 0, travel)) * limit + travel - 1) / travel)
-	app.scroll_popup(at, top - p.top)
+	app.scroll_popup(at, scrollbar_top(row, travel, limit) - p.top)
 }
 
 pub fn (mut app App) close_popups() {
