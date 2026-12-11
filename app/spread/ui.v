@@ -9,7 +9,7 @@ import vtk.app.programs.common
 pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Spread'
-	icon:        '⊞'
+	icon:        '+'
 	description: 'Edit spreadsheets and charts'
 	category:    'office'
 	author:      'pancake'
@@ -661,7 +661,7 @@ fn (mut view BookView) action(action SheetAction, mut app vtk.App) {
 
 fn create_view(mut app vtk.App, book Book) &BookView {
 	width, height := app.size()
-	mut window := app.window('VTK Sheets', width, height - 1, application_id: 'vtk.spread')
+	mut window := app.window('VTK Sheets', width, height - 1, application_id: 'vtk.spreadsheet')
 	mut body := vtk.box(true)
 	mut toolbar := vtk.toolbar()
 	mut tabs := vtk.tabs()

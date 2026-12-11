@@ -4,6 +4,82 @@ import io.util
 import os
 import vtk
 
+fn test_files_uses_selected_icon_style_and_file_type_artwork() ! {
+	root := util.temp_dir(pattern: 'vtk-files-icon-style-')!
+	defer { os.rmdir_all(root) or {} }
+	os.mkdir(os.join_path(root, 'folder'))!
+	os.write_file(os.join_path(root, 'photo.png'), '')!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 24})
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	set_view(mut pane, .icons)
+	app.redraw()
+	assert pane.entry_grid().cell_h == vtk.icon_height + 1
+	assert app.snapshot().contains('|______|') && app.snapshot().contains('| o    |')
+	settings := os.join_path(root, 'vtk.ini')
+	app.settings_file(settings)
+	os.write_file(settings, '[vtk]\nicon_style = open\n')!
+	app.settings_load()!
+	app.redraw()
+	assert app.snapshot().contains('| ,----/')
+	os.write_file(settings, '[vtk]\nicon_style = compact\n')!
+	app.settings_load()!
+	app.redraw()
+	assert pane.entry_grid().cell_h == compact_tile_height
+	assert !app.snapshot().contains('| ,----/') && app.snapshot().contains('photo.png')
+}
+
+fn test_desktop_files_accept_ordinary_files_and_link_program_binaries() ! {
+	$if !windows {
+		root := util.temp_dir(pattern: 'vtk-files-desktop-')!
+		defer { os.rmdir_all(root) or {} }
+		source := os.join_path(root, 'source')
+		os.mkdir(source)!
+		binary := os.join_path(source, 'vtk-demo')
+		os.write_file(binary, '')!
+		os.chmod(binary, 0o700)!
+		info := vtk.AppInfo{ name: 'Demo', icon: '@', icon_art: ' ______ \n| DEMO |\n|      |\n|______|' }
+		os.write_file(binary + '.vtk-app', info.encode())!
+		file := os.join_path(source, 'notes.txt')
+		os.write_file(file, 'notes')!
+		mut app := vtk.new_app()
+		defer { app.fini() }
+		app.keep_running_without_windows = true
+		app.dispatch(vtk.Event{kind: .resize, width: 120, height: 40})
+		mount_desktop(mut app, os.join_path(root, 'desktop'))!
+		desktop := app.desktop_surface.directory
+		mut pane := new_files_window(mut app, shared_for(mut app), source)
+		pane.set_cursor(0, false)
+		assert pane.perform(.copy_to_desktop, mut app)
+		assert os.read_file(os.join_path(desktop, 'notes.txt'))! == 'notes'
+		assert os.is_file(file)
+		app.redraw()
+		grid := pane.entry_grid()
+		press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: grid.area.x + 3, y: grid.area.y + 1}
+		app.dispatch(press)
+		drag := vtk.Event{...press, x: 110, y: 3, motion: true}
+		app.dispatch(drag)
+		app.dispatch(vtk.Event{...drag, pressed: false, motion: false})
+		link := os.join_path(desktop, 'vtk-demo')
+		assert os.is_link(link) && os.real_path(link) == os.real_path(binary)
+		assert app.close(mut pane.win)
+		app.redraw()
+		assert app.snapshot().contains('| DEMO |')
+		assert app.snapshot().contains('notes.txt')
+		app.run_command = fn [binary] (command []string, mut app vtk.App) bool {
+			assert command == [os.real_path(binary)]
+			app.clipboard_set('launched')
+			return true
+		}
+		click := vtk.Event{kind: .mouse, button: .left, pressed: true, x: tile_width + 1, y: 1}
+		app.dispatch(click)
+		app.dispatch(vtk.Event{...click, pressed: false})
+		app.dispatch(click)
+		assert app.clipboard_text() == 'launched'
+	}
+}
+
 fn test_file_context_targets_the_item_under_the_pointer() ! {
 	root := util.temp_dir(pattern: 'vtk-files-context-')!
 	defer { os.rmdir_all(root) or {} }

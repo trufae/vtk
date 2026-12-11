@@ -91,6 +91,8 @@ pub type CloseCallback = fn (mut Ctl, mut App) bool
 pub type CellCallback = fn (&Ctl, int, int) string
 pub type PaintCallback = fn (mut Ctl, mut Screen)
 pub type OverlayCallback = fn (mut App, mut Screen)
+pub type DesktopPaintCallback = fn (mut App, mut Screen, Rect)
+pub type DesktopMouseCallback = fn (Event, mut App) bool
 pub type TabReorderCallback = fn (mut Ctl, int, int, mut App)
 
 // Ctl is the shared control model. Positions are zero-based terminal cells;
@@ -497,6 +499,7 @@ pub mut:
 	theme            Theme = theme_default()
 	rendering        RenderOptions
 	overlay          ?OverlayCallback
+	desktop_surface  DesktopSurface
 	desktop          bool = true
 	bar_always       bool = true
 	bar_top          bool
@@ -522,6 +525,8 @@ pub mut:
 mut:
 	windows          []&Ctl
 	background       DesktopBackground
+	icon_style       string = default_icon_style
+	icon_pack        map[string]AsciiIcon
 	active_window    ?&Ctl
 	window_keys      WindowKeys = default_window_keymap()
 	manage_mode      ManageMode

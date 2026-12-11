@@ -7,7 +7,8 @@ import vtk.app.programs.common
 pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Minesweeper'
-	icon:        '⚑'
+	icon:        '*'
+	icon_art:    '  ___   \n |___>  \n |      \n_|______'
 	description: 'Clear a minefield using the numbers on revealed tiles'
 	category:    'games'
 }
@@ -185,6 +186,10 @@ pub fn launch(mut app vtk.App) {
 	restart.set_context(game)
 	menu.menu_separator()
 	menu.menu_item('Quit', close_game, shortcut: 'Ctrl-Q')
+	mut help := window.add_menu('Help')
+	help.menu_item('About', fn (mut c vtk.Ctl, mut app vtk.App) {
+		app.about_app_for(c.owner_window(), app_info)
+	})
 	mut field := vtk.canvas(canvas_width, canvas_height, paint)
 	field.focusable = true
 	field.mousefn = mouse

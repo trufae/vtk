@@ -9,7 +9,7 @@ import vtk.app.programs.common
 pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Slides'
-	icon:        '▱'
+	icon:        '>'
 	description: 'Create and present slide decks'
 	category:    'office'
 	author:      'pancake'

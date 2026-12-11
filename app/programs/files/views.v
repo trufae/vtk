@@ -13,17 +13,9 @@ enum View {
 
 const header_rows = 2
 const tile_width = 14
-const tile_height = 4
+const compact_tile_height = 4
+const large_tile_height = vtk.icon_height + 1
 const column_min = 20
-
-const glyph_dir = `▣`
-const glyph_file = `□`
-const glyph_text = `═`
-const glyph_image = `■`
-const glyph_sound = `•`
-const glyph_movie = `►`
-const glyph_pack = `▒`
-const glyph_binary = `█`
 
 struct Column {
 	path        string
@@ -77,80 +69,49 @@ fn size_text(size i64) string {
 	return '${scaled / 10}${units[unit]}'
 }
 
+fn entry_kind(e &Entry) vtk.FileIcon {
+	if e.dir { return .folder }
+	return match e.ext {
+		'.txt', '.md', '.markdown', '.v', '.c', '.h', '.json', '.toml', '.ini', '.cfg', '.yaml',
+		'.yml',
+		'.sh', '.py', '.js', '.ts', '.go', '.rs', '.css', '.html' { .text }
+		'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.ico', '.vtkdraw', '.vtkicon' { .image }
+		'.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aiff' { .audio }
+		'.mp4', '.mkv', '.mov', '.avi', '.webm' { .video }
+		'.zip', '.tar', '.gz', '.bz2', '.xz', '.7z', '.rar' { .archive }
+		'.o', '.a', '.so', '.dylib', '.exe', '.bin' { .binary }
+		'.pdf' { .pdf }
+		else { .file }
+	}
+}
+
 fn kind_name(e &Entry) string {
-	if e.dir { return 'Folder' }
-	return match e.ext {
-		'.txt', '.md', '.markdown', '.v', '.c', '.h', '.json', '.toml', '.ini', '.cfg', '.yaml',
-		'.yml',
-		'.sh', '.py', '.js', '.ts', '.go', '.rs', '.css', '.html' {
-			'Text'
-		}
-		'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.ico' {
-			'Image'
-		}
-		'.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aiff' {
-			'Audio'
-		}
-		'.mp4', '.mkv', '.mov', '.avi', '.webm' {
-			'Video'
-		}
-		'.zip', '.tar', '.gz', '.bz2', '.xz', '.7z', '.rar' {
-			'Archive'
-		}
-		'.pdf' {
-			'PDF'
-		}
-		else {
-			if e.ext != '' { e.ext[1..].to_upper() } else { 'File' }
-		}
+	if e.program != none { return 'Program link' }
+	return match entry_kind(e) {
+		.folder { 'Folder' }
+		.text { 'Text' }
+		.image { 'Image' }
+		.audio { 'Audio' }
+		.video { 'Video' }
+		.archive { 'Archive' }
+		.pdf { 'PDF' }
+		else { if e.ext != '' { e.ext[1..].to_upper() } else { 'File' } }
 	}
 }
 
-fn entry_glyph(e &Entry) rune {
-	if e.dir { return glyph_dir }
-	return match e.ext {
-		'.txt', '.md', '.markdown', '.v', '.c', '.h', '.json', '.toml', '.ini', '.cfg', '.yaml',
-		'.yml',
-		'.sh', '.py', '.js', '.ts', '.go', '.rs', '.css', '.html' {
-			glyph_text
-		}
-		'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.ico' {
-			glyph_image
-		}
-		'.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aiff' {
-			glyph_sound
-		}
-		'.mp4', '.mkv', '.mov', '.avi', '.webm' {
-			glyph_movie
-		}
-		'.zip', '.tar', '.gz', '.bz2', '.xz', '.7z', '.rar' {
-			glyph_pack
-		}
-		'.o', '.a', '.so', '.dylib', '.exe', '.bin' {
-			glyph_binary
-		}
-		else {
-			glyph_file
-		}
-	}
+fn entry_icon(app &vtk.App, e &Entry, wide bool) vtk.AsciiIcon {
+	if program := e.program { return app.application_icon(program.id, program.info, wide) }
+	return app.file_icon(entry_kind(e), wide)
 }
 
-fn entry_color(e &Entry, t vtk.Theme) int {
+fn entry_color(e &Entry, kind vtk.FileIcon, t vtk.Theme) int {
 	if e.dir { return t.accent }
 	if e.link { return vtk.cyan }
-	return match e.ext {
-		'.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp', '.ico' {
-			vtk.magenta
-		}
-		'.zip', '.tar', '.gz', '.bz2', '.xz', '.7z', '.rar' {
-			vtk.yellow
-		}
-		'.o', '.a', '.so', '.dylib', '.exe', '.bin', '.sh' {
-			vtk.green
-		}
-		else {
-			t.fg
-		}
+	return match kind {
+		.image { vtk.magenta }
+		.archive { vtk.yellow }
+		.binary { vtk.green }
+		else { if e.ext == '.sh' { vtk.green } else { t.fg } }
 	}
 }
 
@@ -168,13 +129,22 @@ struct EntryGrid {
 
 fn (p &Pane) entry_grid() EntryGrid {
 	r := p.canvas.content_rect()
-	if p.view == .icons {
-		cols, rows := r.w / tile_width, r.h / tile_height
-		return EntryGrid{area: vtk.Rect{r.x, r.y, cols * tile_width, rows * tile_height},
-			cols: math.max(1, cols), rows: rows, cell_w: tile_width, cell_h: tile_height}
-	}
+	if p.view == .icons { return icon_grid(p.shared.app, r) }
 	area := r.inset(vtk.Insets{top: if p.view == .columns { 1 } else { header_rows }})
 	return EntryGrid{area: area, rows: area.h, cell_w: math.max(1, area.w)}
+}
+
+fn icon_grid(app &vtk.App, bounds vtk.Rect) EntryGrid {
+	wide := app.large_icons() && bounds.h >= large_tile_height
+	height := if wide { large_tile_height } else { compact_tile_height }
+	cols, rows := bounds.w / tile_width, bounds.h / height
+	return EntryGrid{area: vtk.Rect{bounds.x, bounds.y, cols * tile_width, rows * height},
+		cols: math.max(1, cols), rows: rows, cell_w: tile_width, cell_h: height}
+}
+
+fn (g &EntryGrid) tile(slot int) vtk.Rect {
+	return vtk.Rect{g.area.x + (slot % g.cols) * g.cell_w, g.area.y + (slot / g.cols) * g.cell_h,
+		g.cell_w, g.cell_h}
 }
 
 fn (g &EntryGrid) row_count(entries int) int {
@@ -297,7 +267,8 @@ fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme, drag Drag) {
 		if index == p.cursor {
 			s.text(r.x, y, '▸', if sel { fg } else { t.accent }, bg, 0)
 		}
-		s.put(r.x + 1, y, entry_glyph(&e), if sel { fg } else { entry_color(&e, t) }, bg, 0)
+		kind := entry_kind(&e)
+		entry_icon(p.shared.app, &e, false).draw(mut s, r.x + 1, y, if sel { fg } else { entry_color(&e, kind, t) }, bg, 0)
 		s.text(r.x + cols.name_x, y, clip_text(e.name, cols.name_w, ellipsis(s)), fg, bg, attr)
 		if cols.size_w > 0 && !e.dir {
 			label := size_text(e.size)
@@ -320,39 +291,26 @@ fn (p &Pane) paint_icons(mut s vtk.Screen, t vtk.Theme, drag Drag) {
 	start := p.canvas.top * grid.cols
 	for slot in 0 .. math.min(grid.rows * grid.cols, p.entries.len - start) {
 		index := start + slot
-		x := grid.area.x + (slot % grid.cols) * grid.cell_w
-		y := grid.area.y + (slot / grid.cols) * grid.cell_h
 		e := p.entries[index]
 		sel := e.path in p.selected
 		fg, bg, attr := p.row_style(e, index, sel, has_focus, t, drag)
-		p.paint_tile(mut s, vtk.Rect{x, y, grid.cell_w, grid.cell_h}, e, fg, bg, attr, index == p.cursor, sel)
+		paint_tile(mut s, p.shared.app, grid.tile(slot), e, fg, bg, attr, index == p.cursor, sel, false)
 	}
 }
 
-fn (p &Pane) paint_tile(mut s vtk.Screen, tile vtk.Rect, e Entry, fg int, bg int, attr int, cursor bool, sel bool) {
-	s.fill(tile, ` `, fg, bg)
-	fw := math.min(tile.w - 2, 9)
-	fx := tile.x + (tile.w - fw) / 2
-	fy := tile.y
-	top_l := if cursor { `╔` } else { `╭` }
-	top_r := if cursor { `╗` } else { `╮` }
-	low_l := if cursor { `╚` } else { `╰` }
-	low_r := if cursor { `╝` } else { `╯` }
-	line := if cursor { `═` } else { `─` }
-	edge := if cursor { `║` } else { `│` }
-	s.put(fx, fy, top_l, fg, bg, attr)
-	s.fill(vtk.Rect{fx + 1, fy, fw - 2, 1}, line, fg, bg)
-	s.put(fx + fw - 1, fy, top_r, fg, bg, attr)
-	s.put(fx, fy + 1, edge, fg, bg, attr)
-	s.put(fx + fw - 1, fy + 1, edge, fg, bg, attr)
-	icon := entry_glyph(&e)
-	s.put(fx + fw / 2, fy + 1, icon, if sel { fg } else { entry_color(&e, theme_of(p)) }, bg, attr)
-	s.put(fx, fy + 2, low_l, fg, bg, attr)
-	s.fill(vtk.Rect{fx + 1, fy + 2, fw - 2, 1}, line, fg, bg)
-	s.put(fx + fw - 1, fy + 2, low_r, fg, bg, attr)
-	name := clip_text(e.name, tile.w - 1, ellipsis(s))
+fn paint_tile(mut s vtk.Screen, app &vtk.App, tile vtk.Rect, e Entry, fg int, bg int, attr int, cursor bool, sel bool, desktop bool) {
+	if !desktop || sel { s.fill(tile, ` `, fg, bg) }
+	kind := entry_kind(&e)
+	icon := entry_icon(app, &e, tile.h == large_tile_height)
+	width := if icon.wide() { vtk.icon_width } else { 1 }
+	icon_y := if icon.wide() { tile.y } else { tile.y + 1 }
+	icon.draw(mut s, tile.x + (tile.w - width) / 2, icon_y,
+		if sel || desktop { fg } else { entry_color(&e, kind, app.theme) }, bg, attr)
+	name := clip_text(e.name, tile.w - 2, ellipsis(s))
 	name_x := tile.x + math.max(0, (tile.w - vtk.text_width(name)) / 2)
-	s.text(name_x, fy + 3, name, fg, bg, attr)
+	name_y := tile.y + tile.h - 1
+	if cursor { s.put(tile.x, name_y, `>`, fg, bg, attr) }
+	s.text(name_x, name_y, name, fg, bg, attr)
 }
 
 fn (p &Pane) column_layout() (int, int) {
@@ -416,7 +374,8 @@ fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme, drag Drag)
 			}
 			attr := if e.dir { vtk.bold } else { 0 }
 			s.fill(vtk.Rect{x, y, w, 1}, ` `, fg, bg)
-			s.put(x, y, entry_glyph(&e), if sel || drop { fg } else { entry_color(&e, t) }, bg, 0)
+			kind := entry_kind(&e)
+			entry_icon(p.shared.app, &e, false).draw(mut s, x, y, if sel || drop { fg } else { entry_color(&e, kind, t) }, bg, 0)
 			if index == cursor { s.text(x + 1, y, '▸', fg, bg, 0) }
 			s.text(x + 2, y, clip_text(e.name, w - 3, ellipsis(s)), fg, bg, attr)
 		}

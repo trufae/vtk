@@ -45,6 +45,8 @@ fn register_program(mut app vtk.App, program start.Program, category string, plu
 	},
 		category:    category
 		icon:        program.info.icon
+		icon_id:     program.id()
+		icon_art:    program.info.icon_art
 		description: program.info.description
 	)
 }
@@ -78,6 +80,7 @@ fn open_plugin(mut app vtk.App, plugin ?PluginLauncher, command []string) bool {
 	if launch := plugin {
 		launch(path, command[first_arg..], os.getwd()) or { app.notify(err.msg(), 4000) }
 	} else {
+		if command[0] != '@plugin' { return false }
 		app.notify('Plugins require the shared VTK Desktop build', 4000)
 	}
 	return true

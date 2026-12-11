@@ -20,7 +20,8 @@ const sort_entries = [SortEntry{'Name', .name}, SortEntry{'Size', .size}, SortEn
 pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Files'
-	icon:        '▣'
+	icon:        'F'
+	icon_art:    ' ___    \n|   \\___\n|      |\n|______|'
 	description: 'Browse and manage files'
 	category:    'utilities'
 	author:      'pancake'
@@ -568,6 +569,7 @@ enum FilesAction {
 	close_window
 	select_all
 	copy_paths
+	copy_to_desktop
 	import_files
 	rename
 	delete_items
@@ -612,6 +614,10 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 			paths := p.chosen_paths()
 			app.clipboard_set(paths.join('\n'))
 			if paths.len > 0 { app.notify('Copied ${paths.len} path(s)', 1500) }
+		}
+		.copy_to_desktop {
+			desktop := app.desktop_surface.directory
+			if desktop != '' { transfer(mut app, p.shared, p.chosen_paths(), desktop, true) }
 		}
 		.import_files { return p.import_text(mut app, app.clipboard_text()) }
 		.rename { p.rename_cursor(mut app) }
@@ -687,6 +693,9 @@ fn pane_context_menu(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 			menu_item(mut menu, p, 'Copy paths', .copy_paths)
 			menu_item(mut menu, p, 'Rename...', .rename, shortcut: 'F2')
 			menu_item(mut menu, p, 'Delete...', .delete_items, shortcut: 'Del')
+			if app.desktop_surface.directory != '' {
+				menu_item(mut menu, p, 'Copy to Desktop', .copy_to_desktop)
+			}
 		}
 	} else {
 		menu_item(mut menu, p, 'New folder...', .new_folder)

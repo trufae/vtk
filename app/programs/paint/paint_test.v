@@ -5,6 +5,25 @@ import os
 import strings
 import vtk
 
+fn test_paint_edits_and_saves_ascii_icons() ! {
+	directory := util.temp_dir(pattern: 'vtk-paint-icon-')!
+	defer { os.rmdir_all(directory) or {} }
+	path := os.join_path(directory, 'folder.8x4.vtkicon')
+	os.write_file(path, ' ___\n|   \\___\n|      |\n|______|\n')!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut drawing := new_drawing(mut app)
+	assert open_drawing(mut drawing, path, false, mut app)
+	assert drawing.page == Page{width: 8, height: 4} && !drawing.dirty()
+	drawing.add_stroke([Point{3, 2}])
+	assert save(mut drawing, false, mut app)
+	assert os.read_file(path)! == ' ___    \n|   \\___\n|  #   |\n|______|\n'
+	assert !drawing.dirty()
+	compact := open_art('F\n', 'folder.1x1.vtkicon')!
+	assert compact.file.page == Page{width: 1, height: 1}
+	assert encode_icon(compact.file)! == 'F\n'
+}
+
 fn test_paint_windows_follow_desktop_cascade() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
@@ -329,7 +348,7 @@ fn test_paint_menus() {
 	edit := menus.filter(it.text() == 'Edit')[0]
 	assert drawing.window.text() == '[Untitled] - Paint'
 	new_menu := file.children().filter(it.kind == .menu && it.text() == 'New')[0]
-	assert new_menu.children().map(it.text()) == ['Drawing']
+	assert new_menu.children().map(it.text()) == ['Drawing', 'ASCII icon (8x4)']
 	assert file.children().any(it.kind == .menu && it.text() == 'Open Recent')
 	export_menu := file.children().filter(it.kind == .menu && it.text() == 'Export')[0]
 	assert export_menu.children().map(it.text()) == ['Canvas...', 'Layer...', 'Selection...']

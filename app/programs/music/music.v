@@ -9,7 +9,7 @@ import vtk.app.programs.music.audio
 pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Music'
-	icon:        '♫'
+	icon:        '~'
 	description: 'Play audio with a playlist and equalizer'
 	category:    'multimedia'
 }

@@ -210,6 +210,15 @@ pub fn (mut app App) about_app_for(owner ?&Ctl, info AppInfo) {
 	if info.author != '' { lines << 'Author: ${info.author}' }
 	if info.copyright != '' { lines << 'Copyright: ${info.copyright}' }
 	if info.licenses != '' { lines << 'Licenses: ${info.licenses}' }
+	owner_id := if w := owner { w.application_id.trim_string_left('vtk.') } else { '' }
+	id := if owner_id != '' { owner_id } else { info.name.to_lower().trim_string_left('vtk ').replace(' ', '-') }
+	wide := app.large_icons() && app.work_area().h >= lines.len + icon_height + 4
+	icon := app.app_icon(id, info.name, info.icon, info.icon_art, wide)
+	if icon.wide() {
+		lines.insert(0, icon.text() + '\n')
+	} else {
+		lines[0] = '${icon.text()}  ${lines[0]}'
+	}
 	app.msgbox_for(owner, 'About ${info.name}', lines.join('\n'))
 }
 

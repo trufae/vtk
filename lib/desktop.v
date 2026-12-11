@@ -11,7 +11,17 @@ pub struct LauncherOptions {
 pub:
 	category    string
 	icon        string
+	icon_id     string
+	icon_art    string
 	description string
+}
+
+pub struct DesktopSurface {
+pub:
+	directory string
+	paint     ?DesktopPaintCallback
+	mouse     ?DesktopMouseCallback
+	refresh   ?fn (mut App)
 }
 
 pub fn (mut app App) register(name string, start fn (mut App), options LauncherOptions) {
@@ -55,6 +65,12 @@ fn (app &App) work_area() Rect {
 
 fn (app &App) display_area() Rect {
 	return if app.fullscreen_window() != none { Rect{0, 0, app.width, app.height} } else { app.work_area() }
+}
+
+// desktop_area is the area available to desktop icons behind the windows.
+pub fn (app &App) desktop_area() ?Rect {
+	if !app.desktop || app.fullscreen_window() != none { return none }
+	return app.work_area()
 }
 
 fn (app &App) bar_start_rect(end int) Rect {
@@ -193,10 +209,10 @@ fn run_command_dialog(mut _ Ctl, mut app App) {
 	}
 }
 
-fn (launcher Launcher) label(ascii bool) string {
-	icon := app_icon(launcher.options.icon)
-	if icon == '' || (ascii && !is_ascii(icon)) { return launcher.name }
-	return '${icon} ${launcher.name}'
+fn (launcher Launcher) label(app &App) string {
+	if launcher.options.icon == '' && launcher.options.icon_id == '' { return launcher.name }
+	icon := app.app_icon(launcher.options.icon_id, launcher.name, launcher.options.icon, '', false)
+	return '${icon.text()} ${launcher.name}'
 }
 
 pub fn (mut app App) app_menu(x int, y int) {
@@ -223,13 +239,18 @@ pub fn (mut app App) app_menu(x int, y int) {
 				submenu
 			}
 		}
-		mut item := target.menu_item(launcher.label(app.screen.ascii), launcher_action,
+		mut item := target.menu_item(launcher.label(app), launcher_action,
 			description: launcher.options.description)
 		item.data = i
 	}
 	category := terminal_info.category_label()
 	mut utilities := groups[category] or { programs.add_menu(category) }
-	mut terminal_item := utilities.menu_item(terminal_info.name, desktop_action,
+	terminal_label := if icon := app.icon_pack['app-terminal.1x1'] {
+		'${icon.text()} ${terminal_info.name}'
+	} else {
+		terminal_info.name
+	}
+	mut terminal_item := utilities.menu_item(terminal_label, desktop_action,
 		description: terminal_info.description)
 	terminal_item.data = 3
 	menu.add(mut programs)
@@ -348,6 +369,7 @@ pub fn (mut app App) settings_load() ! {
 	mut has_wheel_lines := false
 	mut theme_fields := map[string]bool{}
 	mut background := DesktopBackground{}
+	mut icon_style := default_icon_style
 	for line in text.split_into_lines() {
 		trim := line.trim_space()
 		if trim.starts_with('[') {
@@ -384,6 +406,7 @@ pub fn (mut app App) settings_load() ! {
 			}
 			'desktop_gradient_end' { background.gradient_end = strconv.atoi(value) or { background.gradient_end } }
 			'desktop_picture' { background.picture_path = json2.decode[string](value) or { '' } }
+			'icon_style' { icon_style = value }
 			'window_border' {
 				app.window_border = match value {
 					'single' { .single }
@@ -448,6 +471,7 @@ pub fn (mut app App) settings_load() ! {
 		if picture := load_desktop_picture(background.picture_path) { background.picture = picture }
 	}
 	app.background = background
+	app.set_icon_style(icon_style)
 	app.update_clock_text(time.now())
 	app.dirty = true
 	app.set_window_keys(shortcuts)!
@@ -479,6 +503,7 @@ pub fn (app &App) settings_save() ! {
 		'desktop_count = ${app.desktop_count}',
 		'desktop_background = ${app.background.kind}',
 		'desktop_gradient_end = ${app.background.gradient_end}',
+		'icon_style = ${app.icon_style}',
 		'window_border = ${app.window_border}',
 		'clock_12_hour = ${int(app.clock_12_hour)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
@@ -514,6 +539,7 @@ pub fn (app &App) settings_save() ! {
 pub fn (mut app App) settings_reset() ! {
 	app.theme = theme_default()
 	app.background = DesktopBackground{}
+	app.set_icon_style(default_icon_style)
 	app.bar_always = true
 	app.bar_top = false
 	app.clock_12_hour = false

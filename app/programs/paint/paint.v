@@ -10,7 +10,8 @@ import vtk.app.programs.common
 pub const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'Paint'
-	icon:        '▧'
+	icon:        '#'
+	icon_art:    '  ____  \n / o o\\ \n| o __/ \n \\__/   '
 	description: 'Draw and edit artwork'
 	category:    'graphics'
 	author:      'pancake'
@@ -21,6 +22,7 @@ const mode_names = ['Draw', 'Paint FG', 'Paint BG', 'Erase']
 
 enum PaintAction {
 	new_drawing
+	new_icon
 	open
 	import_art
 	save
@@ -86,6 +88,7 @@ mut:
 	undone       []Stroke
 	saved        DrawingFile
 	path         string
+	new_icon     bool
 	layers       []Layer = initial_layers
 	active_layer int
 	active_layer_only bool
@@ -511,17 +514,28 @@ fn save(mut drawing Drawing, save_as bool, mut app vtk.App) bool {
 	drawing.stop_drawing()
 	mut path := drawing.path
 	if path == '' || save_as {
-		initial := if path == '' { drawing.file_stem() + '.vtkdraw' } else { path }
+		extension := if drawing.new_icon { vtk.icon_extension } else { '.vtkdraw' }
+		initial := if path == '' { drawing.file_stem() + extension } else { path }
 		path = app.file_save_for(drawing.window, 'Save drawing', initial) or { return false }
 	}
 	if path.trim_space() == '' { return false }
 	if os.abs_path(path) != os.abs_path(drawing.path) && !common.confirm_replace(mut app, drawing.window, path) { return false }
 	file := drawing.document()
-	vtk.save_atomic(path, encode_drawing(file)) or {
+	is_icon := os.file_ext(path).to_lower() == vtk.icon_extension
+	data := if is_icon {
+		encode_icon(file) or {
+			app.msgbox_for(drawing.window, 'Cannot save icon', err.msg())
+			return false
+		}
+	} else {
+		encode_drawing(file)
+	}
+	vtk.save_atomic(path, data) or {
 		app.msgbox_for(drawing.window, 'Cannot save drawing', err.msg())
 		return false
 	}
 	drawing.path = path
+	if is_icon { app.reload_icon_pack() }
 	// Only the current freehand stroke can receive more points.
 	drawing.saved = DrawingFile{...file, strokes: file.strokes.clone(), layers: file.layers.clone()}
 	update(mut drawing)
@@ -599,6 +613,14 @@ fn drawing_action(mut drawing Drawing, id PaintAction, mut app vtk.App) {
 	match id {
 		.new_drawing {
 			launch(mut app)
+			return
+		}
+		.new_icon {
+			mut icon := new_drawing(mut app)
+			icon.page = Page{width: vtk.icon_width, height: vtk.icon_height}
+			icon.saved = icon.document()
+			icon.new_icon = true
+			update(mut icon)
 			return
 		}
 		.open {
@@ -864,6 +886,7 @@ fn new_drawing(mut app vtk.App) &Drawing {
 	mut file := drawing.window.add_menu('File')
 	mut new_menu := file.add_menu('New')
 	menu_item(mut new_menu, drawing, 'Drawing', .new_drawing, shortcut: 'Ctrl-N')
+	menu_item(mut new_menu, drawing, 'ASCII icon (8x4)', .new_icon)
 	menu_item(mut file, drawing, 'Open...', .open, shortcut: 'Ctrl-O')
 	file.add_recent_files(recent_scope, open_recent_drawing)
 	menu_item(mut file, drawing, 'Import text or ANSI...', .import_art)

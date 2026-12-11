@@ -7,7 +7,7 @@ import vtk.app.programs.start
 const app_info = vtk.AppInfo{
 	...vtk.bundled_app_info
 	name:        'VTK Menu'
-	icon:        '≡'
+	icon:        '='
 	description: 'List the applications in the VTK Start menu'
 	author:      'pancake'
 }

@@ -30,6 +30,22 @@ fn test_programs_section_preserves_order_and_literal_arguments() {
 	assert programs[1].command == ['vtk-files', '--icons']
 }
 
+fn test_desktop_folder_is_configured_independently_of_programs() ! {
+	directory := util.temp_dir(pattern: 'vtk-desktop-folder-')!
+	defer { os.rmdir_all(directory) or {} }
+	config := os.join_path(directory, '.vtk-desktop.ini')
+	cache := os.join_path(directory, '.vtk-menu.ini')
+	executable := fixture_executable(directory, 'vtk-external')!
+	os.write_file(config, '[desktop]\nfolder = My Desktop\n')!
+	catalog := load(config, cache, directory)
+	assert catalog.desktop_folder == os.join_path(directory, 'My Desktop')
+	assert !catalog.custom && catalog.programs.any(it.command == [executable])
+	os.write_file(config, '[programs]\nExample = hello\n[desktop]\nfolder = My Desktop\n')!
+	custom := load(config, cache, '')
+	assert custom.custom && custom.programs[0].command == ['hello']
+	assert custom.desktop_folder == catalog.desktop_folder
+}
+
 fn fixture_executable(directory string, name string) !string {
 	extension := if os.user_os() == 'windows' { '.exe' } else { '' }
 	path := os.join_path(directory, name + extension)

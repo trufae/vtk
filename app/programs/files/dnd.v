@@ -13,6 +13,7 @@ mut:
 	x          int
 	y          int
 	copy       bool
+	link       bool
 	target     int = -1
 	target_dir string
 	target_col int = -1
@@ -27,13 +28,13 @@ mut:
 fn drag_label(drag Drag, ascii bool) string {
 	noun := if drag.paths.len == 1 { '1 item' } else { '${drag.paths.len} items' }
 	arrow := if ascii { '>' } else { '→' }
-	if drag.target < 0 || drag.target_dir == '' {
+	if drag.target_dir == '' {
 		return '${noun} · drop on a folder'
 	}
 	if !drag.valid {
 		return '${noun} · cannot drop here'
 	}
-	verb := if drag.copy { 'Copy' } else { 'Move' }
+	verb := if drag.link { 'Link' } else if drag.copy { 'Copy' } else { 'Move' }
 	return '${verb} ${noun} ${arrow} ${os.base(drag.target_dir)}'
 }
 
@@ -139,6 +140,10 @@ fn update_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 				dir, column, row = found.path, col, index
 			}
 		}
+	} else if app.window_at(e.x, e.y) == none {
+		if area := app.desktop_area() {
+			if area.contains(e.x, e.y) { dir = app.desktop_surface.directory }
+		}
 	}
 	sh.drag.target = pane_id
 	sh.drag.target_dir = dir
@@ -146,6 +151,7 @@ fn update_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 	sh.drag.target_row = row
 	if dir != old.target_dir || e.ctrl != old.copy {
 		sh.drag.valid = drop_allowed(sh.drag.paths, dir, e.ctrl)
+		sh.drag.link = dir != '' && dir == app.desktop_surface.directory && sh.drag.paths.all(is_program(it))
 	}
 	if pane_id != old.target || column != old.target_col || row != old.target_row {
 		for other in sh.panes {
@@ -187,17 +193,26 @@ fn finish_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 	drag := p.shared.drag
 	cancel_drag(mut app, mut p)
 	if drag.valid {
-		transfer(mut app, mut p, drag.paths, drag.target_dir, drag.copy)
+		transfer(mut app, p.shared, drag.paths, drag.target_dir, drag.copy)
 	}
 }
 
-fn transfer(mut app vtk.App, mut p Pane, paths []string, dest string, copy bool) {
-	sh := p.shared
+fn transfer(mut app vtk.App, sh &Shared, paths []string, dest string, copy bool) {
+	if paths.len == 0 { return }
+	desktop := app.desktop_surface.directory
 	mut moved := 0
+	mut linked := 0
 	mut failures := []string{}
 	for path in paths {
 		target := unique_target(path, dest)
-		if copy {
+		if dest == desktop && is_program(path) {
+			os.symlink(os.real_path(path), target) or {
+				failures << '${os.base(path)}: ${err.msg()}'
+				continue
+			}
+			linked++
+			continue
+		} else if copy {
 			os.cp_all(path, target, false) or {
 				failures << '${os.base(path)}: ${err.msg()}'
 				continue
@@ -213,6 +228,9 @@ fn transfer(mut app vtk.App, mut p Pane, paths []string, dest string, copy bool)
 	for other in sh.panes {
 		if other.path == dest || paths.any(os.dir(it) == other.path) { other.refresh() }
 	}
+	if dest == desktop || paths.any(os.dir(it) == desktop) {
+		if refresh := app.desktop_surface.refresh { refresh(mut app) }
+	}
 	if failures.len > 0 {
 		app.notify(failures[0], 4000)
 	}
@@ -221,7 +239,7 @@ fn transfer(mut app vtk.App, mut p Pane, paths []string, dest string, copy bool)
 		noun := if moved == 1 { '1 item' } else { '${moved} items' }
 		app.notify('${verb} ${noun} to ${os.base(dest)}', 2500)
 	}
-	p.update_status()
+	if linked > 0 { app.notify('Created ${linked} program link(s)', 2500) }
 }
 
 fn (mut p Pane) drag_motion(e vtk.Event, mut app vtk.App) {

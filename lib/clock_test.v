@@ -110,8 +110,10 @@ fn test_clock_migrates_visibility_and_saves_format() ! {
 	mut settings := app.top_window() or { panic('expected Settings') }
 	body := settings.kids[0]
 	mut strip := body.kids[0]
-	strip.set_value(strip.kids.len - 1)
-	form := strip.kids.last().kids[0].kids[0]
+	widgets := strip.kids.map(it.text()).index('Bar widgets')
+	assert widgets >= 0
+	strip.set_value(widgets)
+	form := strip.kids[widgets].kids[0].kids[0]
 	option := form.kids[0].kids[0]
 	assert option.text() == 'Clock' && option.value == 0
 	app.after(0, fn (mut app App) {

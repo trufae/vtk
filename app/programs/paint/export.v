@@ -21,6 +21,24 @@ struct ExportOptions {
 	area   ?vtk.Rect
 }
 
+fn encode_icon(file DrawingFile) !string {
+	area := file.page.bounds()
+	if !(area.w == 1 && area.h == 1) && !(area.w == vtk.icon_width && area.h == vtk.icon_height) {
+		return error('Set the page size to 1x1 or 8x4 to save an icon.')
+	}
+	mut raster := Raster{}
+	raster.render(area, file, none)
+	mut text := strings.new_builder((area.w + 1) * area.h)
+	for i, cell in raster.cells {
+		if cell.glyph < 32 || cell.glyph > 126 || cell.cluster != '' {
+			return error('Icons use printable ASCII characters only.')
+		}
+		text.write_u8(u8(cell.glyph))
+		if (i + 1) % area.w == 0 { text.write_u8(`\n`) }
+	}
+	return text.str()
+}
+
 fn write_export_chunk(mut out io.Writer, chunk []u8) ! {
 	mut offset := 0
 	for offset < chunk.len {

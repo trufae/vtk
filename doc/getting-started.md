@@ -180,13 +180,18 @@ files without running the launchers.
 format=1
 name=Notes
 version=1.0
-icon=📝
+icon=N
 desc=Edit notes
 category=office
 author=Ana Example
 copyright=© 2026 Ana Example
 licenses=MIT OR Apache-2.0
 ```
+
+V apps can also set `AppInfo.icon_art` to four rows of 8-column printable
+ASCII art. `--app-info` writes the artwork as a Base64-encoded `icon8x4`
+field in the sidecar. See [icon styles and packs](application.md#settings-and-themes)
+for user overrides.
 
 The recognized categories are `office`, `graphics`, `utilities`, and `games`.
 Unrecognized category values and executables without metadata appear under **Other**.

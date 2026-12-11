@@ -56,6 +56,7 @@ pub fn (mut app App) fini() {
 	for mut notice in app.notices { notice.closed = true }
 	app.notices = []
 	app.launchers = []
+	app.desktop_surface = DesktopSurface{}
 	app.bar_widgets = []
 	app.bar_widget_preferences = map[string]bool{}
 	app.window_layout = WindowLayout{}
@@ -219,6 +220,9 @@ fn (mut app App) paint_band(band Rect) {
 	area := app.display_area()
 	app.background.draw(mut app.screen, area, app.theme.desk_fg, app.theme.desk_bg, `▒`)
 	workspace_clip := app.screen.set_clip(area)
+	if paint := app.desktop_surface.paint {
+		if desktop := app.desktop_area() { paint(mut app, mut app.screen, desktop) }
+	}
 	for i, mut w in app.windows {
 		if !app.paints_window(w) { continue }
 		if app.window_shadow {
@@ -855,6 +859,11 @@ fn (mut app App) mouse(e Event) {
 		}
 	}
 	mut w := app.window_at(e.x, e.y) or {
+		if app.blocker(none) == none && app.desktop_area() != none {
+			if mouse := app.desktop_surface.mouse {
+				if mouse(e, mut app) { return }
+			}
+		}
 		if context_click && app.blocker(none) == none { app.app_menu(e.x, e.y) }
 		return
 	}

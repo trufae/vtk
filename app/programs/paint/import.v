@@ -17,6 +17,10 @@ struct OpenedArt {
 
 fn open_art(text string, path string) !OpenedArt {
 	input := text.trim_string_left('\xef\xbb\xbf')
+	if os.file_ext(path).to_lower() == vtk.icon_extension {
+		icon := vtk.parse_ascii_icon(input)!
+		return OpenedArt{file: decode_text_art(icon.text())!}
+	}
 	if input.trim_space().starts_with('{') {
 		if os.file_ext(path.trim_space()).to_lower() == '.vtkdraw' {
 			return OpenedArt{file: decode_drawing(input)!}

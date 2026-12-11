@@ -86,4 +86,5 @@ fn test_discovered_executable_opens_its_plugin_in_the_desktop() ! {
 	assert run([executable, 'File with spaces'], mut app)
 	assert (app.top_window() or { panic('missing native window') }).text() == 'File with spaces'
 	assert !run([executable + '.missing'], mut app)
+	assert !open_plugin(mut app, none, [executable])
 }

@@ -10,6 +10,8 @@ mut:
 	tabs                     &Ctl @[required]
 	theme                    &Ctl @[required]
 	border                   &Ctl @[required]
+	icons                    &Ctl @[required]
+	icon_styles              []string
 	background_mode          &Ctl @[required]
 	background_color         &Ctl @[required]
 	gradient_end             &Ctl @[required]
@@ -109,6 +111,17 @@ fn draw_settings_background(mut c Ctl, mut screen Screen) {
 	app.background.draw(mut screen, c.rect(), app.theme.desk_fg, app.theme.desk_bg, ` `)
 }
 
+fn draw_settings_icons(mut c Ctl, mut screen Screen) {
+	app := c.root().app or { return }
+	r := c.rect()
+	screen.fill(r, ` `, app.theme.fg, app.theme.bg)
+	for i, kind in [FileIcon.folder, .text, .image, .audio] {
+		icon := app.file_icon(kind, app.large_icons())
+		x := r.x + i * (icon_width + 1)
+		icon.draw(mut screen, x, r.y, app.theme.accent, app.theme.bg, 0)
+	}
+}
+
 fn (mut s Settings) update_desktops(count int) {
 	s.desktops.set_value(count)
 	s.desktops_minus.disabled = count == 1
@@ -167,6 +180,8 @@ fn (mut s Settings) sync(app &App) {
 	}
 	s.theme.set_value(selected, notify: false)
 	s.border.set_value(int(app.window_border), notify: false)
+	style := s.icon_styles.index(app.icon_style)
+	s.icons.set_value(if style >= 0 { style } else { s.icon_styles.index(default_icon_style) }, notify: false)
 	s.update_background(app)
 	s.update_desktops(app.desktop_count)
 	s.bar_top.set_value(int(app.bar_top), notify: false)
@@ -265,6 +280,8 @@ pub fn (mut app App) settings_dialog() {
 		tabs: tabs()
 		theme: combo()
 		border: combo()
+		icons: combo()
+		icon_styles: app.icon_styles()
 		background_mode: combo()
 		background_color: button('')
 		gradient_end: button('')
@@ -312,6 +329,21 @@ pub fn (mut app App) settings_dialog() {
 	}
 	border_row.add(mut s.border)
 	appearance.add(mut border_row)
+	mut icon_row := box(false)
+	mut icon_label := label('Icon style:')
+	icon_row.add(mut icon_label)
+	for i, style in s.icon_styles {
+		s.icons.add_item(icon_style_labels[i] or { style.trim_string_left('pack:') })
+	}
+	s.bind(mut s.icons, fn (mut c Ctl, mut app App) {
+		s := c.context[Settings]() or { return }
+		app.set_icon_style(s.icon_styles[c.value] or { return })
+	})
+	icon_row.add(mut s.icons)
+	mut icon_form := box(true)
+	icon_form.add(mut icon_row)
+	mut icon_preview := canvas(4 * (icon_width + 1), icon_height, draw_settings_icons)
+	icon_form.add(mut icon_preview)
 	mut desktop_row := box(false)
 	mut desktop_label := label('Desktop background:')
 	desktop_row.add(mut desktop_label)
@@ -377,6 +409,7 @@ pub fn (mut app App) settings_dialog() {
 	add_settings_tab(mut s.tabs, 'Input', mut input)
 	s.rebuild_bar_widgets(mut app)
 	add_settings_tab(mut s.tabs, 'Bar widgets', mut s.bar_widgets)
+	add_settings_tab(mut s.tabs, 'Icons', mut icon_form)
 	mut body := box(true)
 	body.add(mut s.tabs)
 	mut row := button_bar()

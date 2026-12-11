@@ -5,6 +5,8 @@ import os
 pub const terminal_info = AppInfo{
 	...bundled_app_info
 	name:        'Terminal'
+	icon:        '>'
+	icon_art:    ' ______ \n| >_   |\n|      |\n|______|'
 	description: 'Run commands in terminal windows'
 	category:    'utilities'
 }

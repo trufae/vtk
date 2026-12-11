@@ -464,7 +464,7 @@ fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 	settings := app.top_window() or { panic('expected settings') }
 	body := settings.kids[0]
 	strip := body.kids[0]
-	assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input', 'Bar widgets']
+	assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input', 'Bar widgets', 'Icons']
 	app.redraw()
 	assert strip.tab_style == .classic && strip.tab_header_rows() == 2
 	input := strip.kids[2]

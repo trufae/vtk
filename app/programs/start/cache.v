@@ -62,12 +62,7 @@ fn candidates(path_list string) []string {
 }
 
 fn read_info(executable string) vtk.AppInfo {
-	metadata := executable + '.vtk-app'
-	if os.is_file(metadata) && os.file_size(metadata) <= 8192 {
-		if text := os.read_file(metadata) {
-			if info := vtk.parse_app_info(text) { return info }
-		}
-	}
+	if info := vtk.read_app_info(executable) { return info }
 	name := program_id(os.file_name(executable)).replace('-', ' ').trim_space().title()
 	return vtk.AppInfo{ name: name }
 }

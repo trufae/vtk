@@ -240,6 +240,50 @@ active and inactive titles.
 on the left, in that order. Set `app.macos_buttons` or
 `macos_buttons = 1` in the INI file for the same layout.
 
+Under **Icons**, choose **Compact**, **Outline**, or **Open folders**. The
+8×4 styles show artwork in **Files → View → Icons** and app About dialogs.
+Start and the Files list and column views use one-character icons. **Save**
+keeps your selected style.
+
+To add a style, create a directory such as `~/.vtk/icons/my-style`. If you
+use a custom settings path, put `.vtk/icons` next to that settings file.
+Add `.vtkicon` files to the directory and reopen Settings to choose the style.
+The directory name can contain lowercase ASCII letters, digits, hyphens,
+and underscores. Missing files use the Outline file icons or the app's own
+artwork.
+
+| Example filename | Where it appears |
+| --- | --- |
+| `folder.8x4.vtkicon` | Folders in the Files icon view |
+| `text.1x1.vtkicon` | Text files in Files list and column views |
+| `app-calc.1x1.vtkicon` | Calc in Start |
+| `app-calc.8x4.vtkicon` | Calc in its About dialog |
+
+Files recognizes `folder`, `file`, `text`, `image`, `audio`, `video`,
+`archive`, `binary`, and `pdf`. App overrides use the executable name
+without `vtk-` or `.exe`. Open a `.vtkicon` in Paint to edit it, or use
+**File → New → ASCII icon (8x4)**. Use **Page Settings** for a 1×1 icon.
+An icon file contains a single printable ASCII character or four rows of
+ASCII art, with up to eight columns per row. Paint saves the visible glyphs
+and applies changes to the active pack on the same desktop when you save.
+
+### Files on the desktop
+
+VTK shows the contents of `~/Desktop` behind its windows, using the same
+icons as Files. To use a different directory, add this to `~/.vtk-desktop.ini`.
+
+```ini
+[desktop]
+folder = ~/VTK Desktop
+```
+
+Drag items from Files onto the background, or choose **Copy to Desktop**
+from a file's context menu. Dropping an executable or using **Add program
+link…** creates a symbolic link to the binary. Double-click an icon to open
+it. **Open Desktop Folder** opens the same directory in Files for renaming,
+organizing, and removing files or links. On Windows, creating symbolic links
+requires Developer Mode or the corresponding system privilege.
+
 **Mouse wheel step** defaults to one row, or one column for horizontal
 scrolling. VTK groups identical reports that arrive within 10 ms into a
 single step. Change the step in **Start > Settings**, with `app.wheel_lines`

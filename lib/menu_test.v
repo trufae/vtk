@@ -262,9 +262,9 @@ fn test_start_category_shows_app_tooltips_and_launches_with_the_mouse() {
 	app.step(0)
 	popup := app.popups.last()
 	bounds := popup.rect()
-	assert bounds.w == 13 && bounds.h == 4
-	assert app.snapshot().contains('▤ Word')
-	assert app.snapshot().contains('👩‍💻 Slides')
+	assert bounds.w == 12 && bounds.h == 4
+	assert app.snapshot().contains('W Word')
+	assert app.snapshot().contains('S Slides')
 	assert !app.snapshot().contains('Edit documents')
 	x, y := popup.x + 2, popup.y + 1
 	app.dispatch(Event{ kind: .mouse, x: x, y: y, motion: true })

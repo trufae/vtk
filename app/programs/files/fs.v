@@ -27,6 +27,23 @@ struct Entry {
 	size     i64
 	modified i64
 	ext      string
+	program  ?ProgramLink
+}
+
+struct ProgramLink {
+	id   string
+	info vtk.AppInfo
+}
+
+fn is_program(path string) bool { return os.is_file(path) && os.is_executable(path) }
+
+fn program_link(path string, name string) ?ProgramLink {
+	target := os.real_path(path)
+	if !is_program(target) { return none }
+	mut id := os.file_name(target).trim_string_left('vtk-')
+	$if windows { id = id.to_lower().trim_string_right('.exe') }
+	info := vtk.read_app_info(target) or { vtk.AppInfo{name: name} }
+	return ProgramLink{id, info}
 }
 
 fn cmp_text(a string, b string) int {
@@ -60,16 +77,21 @@ fn read_entries(dir string, hidden bool) !([]Entry, bool) {
 	for name in names[..limit] {
 		if name.starts_with('.') && !hidden { continue }
 		path := os.join_path(dir, name)
-		st := os.stat(path) or { continue }
+		is_link := os.is_link(path)
+		st := os.stat(path) or {
+			if !is_link { continue }
+			os.lstat(path) or { continue }
+		}
 		is_dir := os.is_dir(path)
 		entries << Entry{
 			name:     name
 			path:     path
 			dir:      is_dir
-			link:     os.is_link(path)
+			link:     is_link
 			size:     i64(st.size)
 			modified: st.mtime
 			ext:      if is_dir { '' } else { os.file_ext(name).to_lower() }
+			program:  if is_link && !is_dir { program_link(path, name) } else { none }
 		}
 	}
 	return entries, names.len > scan_limit
@@ -98,12 +120,12 @@ fn sort_entries(mut entries []Entry, by SortBy, desc bool) {
 fn unique_target(source string, dest string) string {
 	name := os.base(source)
 	path := os.join_path(dest, name)
-	if !os.exists(path) { return path }
+	if !os.exists(path) && !os.is_link(path) { return path }
 	ext := if os.is_dir(source) { '' } else { os.file_ext(name) }
 	stem := if ext != '' && ext.len < name.len { name[..name.len - ext.len] } else { name }
 	for i in 2 .. 1000 {
 		candidate := os.join_path(dest, '${stem} (${i})${ext}')
-		if !os.exists(candidate) { return candidate }
+		if !os.exists(candidate) && !os.is_link(candidate) { return candidate }
 	}
 	return os.join_path(dest, '${stem} (${time.now().unix()})${ext}')
 }
@@ -130,7 +152,31 @@ fn open_recent_file(mut window vtk.Ctl, path string, mut app vtk.App) {
 	open_with(mut app, window, Entry{name: os.file_name(path), path: path})
 }
 
-fn open_with(mut app vtk.App, owner &vtk.Ctl, entry Entry) {
+fn open_with(mut app vtk.App, owner ?&vtk.Ctl, entry Entry) {
+	if !os.exists(entry.path) {
+		app.notify('Cannot find ${entry.path}', 3000)
+		return
+	}
+	if entry.program != none {
+		target := os.real_path(entry.path)
+		if !os.is_link(entry.path) || !is_program(target) {
+			app.notify('Program link target is missing or is no longer executable', 3500)
+			return
+		}
+		command := [target]
+		if run := app.run_command {
+			if run(command, mut app) { return }
+		}
+		app.terminal_window(title: entry.name, directory: os.dir(entry.path), command: command) or {
+			app.notify(err.msg(), 3500)
+			return
+		}
+		return
+	}
+	if os.file_ext(entry.path).to_lower() == vtk.icon_extension {
+		paint.open_file(mut app, entry.path)
+		return
+	}
 	openers := [
 		FileOpener{'Word', word.open_file},
 		FileOpener{'Slides', slides.open_file},
@@ -252,6 +298,6 @@ fn (mut p Pane) sort_columns() {
 fn (mut p Pane) import_text(mut app vtk.App, text string) bool {
 	paths := paste_paths(text)
 	if paths.len == 0 { return false }
-	transfer(mut app, mut p, paths, p.path, true)
+	transfer(mut app, p.shared, paths, p.path, true)
 	return true
 }
