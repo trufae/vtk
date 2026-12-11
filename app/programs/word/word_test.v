@@ -82,6 +82,62 @@ fn test_text_decorations_from_toolbar_and_format_menu() {
 	assert doc.view.text() == '<s>draft</s>café\n\nfinish'
 }
 
+fn test_selection_context_menu_applies_word_formatting() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	window := app.top_window() or { panic('missing Word window') }
+	mut doc := window.context[Document]() or { panic('missing Word document') }
+	doc.view.set_markdown_mode(.edit)
+	doc.view.line_numbers = false
+	doc.view.md.ruler_top = false
+	doc.view.md.ruler_left = false
+	doc.view.set_text('Alpha and Beta')
+	doc.view.anchor = 0
+	doc.view.cursor = 'Alpha'.len
+	app.clipboard_set('Clipboard text')
+	app.redraw()
+	area := doc.view.content_rect()
+	click := vtk.Event{kind: .mouse, button: .right, pressed: true, x: area.x + 1, y: area.y}
+	for i, formatted in ['**Alpha**', '*Alpha*', '<u>Alpha</u>', '~~Alpha~~', '`Alpha`',
+		vtk.font_convert('Alpha', .script)] {
+		app.dispatch(click)
+		app.dispatch(vtk.Event{...click, pressed: false})
+		start, end := doc.view.selection()
+		assert start == 0 && end == 'Alpha'.len
+		app.redraw()
+		assert app.snapshot().contains('Copy') && app.snapshot().contains('Select All')
+		for _ in 0 .. 4 { app.dispatch(vtk.Event{key: int(vtk.Key.down)}) }
+		app.dispatch(vtk.Event{key: int(vtk.Key.right)})
+		app.redraw()
+		assert app.snapshot().contains('Strikethrough') && app.snapshot().contains('Font...')
+		for _ in 0 .. i { app.dispatch(vtk.Event{key: int(vtk.Key.down)}) }
+		if i == 5 {
+			app.after(0, fn (mut app vtk.App) {
+				dialog := app.top_window() or { panic('missing Font picker') }
+				assert dialog.text() == 'Unicode text style'
+				choices := dialog.children()[0].children()
+				script := choices.filter(it.text() == vtk.font_convert('script', .script))[0]
+				app.set_focus(script)
+				app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+			})
+		}
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+		assert doc.view.text() == formatted + ' and Beta'
+		assert doc.view.undo()
+		assert doc.view.text() == 'Alpha and Beta'
+	}
+	for mode in [vtk.MarkdownMode.read, .edit] {
+		doc.view.set_markdown_mode(mode)
+		if mode == .edit { doc.view.anchor = -1 }
+		app.dispatch(click)
+		app.redraw()
+		assert app.snapshot().contains('Select All')
+		assert app.snapshot().split_into_lines().filter(it.contains('Format')).len == 1
+		app.close_popups()
+	}
+}
+
 fn test_wrap_outline_toggles_heading_rows_and_remembers_the_setting() ! {
 	home := util.temp_dir(pattern: 'vtk-word-outline-')!
 	defer { os.rmdir_all(home) or {} }

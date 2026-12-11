@@ -221,8 +221,11 @@ handlers. Use `app.open_menu(menu, x, y)` to open a menu explicitly.
 
 Text controls provide Cut, Copy, Paste and Select All where applicable.
 Right-click a Markdown link for link commands. Ctrl+click still follows a
-Markdown link when it has a link handler. An embedded terminal offers Paste
-and Scroll to bottom when its running program leaves mouse handling to VTK.
+Markdown link when it has a link handler. Set `md.context_menu_items` to a
+`fn (&vtk.Ctl, mut vtk.Ctl)` callback to add commands to the built-in Markdown
+menu. The callback receives the editor and the menu after the standard items
+have been added. An embedded terminal offers Paste and Scroll to bottom when
+its running program leaves mouse handling to VTK.
 
 ## Ownership and tree operations
 

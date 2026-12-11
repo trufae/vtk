@@ -119,86 +119,49 @@ fn test_detaching_modal_owner_releases_scope_and_ends_the_dialog_loop() {
 	assert dialog.get_modal_scope() == none && dialog.get_modal_owner() == none && app.is_running()
 }
 
-fn close_nested_modal(mut app App) {
-	mut child := app.top_window() or { panic('expected a window') }
-	assert child.is_modal() && child.modal_parent != none
-	assert same_ctl(app.blocker(child.modal_parent), child)
-	assert same_ctl(app.blocker(app.windows[0]), child)
-	app.dispatch(Event{key: int(Key.escape), ctrl: true})
-	assert app.app_popup == none
-	app.close(mut child)
-}
-
-fn check_settings_modality(mut app App) {
-	mut settings := app.top_window() or { panic('expected a window') }
-	assert settings.text() == 'Settings' && settings.modal_owner == none
-	assert (settings.get_modal_scope() or { panic('expected modal scope') }) == .screen
-	assert app.drag == none && app.scroll_drag == none && app.placement == none
-	assert app.popups.len == 0
-	app.redraw()
-	for w in app.windows {
-		if w == settings { continue }
-		assert same_ctl(app.blocker(w), settings)
-		app.set_focus(w.kids[0])
-		assert same_ctl((app.focus or { panic('expected focus') }).owner_window(), settings)
-		// Even stale focus from application callbacks cannot route input behind it.
-		app.focus = w.kids[0]
-		app.dispatch(Event{ key: int(`x`) })
-		app.focus = w.kids[0]
-		app.dispatch(Event{ kind: .paste, text: 'paste' })
-		assert w.kids[0].text() == 'unchanged'
-		app.drag = w.kids[0]
-		app.dispatch(Event{ kind: .mouse, x: w.x, y: w.y, button: .left, pressed: true, motion: true })
-		assert app.drag == none && same_ctl((app.focus or { panic('expected focus') }).owner_window(), settings)
-	}
-	mut created := app.window('New window', 24, 6)
-	mut field := entry('unchanged', 0)
-	created.add(mut field)
-	assert same_ctl(app.blocker(created), settings)
-	assert same_ctl(app.top_window(), settings), '${app.windows}'
-	assert app.bar_windows().last() == created
-	app.always_on_top(mut created, true)
-	app.set_focus(field)
-	assert same_ctl(app.top_window(), settings) && same_ctl((app.focus or { panic('expected focus') }).owner_window(), settings)
-	app.dispatch(Event{ key: int(Key.tab), ctrl: true })
-	app.dispatch(Event{ key: int(`a`), alt: true })
-	app.dispatch(Event{ key: int(`o`), ctrl: true })
-	app.app_menu(0, app.height - 1)
-	app.window_menu(mut created, 0, 0)
-	assert app.popups.len == 0 && same_ctl(app.top_window(), settings)
-	app.minimize(mut settings)
-	assert !settings.minimized && same_ctl(app.blocker(created), settings)
-	mut nested := app.window('Nested desktop modal', 24, 6)
-	app.after(0, close_nested_modal)
-	app.modal_for(mut nested, none, scope: .desktop)
-	assert same_ctl(app.blocker(created), settings) && same_ctl(app.top_window(), settings)
-	app.close(mut created)
-	app.close(mut settings)
-}
-
-fn test_settings_blocks_existing_new_windows_and_stale_input() {
+fn test_settings_keeps_desktop_and_other_windows_interactive() {
 	mut app := new_app()
-	mut one := app.window('One', 30, 8)
-	mut first := entry('unchanged', 0)
-	one.add(mut first)
-	mut two := app.window('Two', 30, 8)
-	mut second := entry('unchanged', 0)
-	two.add(mut second)
-	app.set_focus(second)
-	app.drag = first
-	app.scroll_drag = first
-	app.begin_placement(mut one, false)
-	mut menu := two.add_menu('Menu')
-	menu.menu_item('Action', dialog_accept)
-	app.open_menu(menu, 0, 0)
-	assert app.popups.len == 1
-	app.after(0, check_settings_modality)
+	defer { app.fini() }
+	app.set_desktop_count(2)
+	mut work := app.window('Work', 30, 8)
+	mut field := entry('', 0)
+	work.add(mut field)
+	app.redraw()
+
+	app.dispatch(Event{key: int(Key.escape), ctrl: true})
+	assert app.app_popup != none
+	app.dispatch(Event{key: int(Key.down)})
+	app.dispatch(Event{key: int(Key.enter)})
+	mut settings := app.top_window() or { panic('expected Settings') }
+	assert settings.text() == 'Settings' && !settings.is_modal()
+	assert app.popups.len == 0
+
+	app.redraw()
+	click := Event{kind: .mouse, button: .left, pressed: true, x: field.x, y: field.y}
+	app.dispatch(click)
+	app.dispatch(Event{...click, pressed: false})
+	app.dispatch(Event{key: int(`x`)})
+	assert field.text() == 'x' && !settings.closed
+	app.dispatch(Event{key: int(Key.escape), ctrl: true})
+	assert app.app_popup != none
+	app.dispatch(Event{key: int(Key.escape)})
+
+	desktop_click := Event{...click, x: 12, y: app.bar_y()}
+	app.dispatch(desktop_click)
+	assert app.active_desktop == 2 && !settings.closed
+	app.dispatch(Event{...desktop_click, x: 9})
+	assert app.active_desktop == 1
+	app.minimize(mut settings)
+	assert settings.minimized
 	app.settings_dialog()
-	assert app.blocker(one) == none && app.blocker(two) == none
-	assert same_ctl(app.focus, second)
-	app.set_focus(first)
-	app.dispatch(Event{ key: int(`x`) })
-	assert first.text() == 'unchangedx'
+	assert !settings.minimized && same_ctl(app.input_window(), settings)
+	assert app.windows.len == 2
+
+	app.dispatch(Event{key: int(Key.escape)})
+	assert settings.closed && same_ctl(app.input_window(), work)
+	app.settings_dialog()
+	reopened := app.input_window() or { panic('expected reopened Settings') }
+	assert reopened != settings && reopened.text() == 'Settings'
 }
 
 fn select_settings_tab(body &Ctl, title string) &Ctl {
@@ -243,8 +206,8 @@ fn test_settings_applies_saves_and_resets_bar_position() {
 	defer { os.rm(path) or {} }
 	mut app := new_app()
 	app.settings_file(path)
-	app.after(0, check_settings_bar_position)
 	app.settings_dialog()
+	check_settings_bar_position(mut app)
 }
 
 fn check_settings_mouse_cursor_transparency(mut app App) {
@@ -276,8 +239,8 @@ fn test_settings_applies_saves_and_resets_mouse_cursor_transparency() {
 	app.settings_file(path)
 	app.settings_load() or { panic(err) }
 	assert app.mouse_cursor.enabled && !app.mouse_cursor.transparent
-	app.after(0, check_settings_mouse_cursor_transparency)
 	app.settings_dialog()
+	check_settings_mouse_cursor_transparency(mut app)
 }
 
 fn check_settings_wheel_lines(mut app App) {
@@ -314,8 +277,8 @@ fn test_settings_applies_saves_and_resets_wheel_lines() ! {
 	defer { os.rm(path) or {} }
 	mut app := new_app()
 	app.settings_file(path)
-	app.after(0, check_settings_wheel_lines)
 	app.settings_dialog()
+	check_settings_wheel_lines(mut app)
 	os.write_file(path, '[vtk]\nterminal_wheel_lines = 3\n')!
 	app.settings_load()!
 	assert app.wheel_lines == 3
@@ -357,14 +320,14 @@ fn test_settings_applies_saves_reopens_and_resets_macos_window_buttons() {
 	os.write_file(path, '[vtk]\nbar_top = 1\n') or { panic(err) }
 	app.settings_load() or { panic(err) }
 	assert !app.macos_buttons
-	app.after(0, change_settings_window_buttons)
 	app.settings_dialog()
+	change_settings_window_buttons(mut app)
 	mut loaded := new_app()
 	loaded.settings_file(path)
 	loaded.settings_load() or { panic(err) }
 	assert loaded.macos_buttons
-	loaded.after(0, change_settings_window_buttons)
 	loaded.settings_dialog()
+	change_settings_window_buttons(mut loaded)
 }
 
 fn choose_settings_desktop_color(mut app App) {
@@ -448,14 +411,14 @@ fn test_settings_appearance_color_picker_save_reopen_and_reset() {
 	app.settings_file(path)
 	app.theme = theme_preset(.dark)
 	app.theme.desk_bg = color_rgb(12, 34, 56)
-	app.after(0, change_settings_appearance)
 	app.settings_dialog()
+	change_settings_appearance(mut app)
 	mut loaded := new_app()
 	loaded.settings_file(path)
 	loaded.settings_load() or { panic(err) }
 	assert loaded.theme == app.theme && loaded.title_gradient
-	loaded.after(0, check_saved_settings_appearance_and_reset)
 	loaded.settings_dialog()
+	check_saved_settings_appearance_and_reset(mut loaded)
 }
 
 fn test_settings_applies_saves_reopens_and_resets_window_borders() ! {
@@ -463,88 +426,82 @@ fn test_settings_applies_saves_reopens_and_resets_window_borders() ! {
 	defer { os.rm(path) or {} }
 	mut app := new_app()
 	app.settings_file(path)
-	app.after(0, fn (mut app App) {
-		mut settings := app.top_window() or { panic('expected Settings') }
-		body := settings.kids[0]
-		form := select_settings_tab(body, 'Appearance').kids[0]
-		border := form.kids[2].kids[1]
-		assert form.kids[2].kids[0].text() == 'Window borders:'
-		assert border.kids.map(it.text()) == ['Double line', 'Single line', 'No border', 'Thin Braille']
-		assert border.value == int(WindowBorderStyle.double)
-		app.set_focus(border)
-		for _ in 0 .. 4 { app.dispatch(Event{key: int(Key.down)}) }
-		app.dispatch(Event{key: int(Key.enter)})
-		assert app.window_border == .braille && !app.settings_saved()
-		app.redraw()
-		assert app.screen.cells[(settings.y + 1) * app.width + settings.x].glyph == '⡇'
-		body.kids.last().kids[0].fire()
-		app.close(mut settings)
-	})
 	app.settings_dialog()
+	mut settings := app.top_window() or { panic('expected Settings') }
+	body := settings.kids[0]
+	form := select_settings_tab(body, 'Appearance').kids[0]
+	border := form.kids[2].kids[1]
+	assert form.kids[2].kids[0].text() == 'Window borders:'
+	assert border.kids.map(it.text()) == ['Double line', 'Single line', 'No border', 'Thin Braille', 'Side borders only']
+	assert border.value == int(WindowBorderStyle.double)
+	app.set_focus(border)
+	for _ in 0 .. 5 { app.dispatch(Event{key: int(Key.down)}) }
+	app.dispatch(Event{key: int(Key.enter)})
+	assert app.window_border == .sides && !app.settings_saved()
+	app.redraw()
+	assert app.screen.cells[(settings.y + settings.h - 1) * app.width + settings.x].glyph == '│'
+	body.kids.last().kids[0].fire()
+	app.close(mut settings)
 	mut loaded := new_app()
 	loaded.settings_file(path)
 	loaded.settings_load()!
-	assert loaded.window_border == .braille
-	loaded.after(0, fn (mut app App) {
-		mut settings := app.top_window() or { panic('expected Settings') }
-		body := settings.kids[0]
-		border := select_settings_tab(body, 'Appearance').kids[0].kids[2].kids[1]
-		assert border.value == int(WindowBorderStyle.braille)
-		body.kids.last().kids[1].fire()
-		assert app.window_border == .double && border.value == int(WindowBorderStyle.double)
-		assert !app.settings_saved()
-		app.close(mut settings)
-	})
+	assert loaded.window_border == .sides
 	loaded.settings_dialog()
+	mut reopened := loaded.top_window() or { panic('expected Settings') }
+	reopened_body := reopened.kids[0]
+	reopened_border := select_settings_tab(reopened_body, 'Appearance').kids[0].kids[2].kids[1]
+	assert reopened_border.value == int(WindowBorderStyle.sides)
+	reopened_body.kids.last().kids[1].fire()
+	assert loaded.window_border == .double && reopened_border.value == int(WindowBorderStyle.double)
+	assert !loaded.settings_saved()
+	loaded.close(mut reopened)
 }
 
 fn test_settings_scrolls_in_a_short_terminal_with_buttons_fixed_below() {
 	mut app := new_app()
 	app.dispatch(Event{ kind: .resize, width: 60, height: 9 })
-	app.after(0, fn (mut app App) {
-		settings := app.top_window() or { panic('expected settings') }
-		body := settings.kids[0]
-		strip := body.kids[0]
-		assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input', 'Bar widgets']
-		app.redraw()
-		assert strip.tab_style == .classic && strip.tab_header_rows() == 2
-		input := strip.kids[2]
-		app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: input.tab_x, y: strip.y })
-		assert strip.value == 2 && strip.kids[0].hidden && !input.hidden
-		viewport := input.kids[0]
-		form := viewport.kids[0]
-		fields := form.kids.filter(it.kind == .grid)[0]
-		wheel_step := fields.kids.filter(it.kind == .entry && it.row == 2)[0]
-		buttons := body.kids.last().kids
-		app.dispatch(Event{ kind: .resize, width: 60, height: 6 })
-		app.redraw()
-		footer_y := buttons[0].y
-		assert viewport.kind == .scroll && viewport.h > 0 && viewport.h < form.ph
-		assert strip.y + 1 == viewport.y && viewport.y + viewport.h == footer_y && wheel_step.y >= footer_y
-		assert buttons.map(it.text()) == ['Save', 'Reset', 'Close']
-		app.dispatch(Event{ kind: .mouse, button: .wheel_down, pressed: true, x: viewport.x, y: viewport.y })
-		app.redraw()
-		assert viewport.top == 1
-		for _ in 0 .. form.ph {
-			app.dispatch(Event{ key: int(Key.tab) })
-			app.redraw()
-			focused := app.focus or { panic('expected a focused control') }
-			assert focused == strip || viewport.rect().contains(focused.x, focused.y)
-			if focused == wheel_step { break }
-		}
-		assert same_ctl(app.focus, wheel_step) && same_ctl(settings.hit(wheel_step.x, wheel_step.y), wheel_step)
-		assert viewport.top == form.ph - viewport.h
-		label_start := wheel_step.y * app.width + fields.x
-		assert app.screen.cells[label_start .. label_start + 'Mouse wheel step'.len].map(it.glyph).join('') == 'Mouse wheel step'
-		for b in buttons {
-			assert b.y == footer_y && app.work_area().contains(b.x + b.w - 1, b.y)
-			assert same_ctl(settings.hit(b.x, b.y), b)
-		}
-		close := buttons.last()
-		app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: close.x, y: close.y })
-		assert settings.closed
-	})
 	app.settings_dialog()
+	settings := app.top_window() or { panic('expected settings') }
+	body := settings.kids[0]
+	strip := body.kids[0]
+	assert strip.kids.map(it.text()) == ['Appearance', 'Desktop', 'Input', 'Bar widgets']
+	app.redraw()
+	assert strip.tab_style == .classic && strip.tab_header_rows() == 2
+	input := strip.kids[2]
+	app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: input.tab_x, y: strip.y })
+	assert strip.value == 2 && strip.kids[0].hidden && !input.hidden
+	viewport := input.kids[0]
+	form := viewport.kids[0]
+	fields := form.kids.filter(it.kind == .grid)[0]
+	wheel_step := fields.kids.filter(it.kind == .entry && it.row == 2)[0]
+	buttons := body.kids.last().kids
+	app.dispatch(Event{ kind: .resize, width: 60, height: 6 })
+	app.redraw()
+	footer_y := buttons[0].y
+	assert viewport.kind == .scroll && viewport.h > 0 && viewport.h < form.ph
+	assert strip.y + 1 == viewport.y && viewport.y + viewport.h == footer_y && wheel_step.y >= footer_y
+	assert buttons.map(it.text()) == ['Save', 'Reset', 'Close']
+	app.dispatch(Event{ kind: .mouse, button: .wheel_down, pressed: true, x: viewport.x, y: viewport.y })
+	app.redraw()
+	assert viewport.top == 1
+	for _ in 0 .. form.ph {
+		app.dispatch(Event{ key: int(Key.tab) })
+		app.redraw()
+		focused := app.focus or { panic('expected a focused control') }
+		assert focused == strip || viewport.rect().contains(focused.x, focused.y)
+		if focused == wheel_step { break }
+	}
+	assert same_ctl(app.focus, wheel_step) && same_ctl(settings.hit(wheel_step.x, wheel_step.y), wheel_step)
+	assert viewport.top == form.ph - viewport.h
+	label_start := wheel_step.y * app.width + fields.x
+	assert app.screen.cells[label_start .. label_start + 'Mouse wheel step'.len].map(it.glyph).join('') == 'Mouse wheel step'
+	for b in buttons {
+		assert b.y == footer_y && app.work_area().contains(b.x + b.w - 1, b.y)
+		assert same_ctl(settings.hit(b.x, b.y), b)
+	}
+	close := buttons.last()
+	app.dispatch(Event{ kind: .mouse, button: .left, pressed: true, x: close.x, y: close.y })
+	assert settings.closed
 }
 
 fn test_settings_bar_widgets_change_visibility_and_run_owned_configuration() ! {
@@ -567,34 +524,32 @@ fn test_settings_bar_widgets_change_visibility_and_run_owned_configuration() ! {
 			app.set_bar_widget_text('demo.power', text)
 		}
 	})!
-	app.after(0, fn (mut app App) {
-		mut settings := app.top_window() or { panic('expected settings') }
-		body := settings.kids[0]
-		form := select_settings_tab(body, 'Bar widgets').kids[0]
-		buttons := body.kids.last().kids
-		app.set_focus(form.kids[0].kids[0])
-		app.dispatch(Event{ key: int(Key.space) })
-		assert form.kids[0].kids[0].value == 0
-		assert app.bar_widget_enabled('demo.power') == ?bool(false)
-		app.register_bar_widget('demo.network', label: 'Network', text: 'NET') or { panic(err) }
-		assert form.kids.map(it.kids[0].text()) == ['Power', 'Network']
-		assert form.kids[0].kids[0].value == 0
-		assert form.kids[1].kids.len == 1
-		assert !app.settings_saved()
-		form.kids[0].kids[1].fire()
-		assert app.bar_widgets[app.bar_widget_index('demo.power')].options.text == 'Updated'
-		buttons[0].fire()
-		mut loaded := new_app()
-		loaded.settings_file(app.settings_filename())
-		loaded.settings_load() or { panic(err) }
-		loaded.register_bar_widget('demo.power', label: 'Power') or { panic(err) }
-		assert loaded.bar_widget_enabled('demo.power') == ?bool(false)
-		buttons[1].fire()
-		assert app.bar_widget_enabled('demo.power') == ?bool(true)
-		assert form.kids[0].kids[0].value == 1
-		assert app.unregister_bar_widget('demo.power')
-		assert form.kids.map(it.kids[0].text()) == ['Network']
-		app.close(mut settings)
-	})
 	app.settings_dialog()
+	mut settings := app.top_window() or { panic('expected settings') }
+	body := settings.kids[0]
+	form := select_settings_tab(body, 'Bar widgets').kids[0]
+	buttons := body.kids.last().kids
+	app.set_focus(form.kids[0].kids[0])
+	app.dispatch(Event{ key: int(Key.space) })
+	assert form.kids[0].kids[0].value == 0
+	assert app.bar_widget_enabled('demo.power') == ?bool(false)
+	app.register_bar_widget('demo.network', label: 'Network', text: 'NET') or { panic(err) }
+	assert form.kids.map(it.kids[0].text()) == ['Power', 'Network']
+	assert form.kids[0].kids[0].value == 0
+	assert form.kids[1].kids.len == 1
+	assert !app.settings_saved()
+	form.kids[0].kids[1].fire()
+	assert app.bar_widgets[app.bar_widget_index('demo.power')].options.text == 'Updated'
+	buttons[0].fire()
+	mut loaded := new_app()
+	loaded.settings_file(app.settings_filename())
+	loaded.settings_load() or { panic(err) }
+	loaded.register_bar_widget('demo.power', label: 'Power') or { panic(err) }
+	assert loaded.bar_widget_enabled('demo.power') == ?bool(false)
+	buttons[1].fire()
+	assert app.bar_widget_enabled('demo.power') == ?bool(true)
+	assert form.kids[0].kids[0].value == 1
+	assert app.unregister_bar_widget('demo.power')
+	assert form.kids.map(it.kids[0].text()) == ['Network']
+	app.close(mut settings)
 }

@@ -43,6 +43,13 @@ fn (mut app App) editor_context_menu(mut editor Ctl, e Event) bool {
 		target.select_bounds(0, target.text().len)
 	})
 	select_all.disabled = editor.text() == ''
+	if editor.kind == .markdown {
+		if add_items := editor.md.context_menu_items {
+			window := editor.owner_window()
+			add_items(editor, mut menu)
+			if !app.accepts_input_from(editor, window) || app.popups.len > 0 || app.placement != none { return true }
+		}
+	}
 	editor.click_count = 0
 	app.set_focus(&editor)
 	app.show_menu(menu, e.x, e.y, &editor)

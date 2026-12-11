@@ -102,12 +102,16 @@ fn test_window_border_styles_draw_the_edges_without_changing_window_geometry() {
 	right := left + w.w - 1
 	bottom := (w.y + w.h - 1) * app.width + w.x
 	glyphs := [['║', '║', '╚', '═', '╝'], ['│', '│', '└', '─', '┘'],
-		[' ', ' ', ' ', ' ', ' '], ['⡇', '⢸', '⣇', '⣀', '⣸']]
-	for i, style in [WindowBorderStyle.double, .single, .none, .braille] {
+		[' ', ' ', ' ', ' ', ' '], ['│', '│', '│', ' ', '│'], ['⡇', '⢸', '⣇', '⣀', '⣸']]
+	for i, style in [WindowBorderStyle.double, .single, .none, .sides, .braille] {
 		app.window_border = style
 		app.redraw()
 		assert w.rect() == Rect{10, 5, 30, 8}
-		assert w.content_rect() == if style == .none { Rect{10, 6, 30, 7} } else { interior }
+		assert w.content_rect() == match style {
+			.none { Rect{10, 6, 30, 7} }
+			.sides { Rect{11, 6, 28, 7} }
+			else { interior }
+		}
 		assert [left, right, bottom, bottom + 1, bottom + w.w - 1].map(app.screen.cells[it].glyph) == glyphs[i]
 		assert app.screen.cells[bottom].bg == app.theme.bg
 		assert app.screen.cells[w.y * app.width + w.x + 1].glyph == '['
@@ -165,6 +169,15 @@ fn test_borderless_maximized_window_draws_and_accepts_input_at_its_edges() {
 		}
 		assert app.screen.cells[bottom * app.width + left].glyph == 'X'
 		assert app.screen.cells[bottom * app.width + right].glyph == 'X'
+
+		app.window_border = .sides
+		app.redraw()
+		assert body.rect() == Rect{framed_body.x, framed_body.y, framed_body.w, framed_body.h + 1}
+		assert app.screen.cells[bottom * app.width + left].glyph == '│'
+		assert app.screen.cells[bottom * app.width + left + 1].glyph == 'X'
+		assert app.screen.cells[bottom * app.width + right].glyph == '│'
+		window_mouse_click(mut app, left + 1, bottom)
+		assert body.data == 4 && same_ctl(app.hover, body) && app.drag == none
 
 		app.window_border = .single
 		app.redraw()

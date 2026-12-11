@@ -18,6 +18,7 @@ pub enum WindowBorderStyle {
 	single
 	none
 	braille
+	sides
 }
 
 @[params]
@@ -70,13 +71,19 @@ fn (w &Ctl) has_window_border() bool {
 	return true
 }
 
+fn (w &Ctl) has_bottom_border() bool {
+	if w.hide_bottom_border { return false }
+	if app := w.app { return app.window_border !in [.none, .sides] }
+	return true
+}
+
 fn (w &Ctl) on_frame(x int, y int) bool {
 	if w.is_fullscreen() { return false }
 	if y == w.y { return true }
 	side := x == w.x || x == w.x + w.w - 1
 	bottom := y == w.y + w.h - 1
 	// With no border, only the corners take input away from the client area.
-	return if w.has_window_border() { side || (bottom && !w.hide_bottom_border) } else { side && bottom }
+	return if w.has_window_border() { side || (bottom && w.has_bottom_border()) } else { side && bottom }
 }
 
 fn (app &App) input_window() ?&Ctl {
@@ -247,6 +254,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.paint = none
 	c.canvas_rows = none
 	c.md.linkfn = none
+	c.md.context_menu_items = none
 	app.dirty = true
 }
 
@@ -558,7 +566,8 @@ fn (mut app App) draw_window_border(w &Ctl, fg int) {
 	if app.window_border == .none || w.w < 2 || w.h < 2 { return }
 	style := if app.window_border == .braille && app.screen.ascii { .single } else { app.window_border }
 	bg := app.theme.bg
-	if style != .braille && !w.hide_bottom_border {
+	bottom := w.has_bottom_border()
+	if style != .braille && bottom {
 		app.screen.frame(w.rect(), style == .double, fg, bg)
 		return
 	}
@@ -568,10 +577,10 @@ fn (mut app App) draw_window_border(w &Ctl, fg int) {
 		else { `│`, `│` }
 	}
 	last_x, last_y := w.x + w.w - 1, w.y + w.h - 1
-	side_height := w.h - 1 - int(!w.hide_bottom_border)
+	side_height := w.h - 1 - int(bottom)
 	app.screen.fill(Rect{w.x, w.y + 1, 1, side_height}, left, fg, bg)
 	app.screen.fill(Rect{last_x, w.y + 1, 1, side_height}, right, fg, bg)
-	if !w.hide_bottom_border {
+	if bottom {
 		app.screen.fill(Rect{w.x + 1, last_y, w.w - 2, 1}, `⣀`, fg, bg)
 		app.screen.put(w.x, last_y, `⣇`, fg, bg, 0)
 		app.screen.put(last_x, last_y, `⣸`, fg, bg, 0)

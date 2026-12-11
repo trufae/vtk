@@ -224,8 +224,8 @@ fn test_settings_selects_applies_saves_and_resets_one_to_four_desktops() {
 	defer { os.rm(path) or {} }
 	mut app := new_app()
 	app.settings_file(path)
-	app.after(0, check_desktop_count_settings)
 	app.settings_dialog()
+	check_desktop_count_settings(mut app)
 	os.write_file(path, '[vtk]\ndesktop_count = 99\n') or { panic(err) }
 	app.settings_load() or { panic(err) }
 	assert app.desktop_count == 4

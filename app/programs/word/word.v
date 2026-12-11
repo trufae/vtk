@@ -613,6 +613,26 @@ fn menu_items(mut menu vtk.Ctl, doc &Document, entries []MenuEntry) {
 	}
 }
 
+fn inline_format_items(mut menu vtk.Ctl, doc &Document) {
+	menu_items(mut menu, doc, [
+		MenuEntry{'Bold', .bold},
+		MenuEntry{'Italic', .italic},
+		MenuEntry{'Underline', .underline},
+		MenuEntry{'Strikethrough', .strikethrough},
+		MenuEntry{'Code', .code},
+	])
+	menu_item(mut menu, doc, 'Font...', .choose_font)
+}
+
+fn selection_menu_items(editor &vtk.Ctl, mut menu vtk.Ctl) {
+	start, end := editor.selection()
+	if start == end || editor.is_readonly() { return }
+	doc := editor.context[Document]() or { return }
+	menu.menu_separator()
+	mut format := menu.add_menu('Format')
+	inline_format_items(mut format, doc)
+}
+
 fn open_recent_document(mut window vtk.Ctl, path string, mut app vtk.App) {
 	doc := window.context[Document]() or { return }
 	new_document(mut app, path, doc.standalone)
@@ -644,6 +664,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	doc.view.changed = changed
 	doc.view.keyfn = key
 	doc.view.mousefn = mouse_status
+	doc.view.md.context_menu_items = selection_menu_items
 	doc.view.scrollbar = true
 	doc.view.set_markdown_mode(prefs.mode)
 	doc.view.md.hide_status = true
@@ -734,14 +755,7 @@ fn new_document(mut app vtk.App, path string, standalone bool) {
 	])
 	menu_item(mut insert, doc, 'Table...', .insert_table)
 	mut format := doc.window.add_menu('Format')
-	menu_items(mut format, doc, [
-		MenuEntry{'Bold', .bold},
-		MenuEntry{'Italic', .italic},
-		MenuEntry{'Underline', .underline},
-		MenuEntry{'Strikethrough', .strikethrough},
-		MenuEntry{'Code', .code},
-	])
-	menu_item(mut format, doc, 'Font...', .choose_font)
+	inline_format_items(mut format, doc)
 	format.menu_separator()
 	mut align_menu := format.add_menu('Align')
 	for entry in align_entries {

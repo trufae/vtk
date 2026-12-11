@@ -30,6 +30,7 @@ pub mut:
 	section_at       int
 	task_interactive bool = true
 	linkfn           ?fn (mut Ctl, string, mut App)
+	context_menu_items ?fn (&Ctl, mut Ctl)
 	styles           MarkdownStyles
 mut:
 	last_task  int = -1

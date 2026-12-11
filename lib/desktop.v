@@ -390,6 +390,7 @@ pub fn (mut app App) settings_load() ! {
 					'single' { .single }
 					'none' { .none }
 					'braille' { .braille }
+					'sides' { .sides }
 					else { .double }
 				}
 			}

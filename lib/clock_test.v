@@ -106,27 +106,25 @@ fn test_clock_migrates_visibility_and_saves_format() ! {
 	assert app.bar_widget_enabled(desktop_clock_id) == ?bool(false)
 	assert app.clock_text(time.Time{hour: 0, minute: 5}) == '00:05'
 
-	app.after(0, fn (mut app App) {
-		mut settings := app.top_window() or { panic('expected Settings') }
-		body := settings.kids[0]
-		mut strip := body.kids[0]
-		strip.set_value(strip.kids.len - 1)
-		form := strip.kids.last().kids[0].kids[0]
-		option := form.kids[0].kids[0]
-		assert option.text() == 'Clock' && option.value == 0
-		app.after(0, fn (mut app App) {
-			dialog := app.top_window() or { panic('expected Clock format') }
-			assert dialog.text() == 'Clock format'
-			app.set_focus(dialog.kids[0].kids[0])
-			app.dispatch(Event{key: int(Key.space)})
-			app.set_focus(dialog.default_button or { panic('expected OK button') })
-			app.dispatch(Event{key: int(Key.enter)})
-		})
-		form.kids[0].kids[1].fire()
-		body.kids.last().kids[0].fire()
-		app.close(mut settings)
-	})
 	app.settings_dialog()
+	mut settings := app.top_window() or { panic('expected Settings') }
+	body := settings.kids[0]
+	mut strip := body.kids[0]
+	strip.set_value(strip.kids.len - 1)
+	form := strip.kids.last().kids[0].kids[0]
+	option := form.kids[0].kids[0]
+	assert option.text() == 'Clock' && option.value == 0
+	app.after(0, fn (mut app App) {
+		dialog := app.top_window() or { panic('expected Clock format') }
+		assert dialog.text() == 'Clock format'
+		app.set_focus(dialog.kids[0].kids[0])
+		app.dispatch(Event{key: int(Key.space)})
+		app.set_focus(dialog.default_button or { panic('expected OK button') })
+		app.dispatch(Event{key: int(Key.enter)})
+	})
+	form.kids[0].kids[1].fire()
+	body.kids.last().kids[0].fire()
+	app.close(mut settings)
 
 	mut restored := new_app()
 	restored.settings_file(path)

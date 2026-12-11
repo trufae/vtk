@@ -251,7 +251,16 @@ fn add_settings_tab(mut strip Ctl, title string, mut form Ctl) {
 	strip.add_tab(title, mut viewport)
 }
 
+// settings_dialog opens the desktop settings window or raises the existing one.
 pub fn (mut app App) settings_dialog() {
+	for i, w in app.windows {
+		if w.closed { continue }
+		if _ := w.context[Settings]() {
+			mut existing := app.windows[i]
+			app.raise(mut existing)
+			return
+		}
+	}
 	mut s := &Settings{
 		tabs: tabs()
 		theme: combo()
@@ -295,7 +304,9 @@ pub fn (mut app App) settings_dialog() {
 	mut border_row := box(false)
 	mut border_label := label('Window borders:')
 	border_row.add(mut border_label)
-	for name in ['Double line', 'Single line', 'No border', 'Thin Braille'] { s.border.add_item(name) }
+	for name in ['Double line', 'Single line', 'No border', 'Thin Braille', 'Side borders only'] {
+		s.border.add_item(name)
+	}
 	s.border.changed = fn (mut c Ctl, mut app App) {
 		app.window_border = WindowBorderStyle.from(c.value) or { return }
 	}
@@ -380,6 +391,5 @@ pub fn (mut app App) settings_dialog() {
 	body.add(mut row)
 	mut w := app.dialog('Settings', mut body)
 	w.set_context(s)
-	app.modal_for(mut w, none, scope: .screen)
-	app.destroy_ctl(mut w)
+	app.focus_first(w)
 }

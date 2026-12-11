@@ -92,8 +92,11 @@ level. Select an entry to jump to its source line.
 offsets for applications that build their own outlines.
 Inline code accepts matching runs of multiple backticks. Fences retain source rows.
 Underline uses `<u>text</u>`. Strikethrough accepts `~~text~~` and `<s>text</s>`.
-In VTK Word, select text and use **Underline** or **Strikethrough** in the Format
-menu, or use **U** or **Strike** in the toolbar.
+In VTK Word, right-click with text selected and open **Format** to choose
+**Bold**, **Italic**, **Underline**, **Strikethrough**, **Code**, or **Font…**.
+The Font picker applies Unicode text styles. The same commands are available
+from the window's **Format** menu. The toolbar also has **U** and **Strike**
+buttons.
 Code blocks use a small single-pass tokenizer for common keywords, strings,
 numbers and comments, including unknown or omitted language tags. `diff` and
 `patch` fences use unified diff colors. Untagged blocks detect diff headers.

@@ -168,7 +168,7 @@ fn ask_name(mut button vtk.Ctl, mut app vtk.App) {
 ```
 
 Pass `app.top_window()` as the owner to target the current top window.
-Settings and the confirmation from `app.confirm_quit()` are screen-modal.
+The confirmation from `app.confirm_quit()` is screen-modal.
 
 Both file dialogs leave the working directory unchanged. The save dialog
 returns a path for the caller to write and leaves overwrite confirmation to
@@ -201,6 +201,9 @@ an owner so closing the owner closes the dialog.
 
 ## Settings and themes
 
+**Start → Settings** opens a window you can leave open while using other apps
+and switching desktops. Choosing Settings again brings the existing window forward.
+
 Settings use **`~/vtk.ini`**, with a `[vtk]` section. Call
 `app.settings_file(path)` before initialization to override the location.
 Physical terminal initialization loads the settings when `app.desktop` is
@@ -215,10 +218,12 @@ or a PNG or JPEG picture. The picture keeps its proportions and uses the
 desktop color around the edges. Settings take effect immediately, **Save**
 keeps them for future sessions, and **Reset** restores the defaults.
 Under **Appearance**, **Window borders** offers **Double line**, **Single line**,
-**No border**, and **Thin Braille**. The window background fills hidden edges,
-which can still be dragged to resize. In ASCII mode, Thin Braille uses a single
-ASCII line. **Gradient window titles** uses separate gradient colors for active
-and inactive titles.
+**No border**, **Thin Braille**, and **Side borders only**. Side borders only
+keeps the title bar and vertical borders and gives the window one more row for
+content. Set `window_border = sides` in the INI file to select it. With No border,
+the window background fills the hidden edges. In ASCII mode, Thin Braille uses a
+single ASCII line. **Gradient window titles** uses separate gradient colors for
+active and inactive titles.
 **macOS window buttons** places Close, the window menu (`[=]`), and Minimize
 on the left, in that order. Set `app.macos_buttons` or
 `macos_buttons = 1` in the INI file for the same layout.
