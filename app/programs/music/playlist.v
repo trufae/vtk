@@ -4,6 +4,11 @@ import os
 import rand
 import vtk
 
+const playlist_extensions = ['.m3u', '.m3u8']
+const audio_extensions = ['.aac', '.ac3', '.aif', '.aiff', '.alac', '.amr', '.ape', '.au', '.caf',
+	'.dts', '.flac', '.m4a', '.m4b', '.mka', '.mp2', '.mp3', '.mpc', '.oga', '.ogg', '.opus', '.spx',
+	'.tta', '.wav', '.weba', '.wma', '.wv']
+
 fn local_file(path string) bool {
 	info := os.stat(path) or { return false }
 	return info.get_filetype() == .regular
@@ -14,7 +19,7 @@ fn playlist_paths(path string) ![]string {
 	if !local_file(absolute) {
 		return error('File unavailable: ${os.file_name(path)}')
 	}
-	if os.file_ext(absolute).to_lower() !in ['.m3u', '.m3u8'] {
+	if os.file_ext(absolute).to_lower() !in playlist_extensions {
 		return [absolute]
 	}
 	mut tracks := []string{}
@@ -73,7 +78,15 @@ fn (mut player Player) add_paths(paths []string, autoplay bool, mut app vtk.App)
 }
 
 fn (mut player Player) choose_file(autoplay bool, mut app vtk.App) {
-	if path := app.file_pick_for(player.window, player.directory) {
+	mut supported := audio_extensions.clone()
+	supported << playlist_extensions
+	if path := app.file_pick_for(player.window, player.directory,
+		filters: [
+			vtk.FileFilter{ label: 'Audio and playlists', extensions: supported },
+			vtk.FileFilter{ label: 'Audio files', extensions: audio_extensions },
+			vtk.FileFilter{ label: 'Playlists', extensions: playlist_extensions },
+		]
+	) {
 		player.directory = os.dir(path)
 		player.add_paths([path], autoplay, mut app)
 	}

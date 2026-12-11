@@ -2,6 +2,18 @@ module vtk
 
 import os
 
+pub struct FileFilter {
+pub:
+	label      string
+	extensions []string
+}
+
+@[params]
+pub struct FilePickOptions {
+pub:
+	filters []FileFilter
+}
+
 @[heap]
 struct FilePicker {
 	saving    bool
@@ -13,6 +25,8 @@ mut:
 	directory string
 	filename  string
 	result    string
+	names     []string
+	suffixes  []string
 }
 
 fn file_picker_path(directory string, input string) string {
@@ -34,6 +48,7 @@ fn (mut pick FilePicker) fill(path string) ! {
 		if !os.is_dir(typed) { pick.filename = os.base(typed) }
 	}
 	pick.directory = directory
+	pick.names = names
 	pick.field.set_text(if pick.saving && pick.filename != '' {
 		os.join_path(directory, pick.filename)
 	} else if pick.saving && !directory.ends_with(os.path_separator) {
@@ -42,10 +57,53 @@ fn (mut pick FilePicker) fill(path string) ! {
 		directory
 	})
 	if pick.saving { pick.field.cursor = pick.field.text().len }
+	pick.show_files('')
+}
+
+fn (mut pick FilePicker) show_files(selection string) {
 	pick.list.clear()
 	pick.list.top = 0
 	pick.list.tree_add(none, '..')
-	for name in names { pick.list.tree_add(none, name) }
+	for name in pick.names {
+		if pick.suffixes.len > 0 {
+			lower := name.to_lower()
+			if !pick.suffixes.any(lower.ends_with(it)) && !os.is_dir(os.join_path(pick.directory, name)) {
+				continue
+			}
+		}
+		node := pick.list.tree_add(none, name) or { continue }
+		if name == selection { pick.list.tree_select(node) }
+	}
+	selected := pick.list.tree_selection() or { return }
+	if selection !in ['', '..'] && selected.text() != selection
+		&& pick.field.text() == os.join_path(pick.directory, selection) {
+		pick.field.set_text(pick.directory)
+	}
+}
+
+fn (mut pick FilePicker) extension_filter(filters []FileFilter) ?&Ctl {
+	mut types := combo()
+	mut groups := [][]string{cap: filters.len + 1}
+	for filter in filters {
+		extensions := filter.extensions.map(it.trim_space().to_lower().trim_left('*.')).filter(it != '')
+		if extensions.len == 0 { continue }
+		groups << extensions.map('.' + it)
+		types.add_item(filter.label)
+	}
+	if groups.len == 0 { return none }
+	types.add_item('All files')
+	groups << []string{}
+	types.set_value(0, notify: false)
+	pick.suffixes = groups[0]
+	types.changed = fn [mut pick, groups] (mut choice Ctl, mut _ App) {
+		pick.suffixes = groups[choice.get_value()] or { return }
+		selection := if node := pick.list.tree_selection() { node.text() } else { '' }
+		pick.show_files(selection)
+	}
+	mut row := box(false)
+	row.add(mut label('File type'))
+	row.add(mut types)
+	return row
 }
 
 fn file_select(mut list Ctl, mut _ App) {
@@ -110,8 +168,10 @@ fn file_favorite_click(mut list Ctl, e Event, mut app App) bool {
 }
 
 // file_pick_for browses from directory and returns the selected path.
-pub fn (mut app App) file_pick_for(owner ?&Ctl, directory string) ?string {
-	return app.pick_file(owner, 'Open file', file_picker_path(os.getwd(), directory), '', false)
+// Filters narrow the file list by extension. The first filter is selected initially.
+pub fn (mut app App) file_pick_for(owner ?&Ctl, directory string, options FilePickOptions) ?string {
+	return app.pick_file(owner, 'Open file', file_picker_path(os.getwd(), directory), '', false,
+		options)
 }
 
 // file_save_for takes an optional initial file path and returns a destination.
@@ -122,13 +182,13 @@ pub fn (mut app App) file_save_for(owner ?&Ctl, title string, initial string) ?s
 	return app.pick_file(owner, title, directory, path, true)
 }
 
-fn (mut app App) pick_file(owner ?&Ctl, title string, directory string, initial string, saving bool) ?string {
+fn (mut app App) pick_file(owner ?&Ctl, title string, directory string, initial string, saving bool, options FilePickOptions) ?string {
 	if !app.can_own_dialog(owner) { return none }
 	favorites := load_file_favorites(file_favorites_path()) or {
 		app.notify(err.msg(), 3500)
 		default_file_favorites()
 	}
-	mut pick := app.new_file_picker(title, directory, initial, saving, favorites)
+	mut pick := app.new_file_picker(title, directory, initial, saving, favorites, options)
 	app.modal_for(mut pick.window, owner)
 	result := pick.result
 	app.destroy_ctl(mut pick.window)
@@ -136,7 +196,7 @@ fn (mut app App) pick_file(owner ?&Ctl, title string, directory string, initial 
 	return result
 }
 
-fn (mut app App) new_file_picker(title string, directory string, initial string, saving bool, favorites []FileFavorite) &FilePicker {
+fn (mut app App) new_file_picker(title string, directory string, initial string, saving bool, favorites []FileFavorite, options FilePickOptions) &FilePicker {
 	mut pick := &FilePicker{
 		saving: saving
 		favorites: favorites
@@ -175,6 +235,10 @@ fn (mut app App) new_file_picker(title string, directory string, initial string,
 	browser.add(mut places)
 	browser.add(mut files)
 	body.add(mut browser)
+
+	if !saving && options.filters.len > 0 {
+		if mut filter := pick.extension_filter(options.filters) { body.add(mut filter) }
+	}
 
 	mut row := button_bar()
 	mut accept := button(if saving { 'Save' } else { 'Open' })

@@ -102,6 +102,13 @@ fn choose_test_file(path string, mut app vtk.App) {
 		picker := app.top_window() or { panic('missing file picker') }
 		assert picker.text() == 'Open file'
 		body := picker.children()[0]
+		types := body.children()[2].children()[1]
+		assert types.kind == .combo && types.get_value() == 0
+		assert types.children().map(it.text()) == ['Audio and playlists', 'Audio files', 'Playlists',
+			'All files']
+		files := body.children()[1].children()[1].children()[0]
+		names := files.children().map(it.text())
+		assert os.file_name(path) in names && 'mix.m3u' in names && 'notes.txt' !in names
 		mut field := body.children()[0].children()[1]
 		field.set_text(path)
 		mut open := body.children().last().children()[0]
@@ -116,12 +123,15 @@ fn test_main_open_button_and_file_menu_append_audio_to_closed_playlist() ! {
 	second := os.join_path(directory, 'second song.flac')
 	os.write_file(first, 'fixture')!
 	os.write_file(second, 'fixture')!
+	os.write_file(os.join_path(directory, 'mix.m3u'), '#EXTM3U\n')!
+	os.write_file(os.join_path(directory, 'notes.txt'), 'fixture')!
 	mut app := vtk.new_app()
 	app.rendering = vtk.RenderOptions{ backend: .memory }
 	app.init()!
 	defer { app.fini() }
 	backend := &TestBackend{}
-	player := new_player(mut app, backend)
+	mut player := new_player(mut app, backend)
+	player.directory = directory
 	app.redraw()
 	assert player.playlist_panel.hidden && app.snapshot().contains('File')
 	body := player.window.children().filter(it.kind == .box)[0]

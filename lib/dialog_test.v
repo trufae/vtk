@@ -158,6 +158,60 @@ fn test_file_favorites_config_defaults_order_and_empty_section() ! {
 	assert load_file_favorites(config)!.len == 0
 }
 
+fn test_open_picker_filters_extensions_and_keeps_folders_visible() ! {
+	root := os.abs_path(util.temp_dir(pattern: 'vtk-file-types-')!)
+	defer { os.rmdir_all(root) or {} }
+	subdir := os.join_path(root, 'subfolder')
+	os.mkdir(subdir)!
+	for name in ['notes.TXT', 'backup.tar.GZ', 'music.MP3', 'notes.txt.old'] {
+		os.write_file(os.join_path(root, name), '')!
+	}
+	os.write_file(os.join_path(subdir, 'other.txt'), '')!
+	os.write_file(os.join_path(subdir, 'other.mp3'), '')!
+
+	mut app := new_app()
+	defer { app.fini() }
+	app.dispatch(Event{kind: .resize, width: 42, height: 18})
+	mut pick := app.new_file_picker('Open file', root, '', false, [], filters: [
+		FileFilter{label: 'Documents', extensions: ['txt', '.tar.gz']},
+		FileFilter{label: 'Audio', extensions: ['*.mp3']},
+	])
+	app.redraw()
+	assert app.snapshot().contains('Documents')
+	assert pick.list.children().map(it.text()) == ['..', 'backup.tar.GZ', 'notes.TXT', 'subfolder']
+	file_pick_click(mut app, pick.list, 2)
+	assert pick.field.text() == os.join_path(root, 'notes.TXT')
+
+	mut types := pick.window.children()[0].children()[2].children()[1]
+	app.set_focus(types)
+	app.dispatch(Event{key: int(Key.enter)})
+	app.dispatch(Event{key: int(Key.down)})
+	app.dispatch(Event{key: int(Key.enter)})
+	assert types.get_value() == 1
+	assert pick.field.text() == root
+	assert pick.list.children().map(it.text()) == ['..', 'music.MP3', 'subfolder']
+
+	app.redraw()
+	file_pick_click(mut app, pick.list, 2)
+	file_pick_click(mut app, pick.list, 2)
+	assert pick.directory == subdir
+	assert pick.list.children().map(it.text()) == ['..', 'other.mp3']
+	app.redraw()
+	file_pick_click(mut app, pick.list, 1)
+	types.set_value(2)
+	assert pick.list.children().map(it.text()) == ['..', 'other.mp3', 'other.txt']
+	assert (pick.list.tree_selection() or { panic('missing selected file') }).text() == 'other.mp3'
+	assert pick.field.text() == os.join_path(subdir, 'other.mp3')
+
+	typed := os.join_path(subdir, 'other.txt')
+	pick.field.set_text(typed)
+	types.set_value(1)
+	assert pick.field.text() == typed
+	app.set_focus(pick.field)
+	app.dispatch(Event{key: int(Key.enter)})
+	assert pick.result == typed
+}
+
 fn test_open_and_save_picker_navigate_favorites() ! {
 	root := os.abs_path(util.temp_dir(pattern: 'vtk-favorites-picker-')!)
 	defer { os.rmdir_all(root) or {} }
@@ -176,6 +230,7 @@ fn test_open_and_save_picker_navigate_favorites() ! {
 	app.redraw()
 	assert app.snapshot().contains('Favorites')
 	assert app.snapshot().contains('Project')
+	assert !app.snapshot().contains('File type')
 	mut sidebar := open.window.kids[0].kids[1].kids[0].kids[0]
 	assert sidebar.rect().x < open.list.rect().x
 	app.set_focus(sidebar)

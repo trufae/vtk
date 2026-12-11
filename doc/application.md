@@ -174,6 +174,18 @@ Both file dialogs leave the working directory unchanged. The save dialog
 returns a path for the caller to write and leaves overwrite confirmation to
 the caller. Both use the same favorites as the Files app.
 
+Pass `filters` to `file_pick_for` to add a **File type** dropdown. The dialog
+starts with the first filter and adds **All files**. Extensions match
+case-insensitively with or without a leading dot. Directories stay visible, and
+you can still type a path directly.
+
+```v
+path := app.file_pick_for(owner, directory, filters: [
+	vtk.FileFilter{label: 'Audio', extensions: ['mp3', 'flac', 'wav']},
+	vtk.FileFilter{label: 'Playlists', extensions: ['m3u', 'm3u8']},
+])
+```
+
 Use `file_menu.add_recent_files(scope, open_callback)` to add **Open Recent**.
 Call `app.remember_recent_file(scope, path)` after a successful open. Each
 editor keeps five paths in `vtk.ini`, and Files shows the combined list.
