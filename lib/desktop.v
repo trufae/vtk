@@ -310,7 +310,6 @@ fn (mut app App) bar_mouse(e Event) bool {
 			x += width
 		}
 	}
-	if context_click { app.app_menu(e.x, e.y) }
 	return true
 }
 

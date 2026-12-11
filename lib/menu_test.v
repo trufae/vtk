@@ -169,6 +169,35 @@ fn test_context_menu_restores_minimized_window_from_the_bar() {
 	}
 }
 
+fn test_context_clicks_ignore_empty_desktop_bar_space() {
+	for top in [true, false] {
+		mut app := new_app()
+		defer { app.fini() }
+		app.bar_top = top
+		app.set_desktop_count(2)
+		window := app.window('Work', 26, 8)
+		app.redraw()
+		buttons := app.bar_buttons_rect()
+		desktops := app.bar_desktops_rect(app.bar_controls_end())
+		for button in [MouseButton.right, .left] {
+			click := Event{kind: .mouse, pressed: true, button: button, ctrl: button == .left, y: app.bar_y()}
+			for x in [desktops.x - 1, buttons.x + text_width(window.caption) + 5] {
+				app.dispatch(Event{...click, x: x})
+				assert app.popups.len == 0
+			}
+			app.dispatch(Event{...click, x: buttons.x + 3})
+			assert app.popups.len == 1 && popup_source(app.popups[0]).kids[0].text() == 'Minimize'
+			app.close_popups()
+			app.dispatch(Event{...click, x: desktops.x + 4})
+			assert app.popups.len == 1 && popup_source(app.popups[0]).kids[0].text() == 'Switch to Desktop 2'
+			assert app.active_desktop == 1
+			app.close_popups()
+		}
+		app.dispatch(Event{kind: .mouse, pressed: true, button: .left, x: 1, y: app.bar_y()})
+		assert app.app_popup != none
+	}
+}
+
 fn test_editor_context_menu_preserves_selection_and_drops_with_its_source() {
 	mut app := new_app()
 	mut window := app.window('Editor', 26, 8)
