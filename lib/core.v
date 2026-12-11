@@ -67,6 +67,11 @@ pub enum TextAlign {
 	right
 }
 
+pub enum SliderStyle {
+	block
+	thin
+}
+
 pub const window_menu = 1
 pub const window_minimize = 2
 pub const window_maximize = 4
@@ -97,6 +102,7 @@ pub:
 pub mut:
 	link          ?&Ctl
 	text_align    TextAlign
+	slider_style  SliderStyle
 	padding       Insets
 	changed       ?Callback
 	reordered     ?TabReorderCallback

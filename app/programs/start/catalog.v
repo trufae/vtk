@@ -86,7 +86,8 @@ fn category_rank(info vtk.AppInfo) int {
 		'utilities' { 2 }
 		'network' { 3 }
 		'games' { 4 }
-		else { 5 }
+		'multimedia' { 5 }
+		else { 6 }
 	}
 }
 

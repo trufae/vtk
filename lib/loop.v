@@ -806,7 +806,7 @@ fn (mut app App) mouse(e Event) {
 			return
 		}
 		if c.kind == .slider {
-			c.set_value(c.low + (e.x - c.x) * (c.high - c.low) / max(1, c.w - 1))
+			c.slider_mouse(e)
 			return
 		}
 		if e.motion {
@@ -1009,7 +1009,7 @@ fn (mut app App) mouse(e Event) {
 			app.drag = c
 		}
 		.slider {
-			c.set_value(c.low + (e.x - c.x) * (c.high - c.low) / max(1, c.w - 1))
+			c.slider_mouse(e)
 			app.drag = c
 		}
 		.spin { c.set_value(c.value + if e.x < c.x + c.w / 2 { -1 } else { 1 }) }

@@ -80,6 +80,7 @@ pub fn (info AppInfo) category_label() string {
 	return match info.category {
 		'office' { 'Office' }
 		'graphics' { 'Graphics' }
+		'multimedia' { 'Multimedia' }
 		'utilities' { 'Utilities' }
 		'network' { 'Network' }
 		'games' { 'Games' }

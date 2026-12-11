@@ -79,6 +79,7 @@ fn test_program_windows_open_and_quit_on_shared_desktop() ! {
 		['VTK Calc', 'VTK Clock', 'Files'],
 		[]string{}, // Network apps have their own launch test.
 		['Minesweeper'],
+		['VTK Music'],
 	] {
 		for index, title in titles {
 			app.app_menu(0, 39)

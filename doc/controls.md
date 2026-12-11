@@ -33,6 +33,12 @@ number or selection index. Choices start with `value == -1`. Comboboxes use
 dropdown items. Alignment uses terminal cell widths and leaves the dropdown
 arrow fixed on the right.
 
+Labels also use `text_align` to position each line inside their assigned width.
+Set `vertical = true` on a slider to draw it bottom-to-top, with higher values
+at the top. Arrow keys adjust the value and Home and End select the bounds.
+Set `slider_style = .thin` for a line-shaped handle. The default `.block` style
+uses a solid handle in either orientation.
+
 The optional `shortcut` on a menu item is a right-aligned display hint.
 Handle the corresponding key in the window or control's key callback.
 

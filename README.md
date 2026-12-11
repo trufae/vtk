@@ -39,4 +39,15 @@ pages. You can also launch it directly with `v run app/manpages.v 'ls(1)'`.
 Search by page name, optionally filter by manual section, and select a result.
 Use **On this page** to jump to a heading.
 
+Open **Start → Programs → Multimedia → Music** to play local audio files, or
+run `v run app/music.v /path/to/track.flac`. Pass several files or a local M3U
+or M3U8 playlist to queue tracks. Music uses `ffplay` from your PATH.
+Choose **File → Open…** or press **Ctrl+O** to add and play a file. The
+**Playlist** panel lets you add, remove, play, and save tracks. Turn on
+**Shuffle** to play the queue in random order. The **EQ** panel has ten
+frequency bands, an enable toggle, and a flat reset. **Ctrl+Left/Right** skips
+tracks. Use **Space** or **Enter** on a focused transport button.
+Playback resumes from the current position when you change volume or EQ,
+which can cause a brief gap.
+
 [Documentation](doc/README.md) · [Contributing](doc/contributing.md) · [License](COPYING)

@@ -112,6 +112,16 @@ pub fn (mut c Ctl) set_value(value int, options ValueOptions) {
 	}
 }
 
+fn (c &Ctl) slider_span() int {
+	return max(0, (if c.vertical { c.h } else { c.w }) - 1)
+}
+
+fn (mut c Ctl) slider_mouse(event Event) {
+	span := c.slider_span()
+	offset := if c.vertical { c.y + span - event.y } else { event.x - c.x }
+	c.set_value(c.low + clamp(offset, 0, span) * (c.high - c.low) / max(1, span))
+}
+
 pub fn (mut c Ctl) scroll_rows(rows int, total int, viewport int) bool {
 	if mut term := c.term {
 		offset := int(math.clip(i64(term.view_offset) - i64(rows), 0, i64(term.history_size())))
@@ -177,7 +187,9 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 				bg = t.bar_bg
 			}
 			app.fill_ctl(c, fg, bg)
-			for i, line in c.caption.split('\n') { app.screen.text(c.x, c.y + i, line, fg, bg, 0) }
+			for i, line in c.caption.split('\n') {
+				app.screen.aligned_text(c.x, c.y + i, c.w, line, c.text_align, fg, bg, 0)
+			}
 			for mut child in c.kids { app.draw_ctl(mut child) }
 		}
 		.button, .toolbutton {
@@ -219,9 +231,23 @@ fn (mut app App) draw_ctl(mut c Ctl) {
 		.slider {
 			app.screen.set_clip(c.content_rect())
 			bg = hover_background(bg, fg, c.hovered)
-			app.screen.fill(Rect{c.x, c.y, c.w, 1}, `─`, t.dim, bg)
-			thumb := (clamp(c.value, c.low, c.high) - c.low) * max(0, c.w - 1) / max(1, c.high - c.low)
-			app.screen.put(c.x + thumb, c.y, `█`, if focused { t.focus_bg } else { t.field_fg }, bg, 0)
+			thumb := (clamp(c.value, c.low, c.high) - c.low) * c.slider_span() / max(1, c.high - c.low)
+			thumb_fg := if c.disabled { t.dim } else if focused { t.focus_bg } else { t.field_fg }
+			thin := c.slider_style == .thin
+			if c.vertical {
+				app.screen.fill(c.content_rect(), ` `, fg, bg)
+				center := c.x + c.w / 2
+				app.screen.fill(Rect{center, c.y, 1, c.h}, `│`, t.dim, bg)
+				y := c.y + c.slider_span() - thumb
+				if thin {
+					app.screen.put(center, y, `─`, thumb_fg, bg, bold)
+				} else {
+					app.screen.fill(Rect{center - 1, y, 3, 1}, `█`, thumb_fg, bg)
+				}
+			} else {
+				app.screen.fill(Rect{c.x, c.y, c.w, 1}, `─`, t.dim, bg)
+				app.screen.put(c.x + thumb, c.y, if thin { `│` } else { `█` }, thumb_fg, bg, if thin { bold } else { 0 })
+			}
 		}
 		.progress {
 			app.fill_ctl(c, t.dim, bg)

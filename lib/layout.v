@@ -173,7 +173,10 @@ pub fn (mut c Ctl) measure() {
 			w = 40
 			h = 12
 		}
-		.slider, .progress { w = 12 }
+		.slider {
+			w, h = if c.vertical { 3, 5 } else { 12, 1 }
+		}
+		.progress { w = 12 }
 		.spin { w = 10 }
 		.combo, .radio {
 			for child in kids { w = max(w, text_width(child.text()) + 4) }
