@@ -11,7 +11,12 @@ struct DesktopFiles {
 mut:
 	entries    []Entry
 	selected   string
+	last_path  string
 	last_click i64
+	pressed    ?Entry
+	press_x    int
+	press_y    int
+	drag_shared ?&Shared
 	top        int
 	stamp      ?DirectoryStamp
 	watch      int
@@ -34,8 +39,18 @@ pub fn mount_desktop(mut app vtk.App, directory string) ! {
 		mouse:     fn [mut desktop] (event vtk.Event, mut app vtk.App) bool {
 			return desktop.mouse(event, mut app)
 		}
+		drag:      fn [mut desktop] (event ?vtk.Event, mut app vtk.App) {
+			desktop.drag(event, mut app)
+		}
 		refresh:   fn [mut desktop] (mut app vtk.App) {
 			desktop.refresh(mut app)
+		}
+	}
+	app.overlay = fn [desktop] (mut app vtk.App, mut screen vtk.Screen) {
+		if sh := desktop.drag_shared {
+			draw_drag_overlay(mut app, mut screen, sh.drag)
+		} else {
+			draw_overlay(mut app, mut screen)
 		}
 	}
 	desktop.refresh(mut app)
@@ -91,18 +106,20 @@ fn (d &DesktopFiles) icon_rect(app &vtk.App, path string) ?vtk.Rect {
 fn (d &DesktopFiles) paint(mut screen vtk.Screen, app &vtk.App, area vtk.Rect) {
 	grid := icon_grid(app, area)
 	theme := app.theme
+	panes := if sh := existing_shared(app) { sh.panes } else { []&Pane{} }
 	for slot, entry in d.visible_icons(grid) {
 		selected := entry.path == d.selected
 		fg := if selected { theme.sel_fg } else { theme.bar_fg }
 		bg := if selected { theme.sel_bg } else { theme.bar_bg }
-		paint_tile(mut screen, app, grid.tile(slot), entry, fg, bg, 0, false, selected, true)
+		icon := entry_icon(app, &entry, grid.cell_h == large_tile_height, panes)
+		paint_tile(mut screen, grid.tile(slot), entry, icon, fg, fg, bg, 0, false, selected)
 	}
 }
 
-fn (d &DesktopFiles) open(entry Entry, mut app vtk.App) {
+fn open_desktop_entry(entry Entry, mut app vtk.App) {
 	if entry.dir {
 		if os.is_dir(entry.path) {
-			new_files_window(mut app, shared_for(mut app), entry.path)
+			show_folder(mut app, entry.path)
 		} else {
 			app.notify('Folder not found: ${entry.name}', 3000)
 		}
@@ -133,20 +150,72 @@ fn (mut d DesktopFiles) mouse(e vtk.Event, mut app vtk.App) bool {
 	}
 	if e.button != .left { return false }
 	if item := entry {
-		now := time.ticks()
-		if d.selected == item.path && d.last_click != 0 && now - d.last_click < 400 {
-			d.last_click = 0
-			d.open(item, mut app)
-		} else {
-			d.selected = item.path
-			d.last_click = now
-		}
-	} else {
-		d.selected = ''
-		d.last_click = 0
+		d.selected = item.path
+		d.pressed = item
+		d.press_x, d.press_y = e.x, e.y
+		app.invalidate()
+		return true
 	}
+	d.selected = ''
+	d.last_click = 0
 	app.invalidate()
-	return true
+	return false
+}
+
+fn (mut d DesktopFiles) cancel_drag(mut app vtk.App) {
+	d.pressed = none
+	d.last_click = 0
+	if mut sh := d.drag_shared {
+		d.drag_shared = none
+		cancel_drag(mut app, mut sh)
+	}
+}
+
+fn (mut d DesktopFiles) drag(event ?vtk.Event, mut app vtk.App) {
+	e := event or {
+		d.cancel_drag(mut app)
+		return
+	}
+	if d.directory != app.desktop_surface.directory {
+		d.cancel_drag(mut app)
+		return
+	}
+	item := d.pressed or { return }
+	if !e.pressed && !e.motion {
+		d.pressed = none
+		if mut sh := d.drag_shared {
+			d.drag_shared = none
+			finish_drag(mut app, mut sh, e)
+		} else if drag_distance_reached(e, d.press_x, d.press_y) {
+			d.last_click = 0
+		} else {
+			now := time.ticks()
+			if d.last_path == item.path && d.last_click != 0 && now - d.last_click < 400 {
+				d.last_click = 0
+				open_desktop_entry(item, mut app)
+			} else {
+				d.last_path = item.path
+				d.last_click = now
+			}
+		}
+		return
+	}
+	if !e.pressed || !e.motion { return }
+	if mut sh := d.drag_shared {
+		update_drag(mut app, mut sh, e)
+	} else if drag_distance_reached(e, d.press_x, d.press_y) {
+		mut sh := shared_for(mut app)
+		d.last_click = 0
+		sh.drag = Drag{
+			active: true
+			origin: desktop_drag_origin
+			paths:  [item.path]
+			x:      e.x
+			y:      e.y
+		}
+		d.drag_shared = sh
+		update_drag(mut app, mut sh, e)
+	}
 }
 
 fn (mut d DesktopFiles) context_menu(e vtk.Event, entry ?Entry, mut app vtk.App) {
@@ -154,8 +223,8 @@ fn (mut d DesktopFiles) context_menu(e vtk.Event, entry ?Entry, mut app vtk.App)
 	d.last_click = 0
 	if item := entry {
 		d.selected = item.path
-		menu.menu_item('Open', fn [d, item] (mut _ vtk.Ctl, mut app vtk.App) {
-			d.open(item, mut app)
+		menu.menu_item('Open', fn [item] (mut _ vtk.Ctl, mut app vtk.App) {
+			open_desktop_entry(item, mut app)
 		})
 		menu.menu_item('Copy path', fn [item] (mut _ vtk.Ctl, mut app vtk.App) {
 			app.clipboard_set(item.path)
@@ -166,7 +235,7 @@ fn (mut d DesktopFiles) context_menu(e vtk.Event, entry ?Entry, mut app vtk.App)
 	}
 	directory := d.directory
 	menu.menu_item('Open Desktop Folder', fn [directory] (mut _ vtk.Ctl, mut app vtk.App) {
-		mut pane := new_files_window(mut app, shared_for(mut app), directory)
+		mut pane := show_folder(mut app, directory)
 		set_view(mut pane, .icons)
 	})
 	menu.menu_item('Paste files', fn [directory] (mut _ vtk.Ctl, mut app vtk.App) {

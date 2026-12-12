@@ -718,6 +718,10 @@ fn (mut app App) focus_first(window ?&Ctl) {
 
 fn (mut app App) enforce_modal_input() {
 	if app.popups.any(!app.can_access_popup(it)) { app.close_popups() }
+	if app.desktop_drag != none && (app.blocker(none) != none || app.desktop_area() == none
+		|| app.popups.len > 0 || app.placement != none) {
+		app.cancel_desktop_drag()
+	}
 	if app.drag != none && (!app.can_access(app.drag) || !app.drag.visible() || app.blocker(app.drag.owner_window()) != none) {
 		app.end_tile_edit(false)
 		app.drag = none

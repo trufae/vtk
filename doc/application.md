@@ -243,8 +243,9 @@ on the left, in that order. Set `app.macos_buttons` or
 
 Under **Icons**, choose **Compact**, **Outline**, or **Open folders**. The
 8×4 styles show artwork in **Files → View → Icons** and app About dialogs.
-Start and the Files list and column views use one-character icons. **Save**
-keeps your selected style.
+Start and the Files list and column views use one-character icons. Clear
+**Fill icon backgrounds** to let the surface underneath show through the
+artwork. **Save** keeps both icon preferences.
 
 To add a style, create a directory such as `~/.vtk/icons/my-style`. If you
 use a custom settings path, put `.vtk/icons` next to that settings file.
@@ -256,11 +257,12 @@ artwork.
 | Example filename | Where it appears |
 | --- | --- |
 | `folder.8x4.vtkicon` | Folders in the Files icon view |
+| `open_folder.8x4.vtkicon` | Folders already open in a Files window |
 | `text.1x1.vtkicon` | Text files in Files list and column views |
 | `app-calc.1x1.vtkicon` | Calc in Start |
 | `app-calc.8x4.vtkicon` | Calc in its About dialog |
 
-Files recognizes `folder`, `file`, `text`, `image`, `audio`, `video`,
+Files recognizes `folder`, `open_folder`, `file`, `text`, `image`, `audio`, `video`,
 `archive`, `binary`, and `pdf`. App overrides use the executable name
 without `vtk-` or `.exe`. Open a `.vtkicon` in Paint to edit it, or use
 **File → New → ASCII icon (8x4)**. Use **Page Settings** for a 1×1 icon.
@@ -278,10 +280,13 @@ icons as Files. To use a different directory, add this to `~/.vtk-desktop.ini`.
 folder = ~/VTK Desktop
 ```
 
-Drag items from Files onto the background, or choose **Copy to Desktop**
-from a file's context menu. Dropping an executable or using **Add program
-link…** creates a symbolic link to the binary. Double-click an icon to open
-it. **Open Desktop Folder** opens the same directory in Files for renaming,
+Drag items between the desktop and a Files window. Drop onto a folder to
+move the item there, or hold Ctrl to copy it. Use **Copy to Desktop** from a
+file's context menu to copy it to the desktop. Dropping an executable onto
+the desktop or using **Add program link…** creates a symbolic link to the
+binary. Double-click an icon to open it. A folder already shown in Files uses
+the open-folder icon, and double-clicking it brings its window forward.
+**Open Desktop Folder** opens the desktop directory in Files for renaming,
 organizing, and removing files or links. On Windows, creating symbolic links
 requires Developer Mode or the corresponding system privilege.
 

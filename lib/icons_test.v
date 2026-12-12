@@ -25,6 +25,46 @@ fn test_app_metadata_round_trips_art_alongside_its_compact_icon() ! {
 	assert parse_app_info('format=1\nname=Files\nicon=F\nicon8x4=bad!\n')!.icon_art == ''
 }
 
+fn test_icon_background_preference_preserves_cells_and_round_trips() ! {
+	dir := util.temp_dir(pattern: 'vtk-icon-background-')!
+	defer { os.rmdir_all(dir) or {} }
+	mut app := new_app()
+	defer { app.fini() }
+	path := os.join_path(dir, 'vtk.ini')
+	app.settings_file(path)
+	mut screen := Screen{}
+	screen.resize(icon_width, icon_height)
+	area := Rect{0, 0, icon_width, icon_height}
+	screen.fill(area, `.`, white, blue)
+	app.file_icon(.folder, true).draw(mut screen, 0, 0, white, red, 0)
+	assert screen.cells[0].bg == red && screen.cells[0].glyph == ' '
+	assert screen.cells[1].bg == red && screen.cells[1].glyph == '_'
+	assert app.file_icon(.open_folder, false).text() != app.file_icon(.folder, false).text()
+
+	app.settings_dialog()
+	settings := (app.top_window() or { panic('missing Settings') }).context[Settings]() or {
+		panic('missing icon settings')
+	}
+	assert settings.icon_background.get_value() == 1
+	mut fill_background := settings.icon_background
+	fill_background.set_value(0)
+	screen.fill(area, `.`, white, blue)
+	app.file_icon(.folder, true).draw(mut screen, 0, 0, white, red, 0)
+	assert screen.cells[0].bg == blue && screen.cells[0].glyph == '.'
+	assert screen.cells[1].bg == blue && screen.cells[1].glyph == '_'
+	app.settings_save()!
+	mut restored := new_app()
+	defer { restored.fini() }
+	restored.settings_file(path)
+	restored.settings_load()!
+	assert !restored.icon_background
+	restored.settings_reset()!
+	assert restored.icon_background
+	os.write_file(path, '[vtk]\nicon_style = compact\n')!
+	app.settings_load()!
+	assert app.icon_background
+}
+
 fn test_settings_switches_and_persists_editable_icon_packs() ! {
 	dir := util.temp_dir(pattern: 'vtk-icons-')!
 	defer { os.rmdir_all(dir) or {} }

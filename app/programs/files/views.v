@@ -99,8 +99,12 @@ fn kind_name(e &Entry) string {
 	}
 }
 
-fn entry_icon(app &vtk.App, e &Entry, wide bool) vtk.AsciiIcon {
+fn entry_icon(app &vtk.App, e &Entry, wide bool, panes []&Pane) vtk.AsciiIcon {
 	if program := e.program { return app.application_icon(program.id, program.info, wide) }
+	if e.dir && panes.len > 0 {
+		path := if e.link { os.real_path(e.path) } else { e.path }
+		if folder_window(panes, path) != none { return app.file_icon(.open_folder, wide) }
+	}
 	return app.file_icon(entry_kind(e), wide)
 }
 
@@ -196,7 +200,9 @@ fn paint_pane(mut c vtk.Ctl, mut s vtk.Screen) {
 		s.text(r.x + 1, r.y, clip_text(p.issue, math.max(1, r.w - 2), ellipsis(s)), vtk.red, t.bg, 0)
 		return
 	}
-	drag := active_drag(p.shared.app) or { Drag{} }
+	drag := if p.shared.drag.origin == desktop_drag_origin { p.shared.drag } else {
+		active_drag(p.shared.app) or { Drag{} }
+	}
 	match p.view {
 		.list { p.paint_list(mut s, r, t, drag) }
 		.icons { p.paint_icons(mut s, t, drag) }
@@ -268,7 +274,7 @@ fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme, drag Drag) {
 			s.text(r.x, y, '▸', if sel { fg } else { t.accent }, bg, 0)
 		}
 		kind := entry_kind(&e)
-		entry_icon(p.shared.app, &e, false).draw(mut s, r.x + 1, y, if sel { fg } else { entry_color(&e, kind, t) }, bg, 0)
+		entry_icon(p.shared.app, &e, false, p.shared.panes).draw(mut s, r.x + 1, y, if sel { fg } else { entry_color(&e, kind, t) }, bg, 0)
 		s.text(r.x + cols.name_x, y, clip_text(e.name, cols.name_w, ellipsis(s)), fg, bg, attr)
 		if cols.size_w > 0 && !e.dir {
 			label := size_text(e.size)
@@ -294,18 +300,17 @@ fn (p &Pane) paint_icons(mut s vtk.Screen, t vtk.Theme, drag Drag) {
 		e := p.entries[index]
 		sel := e.path in p.selected
 		fg, bg, attr := p.row_style(e, index, sel, has_focus, t, drag)
-		paint_tile(mut s, p.shared.app, grid.tile(slot), e, fg, bg, attr, index == p.cursor, sel, false)
+		icon := entry_icon(p.shared.app, &e, grid.cell_h == large_tile_height, p.shared.panes)
+		icon_fg := if sel { fg } else { entry_color(&e, entry_kind(&e), t) }
+		paint_tile(mut s, grid.tile(slot), e, icon, icon_fg, fg, bg, attr, index == p.cursor, true)
 	}
 }
 
-fn paint_tile(mut s vtk.Screen, app &vtk.App, tile vtk.Rect, e Entry, fg int, bg int, attr int, cursor bool, sel bool, desktop bool) {
-	if !desktop || sel { s.fill(tile, ` `, fg, bg) }
-	kind := entry_kind(&e)
-	icon := entry_icon(app, &e, tile.h == large_tile_height)
+fn paint_tile(mut s vtk.Screen, tile vtk.Rect, e Entry, icon vtk.AsciiIcon, icon_fg int, fg int, bg int, attr int, cursor bool, fill bool) {
+	if fill { s.fill(tile, ` `, fg, bg) }
 	width := if icon.wide() { vtk.icon_width } else { 1 }
 	icon_y := if icon.wide() { tile.y } else { tile.y + 1 }
-	icon.draw(mut s, tile.x + (tile.w - width) / 2, icon_y,
-		if sel || desktop { fg } else { entry_color(&e, kind, app.theme) }, bg, attr)
+	icon.draw(mut s, tile.x + (tile.w - width) / 2, icon_y, icon_fg, bg, attr)
 	name := clip_text(e.name, tile.w - 2, ellipsis(s))
 	name_x := tile.x + math.max(0, (tile.w - vtk.text_width(name)) / 2)
 	name_y := tile.y + tile.h - 1
@@ -375,7 +380,7 @@ fn (p &Pane) paint_columns(mut s vtk.Screen, r vtk.Rect, t vtk.Theme, drag Drag)
 			attr := if e.dir { vtk.bold } else { 0 }
 			s.fill(vtk.Rect{x, y, w, 1}, ` `, fg, bg)
 			kind := entry_kind(&e)
-			entry_icon(p.shared.app, &e, false).draw(mut s, x, y, if sel || drop { fg } else { entry_color(&e, kind, t) }, bg, 0)
+			entry_icon(p.shared.app, &e, false, p.shared.panes).draw(mut s, x, y, if sel || drop { fg } else { entry_color(&e, kind, t) }, bg, 0)
 			if index == cursor { s.text(x + 1, y, '▸', fg, bg, 0) }
 			s.text(x + 2, y, clip_text(e.name, w - 3, ellipsis(s)), fg, bg, attr)
 		}

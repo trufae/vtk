@@ -76,8 +76,116 @@ fn test_desktop_files_accept_ordinary_files_and_link_program_binaries() ! {
 		app.dispatch(click)
 		app.dispatch(vtk.Event{...click, pressed: false})
 		app.dispatch(click)
+		app.dispatch(vtk.Event{...click, pressed: false})
 		assert app.clipboard_text() == 'launched'
 	}
+}
+
+fn test_desktop_drag_moves_and_copies_into_files() ! {
+	root := util.temp_dir(pattern: 'vtk-desktop-drag-')!
+	defer { os.rmdir_all(root) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 130, height: 40})
+	mount_desktop(mut app, os.join_path(root, 'desktop'))!
+	desktop := app.desktop_surface.directory
+	destination := os.join_path(root, 'destination')
+	child := os.join_path(destination, 'child')
+	os.mkdir_all(child)!
+	copy_source := os.join_path(desktop, 'copy.txt')
+	move_source := os.join_path(desktop, 'move.txt')
+	os.write_file(copy_source, 'copy')!
+	os.write_file(move_source, 'move')!
+	if refresh := app.desktop_surface.refresh { refresh(mut app) }
+	mut pane := new_files_window(mut app, shared_for(mut app), destination)
+	app.move(mut pane.win, 32, 4)
+	app.redraw()
+	grid := pane.entry_grid()
+	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: 2, y: 1}
+	copy_drag := vtk.Event{...press, x: grid.area.x + 2, y: grid.area.y, motion: true, ctrl: true}
+
+	app.dispatch(press)
+	app.dispatch(copy_drag)
+	app.step(0)
+	assert app.snapshot().contains('Copy 1 item')
+	app.dispatch(vtk.Event{kind: .focus_out})
+	app.step(0)
+	assert !app.snapshot().contains('Copy 1 item')
+	app.dispatch(vtk.Event{kind: .focus_in})
+	app.dispatch(vtk.Event{...copy_drag, pressed: false, motion: false})
+	assert !os.exists(os.join_path(child, 'copy.txt'))
+
+	app.dispatch(press)
+	app.dispatch(copy_drag)
+	app.dispatch(vtk.Event{...copy_drag, pressed: false, motion: false})
+	assert os.read_file(os.join_path(child, 'copy.txt'))! == 'copy'
+	assert os.is_file(copy_source)
+
+	app.dispatch(vtk.Event{...press, x: tile_width + 2})
+	move_drag := vtk.Event{...copy_drag, y: grid.area.y + 2, ctrl: false}
+	app.dispatch(move_drag)
+	app.dispatch(vtk.Event{...move_drag, pressed: false, motion: false})
+	assert os.read_file(os.join_path(destination, 'move.txt'))! == 'move'
+	assert !os.exists(move_source)
+	assert pane.entries.any(it.name == 'move.txt')
+	app.redraw()
+	assert app.snapshot().split_into_lines()[4].contains('copy.txt')
+	assert !app.snapshot().split_into_lines()[4].contains('move.txt')
+}
+
+fn test_desktop_folder_icon_tracks_and_reuses_its_files_window() ! {
+	root := util.temp_dir(pattern: 'vtk-desktop-open-folder-')!
+	defer { os.rmdir_all(root) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 130, height: 40})
+	directory := os.join_path(root, 'desktop')
+	project := os.join_path(directory, 'Project')
+	os.mkdir_all(project)!
+	mount_desktop(mut app, directory)!
+	mut parent := new_files_window(mut app, shared_for(mut app), directory)
+	set_view(mut parent, .icons)
+	app.move(mut parent.win, 32, 4)
+	app.redraw()
+	assert !app.snapshot().contains('| ,----/')
+	click := vtk.Event{kind: .mouse, button: .left, pressed: true, x: 2, y: 1}
+	for _ in 0 .. 2 {
+		app.dispatch(click)
+		app.dispatch(vtk.Event{...click, pressed: false})
+	}
+	assert app.window_list().len == 2
+	mut opened := pane_from(app.top_window() or { return error('missing Files window') }) or {
+		return error('missing Files pane')
+	}
+	assert opened.path == os.real_path(project)
+	app.move(mut opened.win, 46, 14)
+	app.redraw()
+	assert app.snapshot().split_into_lines()[2].contains('| ,----/')
+	grid := parent.entry_grid()
+	assert app.snapshot().split_into_lines()[grid.area.y + 2].contains('| ,----/')
+
+	app.minimize(mut opened.win)
+	for _ in 0 .. 2 {
+		app.dispatch(click)
+		app.dispatch(vtk.Event{...click, pressed: false})
+	}
+	assert app.window_list().len == 2
+	assert app.top_window() == ?&vtk.Ctl(opened.win)
+	pane_click := vtk.Event{...click, x: grid.area.x + 2, y: grid.area.y + 1}
+	for _ in 0 .. 2 {
+		app.dispatch(pane_click)
+		app.dispatch(vtk.Event{...pane_click, pressed: false})
+	}
+	assert app.top_window() == ?&vtk.Ctl(opened.win)
+	assert parent.path == os.real_path(directory)
+
+	assert opened.navigate(root, true)
+	app.redraw()
+	assert !app.snapshot().contains('| ,----/')
+	assert opened.navigate(project, true)
+	assert app.close(mut opened.win)
+	app.redraw()
+	assert !app.snapshot().contains('| ,----/')
 }
 
 fn test_desktop_file_menu_follows_the_icon_and_closes_when_it_disappears() ! {

@@ -57,6 +57,7 @@ pub fn (mut app App) fini() {
 	app.notices = []
 	app.launchers = []
 	app.desktop_surface = DesktopSurface{}
+	app.overlay = none
 	app.bar_widgets = []
 	app.bar_widget_preferences = map[string]bool{}
 	app.window_layout = WindowLayout{}
@@ -295,6 +296,7 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	if e.kind == .resize {
+		app.cancel_desktop_drag()
 		app.release_virtual_pointer()
 		app.end_tile_edit(false)
 		if app.placement != none { app.placement_key(Event{ key: int(Key.escape) }) }
@@ -316,6 +318,10 @@ pub fn (mut app App) dispatch(e Event) {
 		return
 	}
 	app.enforce_modal_input()
+	if app.desktop_drag != none && e.kind == .key && e.key == int(Key.escape) && e.key_action != .release {
+		app.cancel_desktop_drag()
+		return
+	}
 	if e.kind == .mouse {
 		app.release_virtual_pointer()
 		if app.drag == none && e.pressed && !e.motion { app.end_tile_edit(false) }
@@ -674,6 +680,13 @@ fn (mut app App) scrollbar_mouse(mut c Ctl, e Event) bool {
 }
 
 fn (mut app App) mouse(e Event) {
+	if drag := app.desktop_drag {
+		if e.button in [.left, .none] {
+			if !e.pressed && !e.motion { app.desktop_drag = none }
+			drag(e, mut app)
+		}
+		return
+	}
 	context_click := e.is_context_click()
 	passive := e.motion && !e.pressed && e.button == .none && app.drag == none
 		&& app.scroll_drag == none
@@ -867,7 +880,12 @@ fn (mut app App) mouse(e Event) {
 	mut w := app.window_at(e.x, e.y) or {
 		if app.blocker(none) == none && app.desktop_area() != none {
 			if mouse := app.desktop_surface.mouse {
-				if mouse(e, mut app) { return }
+				if mouse(e, mut app) {
+					if e.pressed && !e.motion && e.button == .left && !context_click {
+						app.desktop_drag = app.desktop_surface.drag
+					}
+					return
+				}
 			}
 		}
 		if context_click && app.blocker(none) == none { app.app_menu(e.x, e.y) }

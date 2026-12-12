@@ -21,7 +21,17 @@ pub:
 	directory string
 	paint     ?DesktopPaintCallback
 	mouse     ?DesktopMouseCallback
+	// Receives captured left-button events after mouse handles a press. A
+	// missing event cancels the gesture without dropping.
+	drag      ?DesktopDragCallback
 	refresh   ?fn (mut App)
+}
+
+fn (mut app App) cancel_desktop_drag() {
+	if drag := app.desktop_drag {
+		app.desktop_drag = none
+		drag(none, mut app)
+	}
 }
 
 pub fn (mut app App) register(name string, start fn (mut App), options LauncherOptions) {
@@ -392,6 +402,7 @@ pub fn (mut app App) settings_load() ! {
 	mut theme_fields := map[string]bool{}
 	mut background := DesktopBackground{}
 	mut icon_style := default_icon_style
+	mut icon_background := true
 	for line in text.split_into_lines() {
 		trim := line.trim_space()
 		if trim.starts_with('[') {
@@ -429,6 +440,7 @@ pub fn (mut app App) settings_load() ! {
 			'desktop_gradient_end' { background.gradient_end = strconv.atoi(value) or { background.gradient_end } }
 			'desktop_picture' { background.picture_path = json2.decode[string](value) or { '' } }
 			'icon_style' { icon_style = value }
+			'icon_background' { icon_background = value != '0' }
 			'window_border' {
 				app.window_border = match value {
 					'single' { .single }
@@ -494,6 +506,7 @@ pub fn (mut app App) settings_load() ! {
 	}
 	app.background = background
 	app.set_icon_style(icon_style)
+	app.icon_background = icon_background
 	app.update_clock_text(time.now())
 	app.dirty = true
 	app.set_window_keys(shortcuts)!
@@ -526,6 +539,7 @@ pub fn (app &App) settings_save() ! {
 		'desktop_background = ${app.background.kind}',
 		'desktop_gradient_end = ${app.background.gradient_end}',
 		'icon_style = ${app.icon_style}',
+		'icon_background = ${int(app.icon_background)}',
 		'window_border = ${app.window_border}',
 		'clock_12_hour = ${int(app.clock_12_hour)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
@@ -562,6 +576,7 @@ pub fn (mut app App) settings_reset() ! {
 	app.theme = theme_default()
 	app.background = DesktopBackground{}
 	app.set_icon_style(default_icon_style)
+	app.icon_background = true
 	app.bar_always = true
 	app.bar_top = false
 	app.clock_12_hour = false

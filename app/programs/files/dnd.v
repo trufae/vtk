@@ -4,7 +4,9 @@ import math
 import os
 import vtk
 
-// Drag carries the payload between Files windows while the button is held.
+// Drag carries the payload between Files windows and the desktop while held.
+const desktop_drag_origin = -1
+
 struct Drag {
 mut:
 	active     bool
@@ -57,6 +59,10 @@ fn active_drag(app &vtk.App) ?Drag {
 
 fn draw_overlay(mut app vtk.App, mut s vtk.Screen) {
 	drag := active_drag(app) or { return }
+	draw_drag_overlay(mut app, mut s, drag)
+}
+
+fn draw_drag_overlay(mut app vtk.App, mut s vtk.Screen, drag Drag) {
 	t := app.theme
 	width, height := app.size()
 	label := drag_label(drag, s.ascii)
@@ -120,8 +126,7 @@ fn entry_at(p &Pane, column int, row int) ?Entry {
 	return entries[row]
 }
 
-fn update_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
-	mut sh := p.shared
+fn update_drag(mut app vtk.App, mut sh Shared, e vtk.Event) {
 	old := sh.drag
 	old.invalidate_ghost(mut app)
 	sh.drag.x = e.x
@@ -137,10 +142,10 @@ fn update_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 		dir = if col >= 0 { over.cols[col].path } else { over.path }
 		if found := entry_at(over, col, index) {
 			if found.dir {
-				dir, column, row = found.path, col, index
+				dir, column, row = if found.link { os.real_path(found.path) } else { found.path }, col, index
 			}
 		}
-	} else if app.window_at(e.x, e.y) == none {
+	} else if old.origin != desktop_drag_origin && app.window_at(e.x, e.y) == none {
 		if area := app.desktop_area() {
 			if area.contains(e.x, e.y) { dir = app.desktop_surface.directory }
 		}
@@ -173,12 +178,11 @@ fn begin_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
 		x:      e.x
 		y:      e.y
 	}
-	update_drag(mut app, mut p, e)
+	update_drag(mut app, mut p.shared, e)
 	p.canvas.invalidate_paint()
 }
 
-fn cancel_drag(mut app vtk.App, mut p Pane) {
-	mut sh := p.shared
+fn cancel_drag(mut app vtk.App, mut sh Shared) {
 	if !sh.drag.active { return }
 	old := sh.drag
 	sh.drag = Drag{}
@@ -188,12 +192,12 @@ fn cancel_drag(mut app vtk.App, mut p Pane) {
 	old.invalidate_ghost(mut app)
 }
 
-fn finish_drag(mut app vtk.App, mut p Pane, e vtk.Event) {
-	update_drag(mut app, mut p, e)
-	drag := p.shared.drag
-	cancel_drag(mut app, mut p)
+fn finish_drag(mut app vtk.App, mut sh Shared, e vtk.Event) {
+	update_drag(mut app, mut sh, e)
+	drag := sh.drag
+	cancel_drag(mut app, mut sh)
 	if drag.valid {
-		transfer(mut app, p.shared, drag.paths, drag.target_dir, drag.copy)
+		transfer(mut app, sh, drag.paths, drag.target_dir, drag.copy)
 	}
 }
 
@@ -242,10 +246,13 @@ fn transfer(mut app vtk.App, sh &Shared, paths []string, dest string, copy bool)
 	if linked > 0 { app.notify('Created ${linked} program link(s)', 2500) }
 }
 
+fn drag_distance_reached(e vtk.Event, x int, y int) bool {
+	dx, dy := e.x - x, e.y - y
+	return dx * dx + dy * dy >= 4
+}
+
 fn (mut p Pane) drag_motion(e vtk.Event, mut app vtk.App) {
-	dx := e.x - p.press_x
-	dy := e.y - p.press_y
-	if dx * dx + dy * dy < 4 && p.marquee == none { return }
+	if !drag_distance_reached(e, p.press_x, p.press_y) && p.marquee == none { return }
 	if p.press_empty {
 		p.marquee_select(e.x, e.y)
 	} else {

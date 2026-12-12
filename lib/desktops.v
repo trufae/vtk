@@ -5,6 +5,7 @@ fn (app &App) on_desktop(w &Ctl) bool { return w.desktop_id == app.active_deskto
 fn (mut app App) clear_desktop_input() {
 	app.set_manage_mode(.off)
 	app.drag = none
+	app.cancel_desktop_drag()
 	app.scroll_drag = none
 	app.clear_wheel()
 	app.title_click = none

@@ -11,6 +11,7 @@ mut:
 	theme                    &Ctl @[required]
 	border                   &Ctl @[required]
 	icons                    &Ctl @[required]
+	icon_background          &Ctl @[required]
 	icon_styles              []string
 	background_mode          &Ctl @[required]
 	background_color         &Ctl @[required]
@@ -114,11 +115,11 @@ fn draw_settings_background(mut c Ctl, mut screen Screen) {
 fn draw_settings_icons(mut c Ctl, mut screen Screen) {
 	app := c.root().app or { return }
 	r := c.rect()
-	screen.fill(r, ` `, app.theme.fg, app.theme.bg)
+	app.background.draw(mut screen, r, app.theme.desk_fg, app.theme.desk_bg, `▒`)
 	for i, kind in [FileIcon.folder, .text, .image, .audio] {
 		icon := app.file_icon(kind, app.large_icons())
 		x := r.x + i * (icon_width + 1)
-		icon.draw(mut screen, x, r.y, app.theme.accent, app.theme.bg, 0)
+		icon.draw(mut screen, x, r.y, app.theme.bar_fg, app.theme.bar_bg, 0)
 	}
 }
 
@@ -182,6 +183,7 @@ fn (mut s Settings) sync(app &App) {
 	s.border.set_value(int(app.window_border), notify: false)
 	style := s.icon_styles.index(app.icon_style)
 	s.icons.set_value(if style >= 0 { style } else { s.icon_styles.index(default_icon_style) }, notify: false)
+	s.icon_background.set_value(int(app.icon_background), notify: false)
 	s.update_background(app)
 	s.update_desktops(app.desktop_count)
 	s.bar_top.set_value(int(app.bar_top), notify: false)
@@ -281,6 +283,7 @@ pub fn (mut app App) settings_dialog() {
 		theme: combo()
 		border: combo()
 		icons: combo()
+		icon_background: checkbox('Fill icon backgrounds', true)
 		icon_styles: app.icon_styles()
 		background_mode: combo()
 		background_color: button('')
@@ -342,6 +345,10 @@ pub fn (mut app App) settings_dialog() {
 	icon_row.add(mut s.icons)
 	mut icon_form := box(true)
 	icon_form.add(mut icon_row)
+	s.icon_background.changed = fn (mut c Ctl, mut app App) {
+		app.icon_background = c.value != 0
+	}
+	icon_form.add(mut s.icon_background)
 	mut icon_preview := canvas(4 * (icon_width + 1), icon_height, draw_settings_icons)
 	icon_form.add(mut icon_preview)
 	mut desktop_row := box(false)

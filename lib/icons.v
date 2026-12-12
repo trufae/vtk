@@ -11,7 +11,8 @@ const icon_style_ids = ['compact', default_icon_style, 'open']
 const icon_style_labels = ['Compact (1 character)', 'Outline (8x4)', 'Open folders (8x4)']
 
 pub struct AsciiIcon {
-	cells string
+	cells       string
+	transparent bool
 }
 
 // parse_ascii_icon accepts a printable ASCII character or four rows of up to
@@ -19,7 +20,7 @@ pub struct AsciiIcon {
 pub fn parse_ascii_icon(text string) !AsciiIcon {
 	rows := text.replace('\r\n', '\n').trim_string_right('\n').split('\n')
 	if rows.len == 1 && rows[0].len == 1 && rows[0][0] >= 32 && rows[0][0] <= 126 {
-		return AsciiIcon{rows[0]}
+		return AsciiIcon{cells: rows[0]}
 	}
 	if rows.len != icon_height { return error('An ASCII icon must be 1x1 or 8x4') }
 	mut padded := []string{cap: icon_height}
@@ -29,7 +30,7 @@ pub fn parse_ascii_icon(text string) !AsciiIcon {
 		}
 		padded << row + ' '.repeat(icon_width - row.len)
 	}
-	return AsciiIcon{padded.join('\n')}
+	return AsciiIcon{cells: padded.join('\n')}
 }
 
 pub fn (icon AsciiIcon) text() string { return icon.cells }
@@ -37,6 +38,17 @@ pub fn (icon AsciiIcon) text() string { return icon.cells }
 pub fn (icon AsciiIcon) wide() bool { return icon.cells.len == icon_height * icon_row_stride - 1 }
 
 pub fn (icon AsciiIcon) draw(mut screen Screen, x int, y int, fg int, bg int, attr int) {
+	if icon.transparent {
+		for i, ch in icon.cells {
+			if ch == ` ` || ch == `\n` { continue }
+			col, row := x + i % icon_row_stride, y + i / icon_row_stride
+			if row >= screen.paint_y && row < screen.paint_end && col >= 0 && col < screen.width
+				&& screen.clip.contains(col, row) {
+				screen.put(col, row, rune(ch), fg, screen.cells[row * screen.width + col].bg, attr)
+			}
+		}
+		return
+	}
 	if !icon.wide() {
 		screen.text(x, y, icon.cells, fg, bg, attr)
 		return
@@ -57,9 +69,11 @@ pub enum FileIcon {
 	archive
 	binary
 	pdf
+	open_folder
 }
 
-const compact_file_icons = ['+', '-', '=', '#', '~', '>', '%', '*', 'P']
+const compact_file_icons = ['+', '-', '=', '#', '~', '>', '%', '*', 'P', '/']
+const open_folder_icon = ' __     \n|  \\____\n| ,----/\n|/____/ '
 const outline_file_icons = [
 	' ___    \n|   \\___\n|      |\n|______|',
 	' ____   \n|    \\  \n|     | \n|_____| ',
@@ -70,8 +84,8 @@ const outline_file_icons = [
 	' ______ \n|  =   |\n|  =   |\n|______|',
 	' ____   \n| 01 \\  \n| 101 | \n|_____| ',
 	' ____   \n|    \\  \n| PDF | \n|_____| ',
+	open_folder_icon,
 ]
-const open_folder_icon = ' __     \n|  \\____\n| ,----/\n|/____/ '
 
 fn valid_icon_id(id string) bool {
 	return id.len > 0 && id.len <= 80 && !id.bytes().any(it !in [`-`, `_`] && !(it >= `a`
@@ -129,33 +143,39 @@ pub fn (app &App) large_icons() bool { return app.icon_style != 'compact' }
 pub fn (app &App) file_icon(kind FileIcon, wide bool) AsciiIcon {
 	if app.icon_pack.len > 0 {
 		size := if wide { '8x4' } else { '1x1' }
-		if icon := app.icon_pack['${kind}.${size}'] { return icon }
+		if icon := app.icon_pack['${kind}.${size}'] {
+			return AsciiIcon{ ...icon, transparent: !app.icon_background }
+		}
 	}
-	if wide {
-		if app.icon_style == 'open' && kind == .folder { return AsciiIcon{open_folder_icon} }
-		return AsciiIcon{outline_file_icons[int(kind)]}
+	art_kind := if wide && app.icon_style == 'open' && kind == .folder { FileIcon.open_folder } else { kind }
+	return AsciiIcon{
+		cells: if wide { outline_file_icons[int(art_kind)] } else { compact_file_icons[int(art_kind)] }
+		transparent: !app.icon_background
 	}
-	return AsciiIcon{compact_file_icons[int(kind)]}
 }
 
 fn compact_app_icon(glyph string, name string) AsciiIcon {
-	if glyph.len == 1 && glyph[0] > 32 && glyph[0] <= 126 { return AsciiIcon{glyph} }
+	if glyph.len == 1 && glyph[0] > 32 && glyph[0] <= 126 { return AsciiIcon{cells: glyph} }
 	for ch in name {
 		if ch in `A` .. (`Z` + 1) || ch in `a` .. (`z` + 1) || ch in `0` .. (`9` + 1) {
-			return AsciiIcon{ch.ascii_str().to_upper()}
+			return AsciiIcon{cells: ch.ascii_str().to_upper()}
 		}
 	}
-	return AsciiIcon{'?'}
+	return AsciiIcon{cells: '?'}
 }
 
 fn (app &App) app_icon(id string, name string, glyph string, art string, wide bool) AsciiIcon {
 	compact := app.icon_pack['app-${id}.1x1'] or { compact_app_icon(glyph, name) }
-	if !wide { return compact }
-	if icon := app.icon_pack['app-${id}.8x4'] { return icon }
-	if icon := parse_ascii_icon(art) {
-		if icon.wide() { return icon }
+	mut icon := compact
+	if wide {
+		icon = app.icon_pack['app-${id}.8x4'] or {
+			parsed := parse_ascii_icon(art) or { AsciiIcon{} }
+			if parsed.wide() { parsed } else {
+				AsciiIcon{cells: ' ______ \n| [${compact.text()}]  |\n|      |\n|______|'}
+			}
+		}
 	}
-	return AsciiIcon{' ______ \n| [${compact.text()}]  |\n|      |\n|______|'}
+	return AsciiIcon{ ...icon, transparent: !app.icon_background }
 }
 
 // application_icon resolves app artwork using the active icon pack and the

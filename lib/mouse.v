@@ -245,6 +245,7 @@ fn (mut app App) update_hover() {
 }
 
 fn (mut app App) clear_mouse() {
+	app.cancel_desktop_drag()
 	app.invalidate_pointer()
 	app.mouse_x = -1
 	app.mouse_y = -1

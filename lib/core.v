@@ -93,6 +93,7 @@ pub type PaintCallback = fn (mut Ctl, mut Screen)
 pub type OverlayCallback = fn (mut App, mut Screen)
 pub type DesktopPaintCallback = fn (mut App, mut Screen, Rect)
 pub type DesktopMouseCallback = fn (Event, mut App) bool
+pub type DesktopDragCallback = fn (?Event, mut App)
 pub type TabReorderCallback = fn (mut Ctl, int, int, mut App)
 
 // Ctl is the shared control model. Positions are zero-based terminal cells;
@@ -531,6 +532,7 @@ mut:
 	windows          []&Ctl
 	background       DesktopBackground
 	icon_style       string = default_icon_style
+	icon_background  bool = true
 	icon_pack        map[string]AsciiIcon
 	active_window    ?&Ctl
 	window_keys      WindowKeys = default_window_keymap()
@@ -573,6 +575,7 @@ mut:
 	quitting         bool
 	finishing        bool
 	drag             ?&Ctl
+	desktop_drag     ?DesktopDragCallback
 	drag_mode        int
 	scroll_drag      ?&Ctl
 	scroll_drag_y    int

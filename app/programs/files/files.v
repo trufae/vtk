@@ -1,6 +1,6 @@
 // VTK Files is a file manager for the VTK desktop. It offers Windows Explorer
 // style list, icon and column views, sorting, Shift/Ctrl multi-selection and
-// drag and drop between its own windows and from the host terminal.
+// drag and drop between windows, the desktop and the host terminal.
 module files
 
 import math
@@ -310,7 +310,7 @@ fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	if !c.has_mouse_capture() {
 		p.pressing = false
 		p.marquee = none
-		cancel_drag(mut app, mut p)
+		cancel_drag(mut app, mut p.shared)
 		if e.pressed && !e.motion && e.button == .left {
 			p.press(e, mut app)
 			return true
@@ -319,9 +319,9 @@ fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	}
 	if p.shared.drag.active {
 		if !e.pressed && !e.motion && e.button in [.left, .none] {
-			finish_drag(mut app, mut p, e)
+			finish_drag(mut app, mut p.shared, e)
 		} else {
-			update_drag(mut app, mut p, e)
+			update_drag(mut app, mut p.shared, e)
 		}
 		return true
 	}
@@ -342,7 +342,7 @@ fn pane_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 
 fn (mut p Pane) open(mut app vtk.App, e Entry) {
 	if e.dir {
-		p.navigate(e.path, true)
+		if p.shared.raise_folder(mut app, e.path) == none { p.navigate(e.path, true) }
 		return
 	}
 	open_with(mut app, p.win, e)
@@ -425,7 +425,7 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		}
 	}
 	if p.shared.drag.active && key == int(vtk.Key.escape) {
-		cancel_drag(mut app, mut p)
+		cancel_drag(mut app, mut p.shared)
 		return true
 	}
 	if key == int(vtk.Key.escape) {
@@ -829,8 +829,7 @@ fn next_id(sh &Shared) int {
 }
 
 fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
-	// The drag ghost spans every window, so Files owns the app overlay.
-	app.overlay = draw_overlay
+	if app.desktop_surface.directory == '' { app.overlay = draw_overlay }
 	resolved := os.real_path(path)
 	start := if os.is_dir(resolved) { resolved } else { os.home_dir() }
 	mut win := app.window('Files', 84, 24, application_id: 'vtk.files')
@@ -887,14 +886,34 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	return p
 }
 
-// shared_for reuses the drag state of an open Files window, so dropping works
-// between windows opened from the desktop menu as well.
-fn shared_for(mut app vtk.App) &Shared {
+fn existing_shared(app &vtk.App) ?&Shared {
 	for w in app.window_list() {
 		if w.is_closed() { continue }
 		if p := pane_from(w) { return p.shared }
 	}
-	return &Shared{ app: app, favorites_path: vtk.file_favorites_path() }
+	return none
+}
+
+fn shared_for(mut app vtk.App) &Shared {
+	return existing_shared(app) or { &Shared{ app: app, favorites_path: vtk.file_favorites_path() } }
+}
+
+fn folder_window(panes []&Pane, path string) ?&Pane {
+	for p in panes {
+		if p.path == path && !p.win.is_closed() { return p }
+	}
+	return none
+}
+
+fn (sh &Shared) raise_folder(mut app vtk.App, path string) ?&Pane {
+	mut p := folder_window(sh.panes, os.real_path(path)) or { return none }
+	app.raise(mut p.win)
+	return p
+}
+
+fn show_folder(mut app vtk.App, path string) &Pane {
+	sh := shared_for(mut app)
+	return sh.raise_folder(mut app, path) or { new_files_window(mut app, sh, path) }
 }
 
 pub fn launch(mut app vtk.App) {
@@ -902,8 +921,9 @@ pub fn launch(mut app vtk.App) {
 }
 
 pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
-	start := request.first_path() or { os.home_dir() }
-	mut pane := new_files_window(mut app, shared_for(mut app), start)
+	mut pane := if path := request.first_path() { show_folder(mut app, path) } else {
+		new_files_window(mut app, shared_for(mut app), os.home_dir())
+	}
 	if '--icons' in request.args { set_view(mut pane, .icons) }
 	if '--columns' in request.args { set_view(mut pane, .columns) }
 }
@@ -917,6 +937,6 @@ pub fn run_args(args []string) {
 	app.native_clipboard = true
 	common.run(mut app, fn [args] (mut app vtk.App) {
 		launch_request(mut app, common.LaunchRequest{ args: args })
-		app.notify('Ctrl-N opens another Files window. Drag with the mouse; Ctrl copies, Shift moves. Pasting file paths imports them.', 7000)
+		app.notify('Ctrl-N opens another Files window. Drag to move or hold Ctrl to copy. Paste file paths to import them.', 7000)
 	})
 }
