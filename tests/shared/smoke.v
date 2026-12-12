@@ -67,6 +67,7 @@ fn main() {
 			'vtk-irc':         'IRC'
 			'vtk-manpages':    'Manpages'
 			'vtk-minesweeper': 'Minesweeper'
+			'vtk-music':       'VTK Music'
 			'vtk-paint':       'Paint'
 			'vtk-slides':      'VTK Slides'
 			'vtk-spreadsheet': 'VTK Sheets'
