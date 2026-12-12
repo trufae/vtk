@@ -126,3 +126,26 @@ fn test_terminal_scrollbar_has_its_own_column_and_captures_mouse() {
 	app.dispatch(Event{kind: .paste, text: 'some text'})
 	assert term.view_offset == 0 && term.pending == '\x1b[200~some text\x1b[201~'
 }
+
+fn test_terminal_scrollbar_can_be_hidden_and_shown_again() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.desktop = false
+	mut window := app.window('Terminal', 24, 8)
+	mut pane := &Ctl{kind: .terminal, term: new_terminal(10, 4), focusable: true, scrollbar: true,
+		padding: Insets{left: 1, right: 1}}
+	window.add(mut pane)
+	app.set_focus(pane)
+	app.redraw()
+	mut term := pane.term or { panic('expected a terminal') }
+	full_width := pane.w
+	assert pane.scrollbar && term.cols == full_width - 1
+
+	set_terminal_scrollbar(mut window, false)
+	assert !pane.scrollbar && term.cols == full_width
+	assert pane.terminal_rect().w == full_width
+
+	set_terminal_scrollbar(mut window, true)
+	assert pane.scrollbar && term.cols == full_width - 1
+	assert pane.terminal_rect().w == full_width - 1
+}

@@ -19,6 +19,7 @@ mut:
 	next_tab int = 1
 	focus_order u64
 	exit_title bool
+	scrollbar bool = true
 }
 
 enum TerminalAction {
@@ -48,7 +49,7 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	strip.tab_headers_only = true
 	strip.changed = terminal_tab_changed
 	w.add(mut strip)
-	mut workspace := &TerminalWindow{ strip: strip, options: startup }
+	mut workspace := &TerminalWindow{ strip: strip, options: startup, scrollbar: startup.scrollback > 0 }
 	w.terminal_workspace = workspace
 	mut file := w.add_menu('File')
 	file.terminal_menu_item('New Window', .new_window, shortcut: 'Ctrl+N')
@@ -66,6 +67,13 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	panes.terminal_menu_item('Next Pane', .next_pane, shortcut: 'Alt+Right')
 	panes.terminal_menu_item('Close Pane', .close_pane, shortcut: 'Ctrl+W')
 	mut view := w.add_menu('View')
+	view.menu_item('Hide Scrollbar', fn (mut item Ctl, mut _ App) {
+		mut window := item.owner_window() or { return }
+		mut workspace := window.terminal_workspace or { return }
+		workspace.scrollbar = !workspace.scrollbar
+		set_terminal_scrollbar(mut window, workspace.scrollbar)
+		item.set_text(if workspace.scrollbar { 'Hide Scrollbar' } else { 'Show Scrollbar' })
+	})
 	view.menu_item('Hide Bottom Border', fn (mut item Ctl, mut _ App) {
 		mut window := item.owner_window() or { return }
 		window.hide_bottom_border = !window.hide_bottom_border
@@ -92,8 +100,27 @@ fn (mut workspace TerminalWindow) add_terminal_tab(mut w Ctl, mut pane Ctl) {
 	mut strip := workspace.strip
 	strip.add_tab('Shell ${workspace.next_tab}', mut pane)
 	workspace.next_tab++
-	if mut term := pane.term { term.standalone_window = w }
+	if mut term := pane.term {
+		term.standalone_window = w
+		apply_terminal_scrollbar(mut pane, workspace.scrollbar)
+	}
 	strip.select_tab(strip.kids.len - 1)
+}
+
+// apply_terminal_scrollbar reserves or frees the bar's column on a pane.
+fn apply_terminal_scrollbar(mut pane Ctl, show bool) {
+	if _ := pane.term {
+		pane.scrollbar = show
+	}
+}
+
+// set_terminal_scrollbar toggles the scrollbar in every pane of the window,
+// hidden tabs included, and resizes the PTY grids to the freed columns.
+fn set_terminal_scrollbar(mut w Ctl, show bool) {
+	mut panes := []&Ctl{}
+	all_terminal_panes(&w, mut panes)
+	for mut pane in panes { apply_terminal_scrollbar(mut pane, show) }
+	w.layout(w.rect())
 }
 
 fn (c &Ctl) terminal_page(strip &Ctl) ?&Ctl {
@@ -152,6 +179,12 @@ fn (mut app App) terminal_window_key(mut w Ctl, e Event) bool {
 	}
 	app.terminal_action(mut w, action)
 	return true
+}
+
+// all_terminal_panes collects panes from every tab, hidden ones included.
+fn all_terminal_panes(c &Ctl, mut panes []&Ctl) {
+	if c.term != none { panes << c }
+	for child in c.kids { all_terminal_panes(child, mut panes) }
 }
 
 fn terminal_panes(c &Ctl, mut panes []&Ctl) {
@@ -224,7 +257,10 @@ fn (mut app App) terminal_action(mut w Ctl, action TerminalAction) {
 			if mut term := pane.term {
 				if !term.exited { term.standalone_window = w }
 			}
-			if mut term := next.term { term.standalone_window = w }
+			if mut term := next.term {
+				term.standalone_window = w
+				apply_terminal_scrollbar(mut next, workspace.scrollbar)
+			}
 			workspace.clear_exit_title(mut w)
 			strip.layout(strip.rect())
 			app.set_focus(next)

@@ -273,8 +273,10 @@ has an independent shell and scrollback. A single tab fills the client area.
 With two or more tabs, click a tab to switch to it or drag it to reorder it.
 Drag a split divider to resize its panes. Choose **View → Hide Bottom Border**
 to give the terminal one more row in windowed mode. **View → Show Bottom
-Border** restores the border. **Help → About** shows the Terminal and VTK
-versions. The terminal window supports these shortcuts.
+Border** restores the border. **View → Hide Scrollbar** frees the bar's column
+in every pane of the window, and **View → Show Scrollbar** brings it back.
+**Help → About** shows the Terminal and VTK versions. The terminal window
+supports these shortcuts.
 
 | Shortcut | Action |
 |---|---|
