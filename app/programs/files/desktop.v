@@ -73,12 +73,25 @@ fn (d &DesktopFiles) scroll_limit(grid EntryGrid) int {
 	return max(0, grid.row_count(d.entries.len) - grid.rows)
 }
 
+fn (d &DesktopFiles) visible_icons(grid EntryGrid) []Entry {
+	start := min(d.entries.len, min(d.top, d.scroll_limit(grid)) * grid.cols)
+	return d.entries[start..min(d.entries.len, start + grid.rows * grid.cols)]
+}
+
+fn (d &DesktopFiles) icon_rect(app &vtk.App, path string) ?vtk.Rect {
+	if app.desktop_surface.directory != d.directory { return none }
+	area := app.desktop_area() or { return none }
+	grid := icon_grid(app, area)
+	for slot, entry in d.visible_icons(grid) {
+		if entry.path == path { return grid.tile(slot) }
+	}
+	return none
+}
+
 fn (d &DesktopFiles) paint(mut screen vtk.Screen, app &vtk.App, area vtk.Rect) {
 	grid := icon_grid(app, area)
-	start := min(d.top, d.scroll_limit(grid)) * grid.cols
 	theme := app.theme
-	for slot in 0 .. min(grid.rows * grid.cols, d.entries.len - start) {
-		entry := d.entries[start + slot]
+	for slot, entry in d.visible_icons(grid) {
 		selected := entry.path == d.selected
 		fg := if selected { theme.sel_fg } else { theme.bar_fg }
 		bg := if selected { theme.sel_bg } else { theme.bar_bg }
@@ -173,5 +186,12 @@ fn (mut d DesktopFiles) context_menu(e vtk.Event, entry ?Entry, mut app vtk.App)
 		transfer(mut app, shared_for(mut app), [path], directory, true)
 	})
 	menu.menu_item('Refresh', fn [mut d] (mut _ vtk.Ctl, mut app vtk.App) { d.refresh(mut app) })
-	app.open_menu(menu, e.x, e.y)
+	if item := entry {
+		path := item.path
+		app.open_menu(menu, e.x, e.y, anchor: fn [d, path] (app &vtk.App) ?vtk.Rect {
+			return d.icon_rect(app, path)
+		})
+	} else {
+		app.open_menu(menu, e.x, e.y)
+	}
 }

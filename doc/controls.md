@@ -224,6 +224,9 @@ without an attached menu can still use the callback to build one on demand.
 `event.is_context_click()` recognizes a right-button press or a left-button
 press with Ctrl and no Shift or Alt. Use it in custom desktop bar click
 handlers. Use `app.open_menu(menu, x, y)` to open a menu explicitly.
+For a trigger drawn by application code, pass `anchor:` with a callback that
+returns the trigger's current bounds. The menu follows the clicked cell within
+those bounds and closes when the callback returns `none`.
 
 Text controls provide Cut, Copy, Paste and Select All where applicable.
 Right-click a Markdown link for link commands. Ctrl+click still follows a

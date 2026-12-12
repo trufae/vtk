@@ -80,6 +80,37 @@ fn test_desktop_files_accept_ordinary_files_and_link_program_binaries() ! {
 	}
 }
 
+fn test_desktop_file_menu_follows_the_icon_and_closes_when_it_disappears() ! {
+	directory := util.temp_dir(pattern: 'vtk-desktop-menu-')!
+	defer { os.rmdir_all(directory) or {} }
+	for name in ['a.txt', 'b.txt', 'c.txt', 'd.txt'] {
+		os.write_file(os.join_path(directory, name), '')!
+	}
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{ kind: .resize, width: 42, height: 24 })
+	mount_desktop(mut app, directory)!
+	area := app.desktop_area() or { panic('missing desktop') }
+	old := icon_grid(app, area).tile(3)
+	press := vtk.Event{ kind: .mouse, x: old.x + 1, y: old.y + 1, button: .right, pressed: true }
+	app.dispatch(press)
+	app.dispatch(vtk.Event{ kind: .resize, width: 84, height: 24 })
+	app.redraw()
+	new_area := app.desktop_area() or { panic('missing desktop') }
+	moved := icon_grid(app, new_area).tile(3)
+	assert moved.x > old.x && moved.y < old.y
+	assert app.snapshot().split('\n')[moved.y + 3].contains('Copy path')
+	app.dispatch(vtk.Event{ ...press, x: moved.x + 3, y: moved.y + 3, button: .left })
+	assert os.file_name(app.clipboard_text()) == 'd.txt'
+	app.dispatch(vtk.Event{ ...press, x: moved.x + 1, y: moved.y + 1 })
+	app.redraw()
+	assert app.snapshot().contains('Copy path')
+	os.rm(os.join_path(directory, 'd.txt'))!
+	mount_desktop(mut app, directory)!
+	app.redraw()
+	assert !app.snapshot().contains('Copy path')
+}
+
 fn test_file_context_targets_the_item_under_the_pointer() ! {
 	root := util.temp_dir(pattern: 'vtk-files-context-')!
 	defer { os.rmdir_all(root) or {} }

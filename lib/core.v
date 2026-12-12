@@ -189,6 +189,7 @@ mut:
 	popup_context ?&Ctl
 	popup_anchor_x int
 	popup_anchor_y int
+	popup_anchor_rect ?MenuAnchor
 	popup_bar_widget string
 	menu          ?&Ctl
 	application_id string
