@@ -42,6 +42,8 @@ Use **On this page** to jump to a heading.
 Open **Start → Programs → Multimedia → Music** to play local audio files, or
 run `v run app/music.v /path/to/track.flac`. Pass several files or a local M3U
 or M3U8 playlist to queue tracks. Music uses `ffplay` from your PATH.
+Double-click a supported audio file or playlist in Files or on the VTK desktop
+to open it in Music and start playback.
 Choose **File → Open…** or press **Ctrl+O** to add and play a file. Use
 **File type** to browse audio files, playlists, or all files. The
 **Playlist** panel lets you add, remove, play, and save tracks. Turn on

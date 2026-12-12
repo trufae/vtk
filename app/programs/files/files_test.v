@@ -645,6 +645,32 @@ fn test_double_click_prompts_for_an_opener_and_loads_the_file_in_word() ! {
 	assert (os.read_file(os.join_path(directory, 'settings.ini'))!).contains('draft notes.md')
 }
 
+fn test_double_click_opens_mp3_in_music() ! {
+	directory := util.temp_dir(pattern: 'vtk-files-open-audio-')!
+	defer { os.rmdir_all(directory) or {} }
+	os.write_file(os.join_path(directory, 'A song.MP3'), '')!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	mut pane := new_files_window(mut app, shared_for(mut app), directory)
+	app.redraw()
+	area := pane.canvas.rect()
+	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + 2, y: area.y + header_rows}
+	app.dispatch(press)
+	app.dispatch(vtk.Event{...press, pressed: false})
+	assert app.window_list().len == 1
+	unexpected_dialog := app.after(0, fn (mut _ vtk.App) {
+		panic('Opening an MP3 should bypass the Open With dialog')
+	})
+	app.dispatch(press)
+	app.cancel_hook(unexpected_dialog)
+	player := app.top_window() or { return error('missing Music window') }
+	assert player.text() == 'VTK Music'
+	assert app.close(mut pane.win)
+	app.redraw()
+	assert app.snapshot().contains('A song.MP3')
+}
+
 fn test_decode_uri_preserves_utf8_and_literal_path_characters() {
 	assert decode_uri('caf%C3%A9%20%E6%97%A5+%f0%9f%8c%9f.txt') == 'café 日+🌟.txt'
 	assert decode_uri('café%20photo.jpg') == 'café photo.jpg'

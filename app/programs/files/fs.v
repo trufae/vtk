@@ -5,6 +5,7 @@ import math
 import os
 import time
 import vtk
+import vtk.app.programs.music
 import vtk.app.programs.paint
 import vtk.app.programs.slides
 import vtk.app.programs.word
@@ -175,6 +176,10 @@ fn open_with(mut app vtk.App, owner ?&vtk.Ctl, entry Entry) {
 	}
 	if os.file_ext(entry.path).to_lower() == vtk.icon_extension {
 		paint.open_file(mut app, entry.path)
+		return
+	}
+	if music.supports_file(entry.path) {
+		music.open_file(mut app, entry.path)
 		return
 	}
 	openers := [

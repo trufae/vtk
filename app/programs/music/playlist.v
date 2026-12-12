@@ -9,6 +9,11 @@ const audio_extensions = ['.aac', '.ac3', '.aif', '.aiff', '.alac', '.amr', '.ap
 	'.dts', '.flac', '.m4a', '.m4b', '.mka', '.mp2', '.mp3', '.mpc', '.oga', '.ogg', '.opus', '.spx',
 	'.tta', '.wav', '.weba', '.wma', '.wv']
 
+pub fn supports_file(path string) bool {
+	ext := os.file_ext(path).to_lower()
+	return ext in audio_extensions || ext in playlist_extensions
+}
+
 fn local_file(path string) bool {
 	info := os.stat(path) or { return false }
 	return info.get_filetype() == .regular

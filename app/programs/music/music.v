@@ -56,8 +56,16 @@ pub fn run_args(args []string) {
 }
 
 pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
+	open_paths(mut app, request.args.filter(it != '--').map(request.resolve(it)))
+}
+
+pub fn open_file(mut app vtk.App, path string) {
+	open_paths(mut app, [path])
+}
+
+fn open_paths(mut app vtk.App, paths []string) {
 	mut player := new_player(mut app, audio.new_backend())
-	player.add_paths(request.args.filter(it != '--').map(request.resolve(it)), true, mut app)
+	player.add_paths(paths, true, mut app)
 }
 
 fn new_player(mut app vtk.App, backend audio.Backend) &Player {
