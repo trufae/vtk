@@ -70,7 +70,10 @@ pub fn (mut app App) open_menu(owner &Ctl, x int, y int, options OpenMenuOptions
 	}
 	if options.anchor == none && source == none && owner.kind == .menu && y == app.bar_y() {
 		if slot := app.bar_widget_at(x, y) {
-			app.open_bar_menu(owner, x, y, slot)
+			widget_id := app.bar_widgets[slot.index].id
+			app.open_bar_menu(owner, x, y, anchor: fn [widget_id] (app &App) ?Rect {
+				return app.bar_widget_rect(widget_id)
+			})
 			return
 		}
 	}
@@ -100,9 +103,9 @@ fn (mut app App) control_context_menu(mut control Ctl, e Event) bool {
 	return false
 }
 
-fn (mut app App) show_menu(owner &Ctl, x int, y int, source ?&Ctl, options OpenMenuOptions) {
+fn (mut app App) show_menu(owner &Ctl, x int, y int, source ?&Ctl, options OpenMenuOptions) bool {
 	base := if anchor := options.anchor {
-		anchor(app) or { return }
+		anchor(app) or { return false }
 	} else if control := source {
 		control.rect()
 	} else {
@@ -111,6 +114,7 @@ fn (mut app App) show_menu(owner &Ctl, x int, y int, source ?&Ctl, options OpenM
 	// Keep the opening cell separately from the popup's clamped position.
 	app.close_popups()
 	app.push_menu(owner, x - base.x, y - base.y, source, options)
+	return app.popups.len > 0
 }
 
 fn (mut app App) push_menu(owner &Ctl, x int, y int, source ?&Ctl, options OpenMenuOptions) {
@@ -343,17 +347,7 @@ fn (mut app App) layout_popups() {
 		}
 		p.w = min(app.width, width)
 		p.h = min(height, owner.kids.len + 2)
-		if i == 0 && anchored {
-			p.x = p.popup_anchor_x
-			if p.popup_bar_widget != '' {
-				widget := app.bar_widget_rect(p.popup_bar_widget) or {
-					app.close_popups()
-					return
-				}
-				p.x = widget.x + min(p.popup_anchor_x, widget.w - 1)
-			}
-			p.y = if app.bar_top { area.y } else { area.y + height - p.h }
-		} else if i > 0 {
+		if i > 0 {
 			parent := app.popups[i - 1]
 			p.x = if parent.x + parent.w - 1 + p.w <= app.width {
 				parent.x + parent.w - 1
@@ -376,9 +370,11 @@ fn (mut app App) layout_popups() {
 				base := if control := p.popup_context { control.rect() } else { Rect{} }
 				p.x, p.y = base.x + p.popup_anchor_x, base.y + p.popup_anchor_y
 			}
-			// If a dropdown fits above its control, keep the trigger row visible.
-			if p.popup_anchor_rect == none && (owner.kind == .tabs || same_ctl(p.popup_context, owner))
+			if anchored {
+				p.y = if app.bar_top { area.y } else { area.y + height - p.h }
+			} else if p.popup_anchor_rect == none && (owner.kind == .tabs || same_ctl(p.popup_context, owner))
 				&& p.y + p.h > area.y + height && p.y - p.h > area.y {
+				// If a dropdown fits above its control, keep the trigger row visible.
 				p.y -= p.h + 1
 			}
 		}
@@ -533,20 +529,22 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 	mut menu := context_menu()
 	app.add_window_actions(mut menu, &w)
 	if y == app.bar_y() && app.bar_height() > 0 {
-		app.open_bar_menu(menu, x, y, app.bar_widget_at(x, y))
+		if button := app.bar_window_rect(w) {
+			if button.contains(x, y) {
+				app.open_bar_menu(menu, x, y, anchor: fn [w] (app &App) ?Rect {
+					return app.bar_window_rect(w)
+				})
+				return
+			}
+		}
+		app.open_bar_menu(menu, x, y)
 	} else {
 		app.show_menu(menu, x, y, if w.visible() { ?&Ctl(w) } else { none })
 	}
 }
 
-fn (mut app App) open_bar_menu(menu &Ctl, x int, y int, widget ?BarWidgetSlot) {
-	app.show_menu(menu, x, y, none)
-	if app.popups.len == 0 { return }
-	if slot := widget {
-		mut popup := app.popups[0]
-		popup.popup_bar_widget = app.bar_widgets[slot.index].id
-		popup.popup_anchor_x -= slot.rect.x
-	}
+fn (mut app App) open_bar_menu(menu &Ctl, x int, y int, options OpenMenuOptions) {
+	if !app.show_menu(menu, x, y, none, options) { return }
 	app.popup_at_bar = true
 	app.layout_popups()
 }

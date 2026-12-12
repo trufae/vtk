@@ -176,6 +176,7 @@ fn (mut app App) advance(timeout_ms int) bool {
 
 pub fn (mut app App) layout() {
 	area := app.work_area()
+	app.clamp_bar_offset()
 	app.reflow_tiles(app.active_desktop)
 	for mut w in app.windows {
 		if w.closed { continue }
@@ -304,7 +305,11 @@ pub fn (mut app App) dispatch(e Event) {
 		app.scroll_drag = none
 		app.resize_windows(old_area)
 		app.screen.resize(app.width, app.height)
-		if app.popups.len > 0 { app.layout() }
+		if app.popups.len > 0 {
+			app.layout()
+		} else {
+			app.clamp_bar_offset()
+		}
 		if app.manage_mode == .pointer { app.virtual_mouse(.none, false, true, 0, 0) }
 		app.sync_mouse_pointer()
 		app.dirty = true

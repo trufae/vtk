@@ -126,9 +126,7 @@ pub fn (mut app App) set_bar_widget_enabled(id string, enabled bool) bool {
 
 fn (mut app App) invalidate_bar_widgets() {
 	if app.desktop && app.bar_height() > 0 {
-		if app.bar_offset > 0 {
-			app.bar_offset = clamp(app.bar_offset, 0, app.bar_scroll_limit(app.bar_buttons_rect()))
-		}
+		app.clamp_bar_offset()
 		if app.popup_at_bar { app.dirty = true }
 		app.invalidate_area(Rect{0, app.bar_y(), app.width, 1})
 	}

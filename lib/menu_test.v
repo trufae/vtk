@@ -851,6 +851,30 @@ fn test_bar_menu_targets_follow_scrolling_and_ignore_clipped_buttons() {
 	assert app.popups.len == 0
 }
 
+fn test_widening_the_taskbar_reveals_its_buttons_and_moves_the_open_menu() {
+	mut app := new_app()
+	app.set_bar_widget_enabled(desktop_clock_id, false)
+	app.dispatch(Event{ kind: .resize, width: 32, height: 24 })
+	first := app.window('First window', 20, 8)
+	second := app.window('Second window', 20, 8)
+	for _ in 0 .. 10 {
+		app.dispatch(Event{ kind: .mouse, x: 16, y: 23, button: .wheel_down, pressed: true })
+	}
+	app.redraw()
+	assert !app.snapshot().split('\n')[23].contains('[= First window]')
+	app.dispatch(Event{ kind: .mouse, x: 20, y: 23, button: .right, pressed: true })
+	assert app.popups.len == 1
+	p := app.popups[0]
+	assert popup_source(p).kids[0].link == ?&Ctl(second)
+	app.dispatch(Event{ kind: .resize, width: 120, height: 24 })
+	app.redraw()
+	assert app.snapshot().split('\n')[23].contains('[= First window] [= Second window]')
+	assert p.x == 30 && p.y + p.h == 23
+	app.dispatch(Event{ key: int(Key.escape) })
+	app.dispatch(Event{ kind: .mouse, x: 15, y: 23, button: .left, pressed: true })
+	assert same_ctl(app.top_window(), first)
+}
+
 fn test_clicking_a_parent_item_switches_submenus_instead_of_closing() {
 	mut app := new_app()
 	app.desktop = false

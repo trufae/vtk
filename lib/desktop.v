@@ -101,6 +101,22 @@ fn (app &App) bar_windows() []&Ctl {
 	return windows
 }
 
+fn (app &App) bar_window_rect(window &Ctl) ?Rect {
+	if window.hidden || window.disabled || app.blocker(window) != none { return none }
+	buttons := app.bar_buttons_rect()
+	mut x := buttons.x - app.bar_offset
+	for w in app.bar_windows() {
+		width := text_width(w.caption) + 5
+		if same_ctl(w, window) {
+			rect := Rect{x, buttons.y, width, 1}.intersection(buttons)
+			if rect.w > 0 { return rect }
+			return none
+		}
+		x += width
+	}
+	return none
+}
+
 fn (mut app App) draw_bar() {
 	if app.bar_height() == 0 { return }
 	t := app.theme
@@ -284,6 +300,12 @@ fn (app &App) bar_scroll_limit(buttons Rect) int {
 	return max(0, width - buttons.w)
 }
 
+fn (mut app App) clamp_bar_offset() {
+	if app.bar_offset > 0 && app.bar_height() > 0 {
+		app.bar_offset = min(app.bar_offset, app.bar_scroll_limit(app.bar_buttons_rect()))
+	}
+}
+
 fn (mut app App) bar_mouse(e Event) bool {
 	if app.bar_height() == 0 || e.y != app.bar_y() { return false }
 	if e.pressed && !e.motion && e.button in [.left, .middle, .right] && app.bar_start_at(e.x, e.y) {
@@ -346,7 +368,7 @@ fn (mut app App) desktop_button_menu(desktop_id int, x int, y int) {
 		})
 		move.disabled = desktop_id == app.active_desktop || w.is_modal()
 	}
-	app.open_bar_menu(menu, x, y, none)
+	app.open_bar_menu(menu, x, y)
 }
 
 pub fn (mut app App) settings_file(path string) { app.settings_path = path }
