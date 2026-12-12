@@ -413,7 +413,17 @@ fn pane_key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		return p.import_text(mut app, e.text)
 	}
 	if e.kind != .key { return false }
-	key := e.key
+	key := if e.ctrl || e.alt || e.shift {
+		e.key
+	} else {
+		match e.key {
+			`h` { int(vtk.Key.left) }
+			`j` { int(vtk.Key.down) }
+			`k` { int(vtk.Key.up) }
+			`l` { int(vtk.Key.right) }
+			else { e.key }
+		}
+	}
 	if p.shared.drag.active && key == int(vtk.Key.escape) {
 		cancel_drag(mut app, mut p)
 		return true
@@ -643,6 +653,7 @@ fn (mut p Pane) perform(action FilesAction, mut app vtk.App) bool {
 		.help {
 			app.msgbox_for(p.win, 'Using Files', 'Ctrl-L focuses the location field.\n'
 				+ 'Press Enter or click Go to navigate.\n'
+				+ 'Use h/j/k/l or the arrow keys to browse files.\n'
 				+ 'Ctrl-Left and Ctrl-Right browse location history.\n'
 				+ 'F3 cycles the layout. F5 refreshes.\n'
 				+ 'Shift-click selects a range.\n'
@@ -868,6 +879,7 @@ fn new_files_window(mut app vtk.App, shared &Shared, path string) &Pane {
 	body.add(mut canvas)
 	body.add(mut status)
 	win.add(mut body)
+	app.set_default_focus(mut win, canvas)
 	p.shared.panes << p
 	p.shared.reload_favorites(mut app)
 	p.refresh()

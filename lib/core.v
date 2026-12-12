@@ -184,6 +184,7 @@ mut:
 	kids          []&Ctl
 	selected_node ?&Ctl
 	default_button ?&Ctl
+	default_focus ?&Ctl
 	popup_owner   ?&Ctl
 	popup_context ?&Ctl
 	menu          ?&Ctl
@@ -332,6 +333,7 @@ pub fn (mut c Ctl) detach() {
 		mut ancestor := next or { break }
 		if c.contains_ctl(ancestor.selected_node) { ancestor.selected_node = none }
 		if c.contains_ctl(ancestor.default_button) { ancestor.default_button = none }
+		if c.contains_ctl(ancestor.default_focus) { ancestor.default_focus = none }
 		next = ancestor.parent
 	}
 	if mut parent := c.parent {

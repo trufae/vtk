@@ -102,6 +102,72 @@ fn test_file_context_targets_the_item_under_the_pointer() ! {
 	assert pane.selected.len == 2
 }
 
+fn test_files_arrow_navigation_after_switching_windows() ! {
+	root := util.temp_dir(pattern: 'vtk-files-arrow-')!
+	defer { os.rmdir_all(root) or {} }
+	for name in ['a.txt', 'b.txt'] { os.write_file(os.join_path(root, name), '')! }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	pane := new_files_window(mut app, shared_for(mut app), root)
+	app.redraw()
+	mut input := vtk.Input{}
+	app.dispatch(input.feed('\x1b[B')[0])
+	assert pane.cursor == 1
+	app.dispatch(input.feed('\x1bOA')[0])
+	assert pane.cursor == 0
+
+	// Open a second Files window, switch back with F8, and keep browsing.
+	for event in input.feed('\x0e\x1b[19~\x1b[B') { app.dispatch(event) }
+	assert app.top_window() == ?&vtk.Ctl(pane.win)
+	assert pane.cursor == 1
+}
+
+fn test_files_hjkl_navigation_in_each_view() ! {
+	root := util.temp_dir(pattern: 'vtk-files-hjkl-')!
+	defer { os.rmdir_all(root) or {} }
+	child := os.join_path(root, 'folder')
+	os.mkdir(child)!
+	for i in 0 .. 12 { os.write_file(os.join_path(root, 'file-${i}.txt'), '')! }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	mut pane := new_files_window(mut app, shared_for(mut app), root)
+	mut input := vtk.Input{}
+	for view in [View.list, .columns] {
+		set_view(mut pane, view)
+		app.redraw()
+		app.dispatch(input.feed('j')[0])
+		assert pane.cursor == 1 && pane.entries[1].path in pane.selected
+		app.dispatch(input.feed('k')[0])
+		assert pane.cursor == 0
+		app.dispatch(input.feed('l')[0])
+		assert pane.path == os.real_path(child)
+		app.dispatch(input.feed('h')[0])
+		assert pane.path == os.real_path(root)
+	}
+	set_view(mut pane, .icons)
+	app.redraw()
+	cols := pane.entry_grid().cols
+	assert cols > 1
+	app.dispatch(input.feed('l')[0])
+	assert pane.cursor == 1
+	app.dispatch(input.feed('j')[0])
+	assert pane.cursor == cols + 1
+	app.dispatch(input.feed('h')[0])
+	assert pane.cursor == cols
+	app.dispatch(input.feed('k')[0])
+	assert pane.cursor == 0
+
+	app.dispatch(vtk.Event{key: `h`, ctrl: true})
+	assert pane.show_hidden
+	app.dispatch(vtk.Event{key: `l`, ctrl: true})
+	mut field := pane.path_field
+	assert field.has_focus()
+	field.set_text('')
+	for event in input.feed('hjkl') { app.dispatch(event) }
+	assert field.text() == 'hjkl'
+}
+
 fn test_location_submits_with_enter_and_go_at_minimum_window_width() ! {
 	root := util.temp_dir(pattern: 'vtk-files-location-')!
 	defer { os.rmdir_all(root) or {} }

@@ -233,6 +233,7 @@ fn (mut app App) dispose_ctl(mut c Ctl) {
 	c.prepare_submenu = none
 	c.prepare_context_menu = none
 	c.selected_node, c.default_button = none, none
+	c.default_focus = none
 	c.popup_owner, c.popup_context = none, none
 	c.changed, c.submit, c.destroy = none, none, none
 	c.keyfn, c.keyboardfn, c.mousefn = none, none, none
@@ -265,6 +266,16 @@ pub fn (mut app App) set_default_button(mut w Ctl, button ?&Ctl) bool {
 	}
 	w.default_button = button
 	app.dirty = true
+	return true
+}
+
+// set_default_focus chooses the control to focus when the window needs a new focus target.
+pub fn (mut app App) set_default_focus(mut w Ctl, control ?&Ctl) bool {
+	if w.kind != .window || w.closed || !same_app(w.app, &app) { return false }
+	if target := control {
+		if !target.focusable || !same_ctl(target.owner_window(), &w) || same_ctl(target, &w) { return false }
+	}
+	w.default_focus = control
 	return true
 }
 
@@ -684,6 +695,12 @@ fn focusable(c &Ctl, mut found []&Ctl) {
 fn (mut app App) focus_first(window ?&Ctl) {
 	w := window or { return }
 	if !app.can_access(w) || !w.visible() || app.blocker(w) != none { return }
+	if target := w.default_focus {
+		if target.focusable && target.visible() {
+			app.set_focus(target)
+			return
+		}
+	}
 	if workspace := w.terminal_workspace {
 		strip := workspace.strip
 		if strip.value >= 0 && strip.value < strip.kids.len {

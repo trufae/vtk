@@ -93,6 +93,27 @@ fn test_default_button_respects_visibility_and_enabled_state() {
 	assert action.data == 1
 }
 
+fn test_default_focus_uses_an_available_child_and_clears_on_detach() {
+	mut app := new_app()
+	defer { app.fini() }
+	mut window := app.window('Window', 30, 8)
+	mut first := entry('', 0)
+	mut preferred := button('Preferred')
+	window.add(mut first)
+	assert !app.set_default_focus(mut window, preferred)
+	window.add(mut preferred)
+	assert app.set_default_focus(mut window, preferred)
+	mut other := app.window('Other', 30, 8)
+	app.raise(mut window)
+	assert preferred.has_focus()
+	app.raise(mut other)
+	preferred.disabled = true
+	app.raise(mut window)
+	assert first.has_focus()
+	preferred.detach()
+	assert window.default_focus == none
+}
+
 fn test_modal_requests_reject_nonwindow_owners_and_dependency_cycles() {
 	mut app := new_app()
 	defer { app.fini() }
