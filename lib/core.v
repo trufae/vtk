@@ -187,6 +187,9 @@ mut:
 	default_focus ?&Ctl
 	popup_owner   ?&Ctl
 	popup_context ?&Ctl
+	popup_anchor_x int
+	popup_anchor_y int
+	popup_bar_widget string
 	menu          ?&Ctl
 	application_id string
 	modal_scope   ?ModalScope

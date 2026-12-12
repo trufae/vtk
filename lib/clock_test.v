@@ -93,6 +93,22 @@ fn test_clock_callback_can_open_a_menu_and_date_picker() {
 	assert app.clipboard_text() == '2024-02-29' && app.windows.len == 1
 }
 
+fn test_clock_menu_follows_the_bar_during_resize() {
+	for bar_top in [false, true] {
+		mut app := new_app()
+		app.bar_top = bar_top
+		app.dispatch(Event{ kind: .mouse, x: app.width - 2, y: app.bar_y(), button: .right, pressed: true })
+		assert app.popups.len == 1
+		p := app.popups[0]
+		app.dispatch(Event{ kind: .resize, width: 120, height: 36 })
+		assert p.x + p.w == 120
+		assert if bar_top { p.y == 1 } else { p.y + p.h == 35 }
+		app.set_bar_widget_enabled(desktop_clock_id, false)
+		app.redraw()
+		assert app.popups.len == 0
+	}
+}
+
 fn test_clock_migrates_visibility_and_saves_format() ! {
 	path := os.join_path(os.temp_dir(), 'vtk-clock-preferences-${os.getpid()}.ini')
 	defer {

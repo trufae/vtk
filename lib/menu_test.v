@@ -352,6 +352,85 @@ fn test_resize_keeps_context_menus_and_submenus_in_bounds() {
 	assert app.popups[0].y + app.popups[0].h <= 6
 }
 
+fn test_file_menu_and_submenu_follow_the_window_during_resize() {
+	mut app := new_app()
+	mut w := app.window('Menus', 32, 10)
+	w.x, w.y = 20, 6
+	mut file := w.add_menu('File')
+	mut recent := file.add_menu('Recent')
+	recent.menu_item('Document', menu_test_launcher_action)
+	app.redraw()
+	app.dispatch(Event{ kind: .mouse, x: file.x, y: file.y, button: .left, pressed: true })
+	app.dispatch(Event{ key: int(Key.right) })
+	assert app.popups.len == 2
+	menu, submenu := app.popups[0], app.popups[1]
+	original := file.rect()
+	app.dispatch(Event{ kind: .resize, width: 120, height: 36 })
+	assert file.x > original.x && file.y > original.y
+	assert menu.x == file.x && menu.y == file.y + 1
+	assert submenu.x == menu.x + menu.w - 1 && submenu.y == menu.y
+	app.redraw()
+	x, y := submenu.x + 2, submenu.y + 1
+	assert app.screen.cells[y * app.width + x].glyph == 'D'
+	app.dispatch(Event{ kind: .mouse, x: x, y: y, button: .left, pressed: true })
+	assert app.clipboard == 'launched' && app.popups.len == 0
+}
+
+fn test_control_menus_follow_their_controls_during_resize() {
+	mut app := new_app()
+	mut w := app.window('Controls', 32, 10)
+	w.x, w.y = 20, 6
+	mut body := box(true)
+	mut dropdown := combo()
+	dropdown.add_item('Choice')
+	mut field := entry('Text', 12)
+	mut menu := context_menu()
+	menu.menu_item('Action', menu_test_launcher_action)
+	field.set_menu(mut menu)
+	body.add(mut dropdown)
+	body.add(mut field)
+	w.add(mut body)
+	app.redraw()
+	app.set_focus(dropdown)
+	app.dispatch(Event{ key: int(Key.down) })
+	app.dispatch(Event{ kind: .resize, width: 120, height: 36 })
+	assert app.popups.len == 1
+	assert app.popups[0].x == dropdown.x && app.popups[0].y == dropdown.y + 1
+	app.close_popups()
+	app.dispatch(Event{ kind: .mouse, x: field.x + 2, y: field.y, button: .right, pressed: true })
+	assert app.popups.len == 1 && popup_source(app.popups[0]) == menu
+	app.dispatch(Event{ kind: .resize, width: 80, height: 24 })
+	assert app.popups[0].x == field.x + 2 && app.popups[0].y == field.y
+}
+
+fn test_dropdown_opens_above_its_title_when_there_is_room_only_above() {
+	mut app := new_app()
+	mut w := app.window('Menus', 32, 4)
+	w.y = 14
+	mut file := w.add_menu('File')
+	for i in 0 .. 5 { file.menu_item('Action ${i}', menu_test_launcher_action) }
+	app.redraw()
+	app.dispatch(Event{ kind: .mouse, x: file.x, y: file.y, button: .left, pressed: true })
+	p := app.popups[0]
+	assert p.y == file.y + 1
+	app.dispatch(Event{ kind: .resize, width: 80, height: 20 })
+	assert p.x == file.x && p.y + p.h == file.y
+	app.dispatch(Event{ kind: .resize, width: 80, height: 24 })
+	assert p.x == file.x && p.y == file.y + 1
+}
+
+fn test_resize_restores_a_standalone_menu_to_its_opening_cell() {
+	mut app := new_app()
+	mut menu := context_menu()
+	menu.menu_item('Action', menu_test_launcher_action)
+	app.open_menu(menu, 30, 12)
+	p := app.popups[0]
+	app.dispatch(Event{ kind: .resize, width: 20, height: 8 })
+	assert p.x + p.w == 20 && p.y + p.h == 7
+	app.dispatch(Event{ kind: .resize, width: 80, height: 24 })
+	assert p.x == 30 && p.y == 12
+}
+
 fn test_top_app_menu_opens_downward_and_survives_resizing() {
 	mut app := new_app()
 	app.bar_top = true

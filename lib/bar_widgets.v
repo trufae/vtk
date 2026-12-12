@@ -129,6 +129,7 @@ fn (mut app App) invalidate_bar_widgets() {
 		if app.bar_offset > 0 {
 			app.bar_offset = clamp(app.bar_offset, 0, app.bar_scroll_limit(app.bar_buttons_rect()))
 		}
+		if app.popup_at_bar { app.dirty = true }
 		app.invalidate_area(Rect{0, app.bar_y(), app.width, 1})
 	}
 }
@@ -190,14 +191,26 @@ fn (mut app App) draw_bar_widgets(hover bool) {
 	}
 }
 
-fn (mut app App) bar_widget_mouse(e Event) bool {
+fn (app &App) bar_widget_at(x int, y int) ?BarWidgetSlot {
 	mut slots := app.bar_widget_slots()
 	for {
-		slot := slots.next() or { return false }
-		if !slot.rect.contains(e.x, e.y) { continue }
-		if click := app.bar_widgets[slot.index].options.on_click {
-			click(e, mut app)
-		}
-		return true
+		slot := slots.next() or { return none }
+		if slot.rect.contains(x, y) { return slot }
 	}
+}
+
+fn (app &App) bar_widget_rect(id string) ?Rect {
+	mut slots := app.bar_widget_slots()
+	for {
+		slot := slots.next() or { return none }
+		if app.bar_widgets[slot.index].id == id { return slot.rect }
+	}
+}
+
+fn (mut app App) bar_widget_mouse(e Event) bool {
+	slot := app.bar_widget_at(e.x, e.y) or { return false }
+	if click := app.bar_widgets[slot.index].options.on_click {
+		click(e, mut app)
+	}
+	return true
 }

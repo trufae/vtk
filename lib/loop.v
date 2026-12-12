@@ -185,6 +185,7 @@ pub fn (mut app App) layout() {
 		w.measure()
 		w.layout(w.rect())
 	}
+	if app.popups.len > 0 { app.layout_popups() }
 	app.dirty = true
 }
 
@@ -205,7 +206,6 @@ fn (mut app App) repaint() {
 		app.layout()
 		app.dirty = false
 		app.layout_notices()
-		app.layout_popups()
 		app.update_hover()
 		app.paint_band(size)
 	} else {
@@ -304,7 +304,7 @@ pub fn (mut app App) dispatch(e Event) {
 		app.scroll_drag = none
 		app.resize_windows(old_area)
 		app.screen.resize(app.width, app.height)
-		app.layout_popups()
+		if app.popups.len > 0 { app.layout() }
 		if app.manage_mode == .pointer { app.virtual_mouse(.none, false, true, 0, 0) }
 		app.sync_mouse_pointer()
 		app.dirty = true
