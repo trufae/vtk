@@ -148,5 +148,12 @@ fn (mut app App) window_geometry_changed(mut w Ctl, old Rect) {
 	shadow := int(app.window_shadow)
 	app.invalidate_area(Rect{old.x, old.y, old.w + 2 * shadow, old.h + shadow})
 	app.invalidate_area(Rect{w.x, w.y, w.w + 2 * shadow, w.h + shadow})
+	if app.popups.len > 0 {
+		popup := app.popups[0]
+		if w.contains_ctl(popup.popup_owner) || w.contains_ctl(popup.popup_context) {
+			app.layout_popups()
+			app.dirty = true
+		}
+	}
 	app.update_hover()
 }

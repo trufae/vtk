@@ -376,6 +376,24 @@ fn test_file_menu_and_submenu_follow_the_window_during_resize() {
 	assert app.clipboard == 'launched' && app.popups.len == 0
 }
 
+fn test_open_menu_repaints_when_its_window_moves() {
+	mut app := new_app()
+	mut w := app.window('Menus', 24, 4)
+	mut file := w.add_menu('File')
+	for i in 0 .. 5 { file.menu_item('Action ${i}', menu_test_launcher_action) }
+	app.redraw()
+	app.dispatch(Event{ kind: .mouse, x: file.x, y: file.y, button: .left, pressed: true })
+	app.step(0)
+	p := app.popups[0]
+	old_x, old_y := p.x, p.y + p.h - 1
+	assert old_y >= w.y + w.h && app.screen.cells[old_y * app.width + old_x].glyph == '└'
+	app.move(mut w, 20, 10)
+	assert p.x == file.x && p.y == file.y + 1
+	app.step(0)
+	assert app.screen.cells[old_y * app.width + old_x].glyph == '▒'
+	assert app.screen.cells[p.y * app.width + p.x].glyph == '┌'
+}
+
 fn test_control_menus_follow_their_controls_during_resize() {
 	mut app := new_app()
 	mut w := app.window('Controls', 32, 10)
