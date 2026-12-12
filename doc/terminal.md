@@ -271,12 +271,13 @@ mouse reporting enabled receive wheel reports directly. [Wheel settings](applica
 Use `app.terminal_window()` for a window with tabs and split panes. Each pane
 has an independent shell and scrollback. A single tab fills the client area.
 With two or more tabs, click a tab to switch to it or drag it to reorder it.
-Drag a split divider to resize its panes. Choose **View → Hide Bottom Border**
-to give the terminal one more row in windowed mode. **View → Show Bottom
-Border** restores the border. **View → Hide Scrollbar** frees the bar's column
-in every pane of the window, and **View → Show Scrollbar** brings it back.
-**Help → About** shows the Terminal and VTK versions. The terminal window
-supports these shortcuts.
+Drag a split divider to resize its panes. Ctrl-W is passed to the shell like
+any other control key. Choose **View → Hide Bottom Border** to give the
+terminal one more row in windowed mode. **View → Show Bottom Border** restores
+the border. **View → Hide Scrollbar** frees the bar's column in every pane of
+the window, and **View → Show Scrollbar** brings it back. **Help → About**
+shows the Terminal and VTK versions. The terminal window supports these
+shortcuts.
 
 | Shortcut | Action |
 |---|---|
@@ -285,7 +286,7 @@ supports these shortcuts.
 | Ctrl-PgUp / Ctrl-PgDn | Previous / next tab |
 | Alt-V / Alt-H | Split side by side / stack panes |
 | Alt-Left / Alt-Right | Previous / next pane |
-| Ctrl-W | Close the focused pane |
+| Ctrl-Q | Close the focused pane |
 | Alt-W | Close the current tab |
 | F10 | Open the menu bar |
 | F11 | Toggle fullscreen |

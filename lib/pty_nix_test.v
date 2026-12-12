@@ -341,6 +341,7 @@ fn test_terminal_tabs_and_bottom_border_release_rows_for_the_shell() ! {
 		app.dispatch(Event{key: int(Key.right)})
 		app.redraw()
 		assert app.snapshot().contains(if hide { 'Hide Bottom Border' } else { 'Show Bottom Border' })
+		app.dispatch(Event{key: int(Key.down)})
 		app.dispatch(Event{key: int(Key.enter)})
 		assert same_ctl(app.focused_ctl(), first)
 		assert first.h == body.h + int(hide) && term.rows == first.h
@@ -408,9 +409,12 @@ fn test_terminal_window_menu_and_shortcuts_manage_independent_sessions() ! {
 	app.dispatch(Event{key: `d`, ctrl: true})
 	wait_for_terminal_exit(mut app, split_pane)
 	assert same_ctl(third.parent, outer) && same_ctl(app.focused_ctl(), third)
-	app.dispatch(Event{key: `w`, ctrl: true})
+	app.dispatch(Event{key: `q`, ctrl: true})
 	assert (third.term or { panic('expected terminal state') }).has_exited()
 	assert same_ctl(app.focused_ctl(), second)
+	// Ctrl-W reaches the shell instead of closing the pane or opening the window menu.
+	app.dispatch(Event{key: `w`, ctrl: true})
+	assert same_ctl(app.focused_ctl(), second) && app.popups.len == 0 && !w.closed
 
 	app.dispatch(Event{key: `n`, ctrl: true})
 	new_window := app.top_window() or { panic('expected a second window') }

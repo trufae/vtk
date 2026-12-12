@@ -92,10 +92,11 @@ off and releases a held button when you leave the mode.
 
 Ctrl+1 through Ctrl+9 select tabs in their current order. The shortcut uses
 the tab strip containing focus, or the first visible strip in the active window.
-F10 opens the window menubar. Ctrl-W closes the focused pane in a
-[terminal window](terminal.md#embedded-terminals). In other windows, it opens
-the active window's hamburger menu. Use the arrow keys and Enter to choose Move, Resize, or
-another window action.
+F10 opens the window menubar. Ctrl-W goes to the focused terminal as shell
+input; in other windows it opens the active window's hamburger menu. Use the
+arrow keys and Enter to choose Move, Resize, or another window action. Ctrl-Q
+closes the focused pane in a [terminal window](terminal.md#embedded-terminals),
+and the window when it is the last pane.
 Ctrl-S opens Start when the active app leaves it available. Apps can use
 Ctrl-S for Save, and a focused terminal receives it as shell input.
 Ctrl+Esc toggles Start on the desktop and opens it over a fullscreen window.

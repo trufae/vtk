@@ -370,7 +370,8 @@ pub fn (mut app App) dispatch(e Event) {
 			if app.terminal_window_key(mut w, e) { return }
 		}
 	}
-	if ctrl_only && key == `w` {
+	// Ctrl-W belongs to a focused terminal; elsewhere it opens the window menu.
+	if ctrl_only && key == `w` && !(app.focus != none && app.focus.kind == .terminal) {
 		if mut w := window {
 			app.window_menu(mut w, w.x + 1, w.y + 1)
 			return

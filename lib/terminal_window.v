@@ -65,7 +65,7 @@ pub fn (mut app App) terminal_window(options TerminalOptions) !&Ctl {
 	panes.menu_separator()
 	panes.terminal_menu_item('Previous Pane', .previous_pane, shortcut: 'Alt+Left')
 	panes.terminal_menu_item('Next Pane', .next_pane, shortcut: 'Alt+Right')
-	panes.terminal_menu_item('Close Pane', .close_pane, shortcut: 'Ctrl+W')
+	panes.terminal_menu_item('Close Pane', .close_pane, shortcut: 'Ctrl+Q')
 	mut view := w.add_menu('View')
 	view.menu_item('Hide Scrollbar', fn (mut item Ctl, mut _ App) {
 		mut window := item.owner_window() or { return }
@@ -160,7 +160,7 @@ fn (mut app App) terminal_window_key(mut w Ctl, e Event) bool {
 		match lower_key(e.key) {
 			`n` { TerminalAction.new_window }
 			`t` { TerminalAction.new_tab }
-			`w` { TerminalAction.close_pane }
+			`q` { TerminalAction.close_pane }
 			int(Key.page_up) { TerminalAction.previous_tab }
 			int(Key.page_down) { TerminalAction.next_tab }
 			else { return false }
