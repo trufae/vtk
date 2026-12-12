@@ -66,12 +66,18 @@ fn test_menu_title_and_popup_rows_follow_pointer_and_keyboard_selection() {
 	second := title.menu_item('Second', menu_test_launcher_action)
 	app.redraw()
 	title_at := title.y * app.width + title.x
+	title_end := title_at + title.w
 	app.dispatch(Event{kind: .mouse, x: title.x, y: title.y, motion: true})
 	app.step(0)
-	assert title.is_hovered() && app.screen.cells[title_at].bg != app.theme.menu_bg
+	assert title.is_hovered()
+	hover_bg := hover_background(app.theme.menu_bg, app.theme.menu_fg, true)
+	assert app.screen.cells[title_at..title_end].map(it.glyph).join('') == ' File '
+	assert app.screen.cells[title_at..title_end].all(it.bg == hover_bg)
+	assert app.screen.cells[title_at - 1].bg == app.theme.menu_bg
+	assert app.screen.cells[title_end].bg == app.theme.menu_bg
 	app.dispatch(Event{kind: .mouse, x: title.x, y: title.y, button: .left, pressed: true})
 	app.step(0)
-	assert app.screen.cells[title_at].bg == app.theme.sel_bg
+	assert app.screen.cells[title_at..title_end].all(it.bg == app.theme.sel_bg)
 	p := app.popups.last()
 	x, y := p.x + 2, p.y + 1
 	assert app.screen.cells[y * app.width + x].bg == app.theme.sel_bg

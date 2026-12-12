@@ -649,7 +649,7 @@ fn (mut app App) draw_window(mut w Ctl) {
 			fg := if open { t.sel_fg } else if child.disabled { t.dim } else { t.menu_fg }
 			bg := if open { t.sel_bg } else { hover_background(t.menu_bg, fg, child.hovered) }
 			app.screen.fill(child.rect(), ` `, fg, bg)
-			app.screen.text(child.x, child.y, child.caption, fg, bg, 0)
+			app.screen.text(child.x + 1, child.y, child.caption, fg, bg, 0)
 		} else {
 			clip := app.screen.set_clip(w.content_rect())
 			app.draw_ctl(mut child)
