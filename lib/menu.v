@@ -59,6 +59,12 @@ pub fn (mut app App) open_menu(owner &Ctl, x int, y int) {
 			source = owner
 		}
 	}
+	if source == none && owner.kind == .menu && y == app.bar_y() {
+		if slot := app.bar_widget_at(x, y) {
+			app.open_bar_menu(owner, x, y, slot)
+			return
+		}
+	}
 	app.show_menu(owner, x, y, source)
 }
 
@@ -504,16 +510,16 @@ pub fn (mut app App) window_menu(mut w Ctl, x int, y int) {
 	mut menu := context_menu()
 	app.add_window_actions(mut menu, &w)
 	if y == app.bar_y() && app.bar_height() > 0 {
-		app.open_bar_menu(menu, x, y)
+		app.open_bar_menu(menu, x, y, app.bar_widget_at(x, y))
 	} else {
 		app.show_menu(menu, x, y, if w.visible() { ?&Ctl(w) } else { none })
 	}
 }
 
-fn (mut app App) open_bar_menu(menu &Ctl, x int, y int) {
+fn (mut app App) open_bar_menu(menu &Ctl, x int, y int, widget ?BarWidgetSlot) {
 	app.show_menu(menu, x, y, none)
 	if app.popups.len == 0 { return }
-	if slot := app.bar_widget_at(x, y) {
+	if slot := widget {
 		mut popup := app.popups[0]
 		popup.popup_bar_widget = app.bar_widgets[slot.index].id
 		popup.popup_anchor_x -= slot.rect.x

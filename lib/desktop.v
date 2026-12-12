@@ -346,7 +346,7 @@ fn (mut app App) desktop_button_menu(desktop_id int, x int, y int) {
 		})
 		move.disabled = desktop_id == app.active_desktop || w.is_modal()
 	}
-	app.open_bar_menu(menu, x, y)
+	app.open_bar_menu(menu, x, y, none)
 }
 
 pub fn (mut app App) settings_file(path string) { app.settings_path = path }

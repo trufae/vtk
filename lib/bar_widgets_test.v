@@ -37,6 +37,27 @@ fn test_bar_widgets_draw_right_aligned_and_share_hit_geometry() ! {
 	}
 }
 
+fn test_custom_bar_menu_follows_the_widget_on_resize() ! {
+	for bar_top in [false, true] {
+		mut app := new_app()
+		app.bar_top = bar_top
+		app.set_bar_widget_enabled(desktop_clock_id, false)
+		mut menu := context_menu()
+		menu.menu_item('Action', fn (mut _ Ctl, mut app App) { app.clipboard_set('chosen') })
+		app.register_bar_widget('demo.menu', label: 'Demo', text: 'MENU', on_click: fn [menu] (e Event, mut app App) {
+			app.open_menu(menu, e.x, e.y)
+		})!
+		bar_widget_press(mut app, app.width - 2, .right)
+		assert app.popups.len == 1
+		p := app.popups[0]
+		app.dispatch(Event{ kind: .resize, width: 120, height: 36 })
+		assert p.x + p.w == 120
+		assert if bar_top { p.y == 1 } else { p.y + p.h == 35 }
+		app.dispatch(Event{ kind: .mouse, x: p.x + 2, y: p.y + 1, button: .left, pressed: true })
+		assert app.clipboard_text() == 'chosen'
+	}
+}
+
 fn test_bar_widgets_validate_and_clip_without_covering_desktop_controls() ! {
 	mut app := new_app()
 	app.set_bar_widget_enabled(desktop_clock_id, false)

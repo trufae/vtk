@@ -42,7 +42,7 @@ fn desktop_clock_click(e Event, mut app App) {
 	menu.menu_item('Clock format...', fn (mut _ Ctl, mut app App) {
 		clock_format(app.top_window(), mut app)
 	})
-	app.open_bar_menu(menu, e.x, e.y)
+	app.open_menu(menu, e.x, e.y)
 }
 
 fn configure_desktop_clock(owner &Ctl, mut app App) { clock_format(owner, mut app) }
