@@ -1,0 +1,422 @@
+<!-- vtk:background #10283a -->
+# VTK Slides by example
+
+<span style="color: #6de3cd">**An authoring guide for agents**</span>
+
+Open this file as text to copy a working example.
+Use **Ctrl-E** to inspect one slide and **F5** to present.
+
+```columns
+## Write
+- Deck structure
+- Text and color
+- Tables and columns
+---
+## Draw
+- Charts and images
+- Shapes and fills
+- Notes and hidden slides
+```
+
+```slide
+fillrect 0 84 54 9 #167d85 gradient #6de3cd
+fillrect 55 84 29 9 #ef956c
+fillrect 85 84 15 9 #6366a4 dots #eceaff
+```
+
+<!-- vtk:speaker-notes -->
+Authoring guide for agents. The file is UTF-8 Markdown. Run ./build/slides examples/slides/agents.vtkslides from the repository root.
+Copy one slide at a time, keeping its fences and blank lines. The last slide is a hidden starting template. The print shop numbers in this guide are fictional.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #f7f3e9 -->
+# Start with two slides
+
+A separator occupies a line of its own. Copy this whole block.
+
+~~~~text
+# First proof
+
+Check the margins.
+
+<!-- slide -->
+
+# Final print
+
+Send the approved file to the printer.
+~~~~
+
+> A line of three dashes draws a rule on the current slide.
+
+<!-- vtk:speaker-notes -->
+Write exactly one separator between adjacent slides. A leading or trailing separator creates an empty slide. Titles are optional. The first nonempty text outside a fence supplies the slide label.
+The four tildes above make a literal example, so the separator inside it stays on this slide.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Give each line a job
+
+## Use two hashes for a section
+### Use three for a smaller point
+
+**Bold** marks a decision. *Italic* marks a title.
+<u>Underline</u> a deadline. Strike out ~~the old date~~.
+
+---
+
+1. Read the [Slides guide](README.md).
+2. Open `proof_v2.pdf` and check the page count.
+
+> A sample is worth a page of instructions.
+
+<!-- vtk:speaker-notes -->
+One hash centers a title. Two left-align a heading. Three through six also underline it. Put a space after the hashes.
+Use **bold**, __bold__, *italic*, _italic_, ~~strike~~ or the paired tags b, strong, i, em, u and s. Link labels are underlined in the presentation. Keep the actual URL visible too if the audience needs it.
+Use ---, *** or ___ for a horizontal rule outside a columns block.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Color a word or a phrase
+
+```text
+<span style="color: #6de3cd">**Approved**</span>
+<font color="orange">Check the crop</font>
+```
+
+<span style="color: #6de3cd">**Approved**</span>
+<font color="orange">Check the crop</font>
+
+<span style="color: #aff">Cyan ink, <font color="#ffab85">coral ink</font>, then cyan again.</span>
+
+Use **Format → Text color** to write a span for a selection.
+
+<!-- vtk:speaker-notes -->
+The first line of this slide sets the background. Use the exact vtk:background comment before the title. Omit it for the default dark canvas. Slides chooses a contrasting default foreground.
+Use #RGB, #RRGGBB or a named VTK color. Names include black, red, green, yellow, blue, magenta, purple, cyan, white, gray, grey, orange, pink and lime.
+Close each tag on the same source line. Visual wrapping keeps the color. Repeat the tags in each table cell. The renderer accepts a single color declaration, so keep other CSS out of the span.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #f7f3e9 -->
+# Compare two options
+
+```columns
+## Screen proof
+- Inspect the crop
+* Check spelling
++ Confirm page order
+
+**Cost**  10 minutes
+---
+## Paper proof
+- [x] Choose stock
+- [X] Match the ink
+- [ ] Approve the trim
+
+**Cost**  1 sheet
+```
+
+> The next line starts below the taller column.
+
+<!-- vtk:speaker-notes -->
+Use a columns fence and one line containing exactly three dashes with no indentation or trailing spaces. Both sides can contain Markdown blocks. Keep lines short because the gutter reduces the available width.
+The three bullet markers are equivalent. Task boxes accept a space, x or X between the brackets.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Show the exact numbers
+
+**Print shop** · Four weekly runs · Units in sheets
+
+| Week | Plan | Printed | Difference |
+| ---- | ---- | ------- | ---------- |
+| W1 | 100 | 60 | <font color="#ffab85">−40</font> |
+| W2 | 100 | 140 | <font color="#6de3cd">+40</font> |
+| W3 | 120 | 60 | <font color="#ffab85">−60</font> |
+| W4 | 120 | 180 | <font color="#6de3cd">+60</font> |
+| **Total** | **440** | **440** | **0** |
+
+> Week 4 made up the 60-sheet shortfall from Week 3.
+
+<!-- vtk:speaker-notes -->
+Use a header row and a divider with at least three hyphens per cell. Keep a consistent column count and end the table with a blank line. Use short labels because Slides clips wide cells. Split tables with more than 24 data rows.
+The next three slides plot this same table in different ways. Charts use plain numbers rather than inline markup.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Compare weekly runs with columns
+
+Week 4 was the largest run at **180 sheets**.
+
+```chart columns|Sheets per week
+|W1|W2|W3|W4
+Plan|100|100|120|120
+Printed|60|140|60|180
+```
+
+<!-- vtk:speaker-notes -->
+Use chart columns followed by a pipe and an optional title. Start the category row with a pipe. Each later row starts with a series name followed by one number per category. Slides supports up to six series.
+A bare chart fence defaults to columns. Keep charts at the top level to edit them with Insert → Chart → Edit chart data.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Show a shortfall with bars
+
+Negative values extend left of zero. Positive values extend right.
+
+```chart bars|Sheets above or below plan
+W1,-40
+W2,40
+W3,-60
+W4,60
+```
+
+<!-- vtk:speaker-notes -->
+For a single series, skip the header and write one label and value per line. A comma or a pipe separates them. Use the ordinary minus sign in numeric input. Keep commas out of numbers and use a decimal point for fractions.
+The short form names the series Value. Use the full header form to choose a different name.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Trace progress with lines
+
+Both totals reached **440 sheets** by the end of Week 4.
+
+```chart lines|Cumulative sheets
+# Start both curves at zero.
+|Start|W1|W2|W3|W4
+Plan|0|100|200|320|440
+Printed|0|60|200|260|440
+```
+
+<!-- vtk:speaker-notes -->
+Line charts connect values in source order. The totals here are running sums of the weekly runs. Keep corresponding categories in the same position in every series. A chart ignores blank lines and lines beginning with a hash.
+Without a category header, rows with more than two fields get numbered categories. Explicit labels make a deck easier to check.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #f7f3e9 -->
+# Keep source code literal
+
+Use a longer outer fence to show a working chart recipe as text.
+
+````text
+```chart columns|Proofs
+|Mon|Tue|Wed
+Paper|2|3|5
+Digital|6|4|8
+```
+````
+
+Write \*stars\* literally with backslashes.
+Use double backticks for ``a single ` inside code``.
+
+<!-- vtk:speaker-notes -->
+Fences open with at least three backticks or tildes. Close with the same character and at least the opening length on an otherwise empty line. Use text or a language name for ordinary literal code. Reserve slide, shape, shapes, vtk, chart and columns for active content.
+Close every fence before a real slide boundary. Slides may encode a body or notes containing ambiguous control lines as vtk:escaped-text when saving. Let Slides manage that encoding.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Place an image in the text
+
+`![VTK Desktop](../../vtk.jpg)`
+
+![VTK Desktop](../../vtk.jpg)
+
+<!-- vtk:speaker-notes -->
+Put the image on its own line. The caption appears beneath the picture in the audience view. Use a local PNG or JPEG. Relative paths start at the deck directory. This example reuses vtk.jpg at the repository root.
+When moving this deck, copy the asset and adjust both image paths. A missing file shows a framed caption. Use an empty caption to omit the label.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Give an image its own space
+
+## Desktop preview
+
+Keep the description
+on the left.
+
+The picture starts at
+**52%** across and
+**21%** down.
+
+It gets **46%** of the
+width and **70%** of
+the height.
+
+```slide
+image 52 21 46 70 ![VTK Desktop](../../vtk.jpg)
+```
+
+<!-- vtk:speaker-notes -->
+Inside a slide fence, use image x y width height followed by a Markdown image. Supply percentages as numbers without percent signs. The picture fits inside its bounds. Leave room for it in the surrounding text.
+Positioned images and shapes are editable in Slide view. Drag to move, use the diamond to resize and press Ctrl-Z to undo.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Draw with coordinates
+
+`rect x y width height color`
+`line x1 y1 x2 y2 color`
+`circle centerX centerY radius color`
+
+Start at the upper left. Write one command per object.
+
+```slide
+# Connect two outlined boxes through a circular checkpoint.
+rect 4 54 24 30 #6de3cd
+line 28 68 46 68 #ffab85
+line 54 68 72 68 #ffab85
+circle 50 68 8 #ffab85
+square 72 54 24 30 #6de3cd
+```
+
+<!-- vtk:speaker-notes -->
+Use the inner slide area as a 100 by 100 grid. X and width scale with columns. Y and height scale with rows. A circle uses a center and a radius measured against the smaller of the width and twice the height. The square command is an alias for rect and takes both width and height.
+A missing color uses the slide accent. The slide fence also accepts the aliases shape, shapes and vtk. Lines beginning with a hash inside the fence are comments. Use lowercase command names and one object per line.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Paint a shape
+
+`fillrect x y width height firstColor pattern secondColor`
+
+From left to right, the samples use **solid**, **gradient**,
+**checker** and **dots**. The last two use `fillellipse`.
+
+```slide
+fillrect 1 50 21 33 #ef956c
+fillrect 26 50 21 33 #29468a gradient #6de3cd
+fillellipse 51 50 21 33 #176059 checker #6de3cd
+fillellipse 76 50 21 33 #583557 dots #ffc7a6
+rect 25 46 23 41 #d9e8ef
+```
+
+<!-- vtk:speaker-notes -->
+Solid is the default when you omit the pattern and second color. A gradient runs from top to bottom. Checker alternates the colors. Dots uses the second color for the marks.
+Filled ellipses use a bounding box like rectangles. Later commands paint over earlier ones. Draw a frame last to keep its edge visible. Shapes occupy fixed coordinates and do not push subsequent text down.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Nest a block inside a column
+
+````columns
+## Work queue
+
+We printed **six** proofs.
+Four are ready to ship.
+
+- [x] Check the stock
+- [ ] Review two proofs
+---
+```chart bars|Proofs
+Ready,4
+Review,2
+```
+````
+
+<!-- vtk:speaker-notes -->
+Use four backticks for the outer columns block and three for the inner chart. The first bare line of three dashes separates the columns. The nested chart uses the width of its column. Edit nested blocks in source.
+This same technique works with a code example or a drawing. Keep selectable objects at the top level when you need drag handles.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Keep notes with the slide
+
+The presenter sees the note. The audience sees the slide.
+
+```text
+<!-- vtk:speaker-notes -->
+Ask which proof the team would send to print.
+<!-- /vtk:speaker-notes -->
+```
+
+Press **Ctrl-Shift-N** to edit notes.
+Press **Ctrl-F5** to open presenter view.
+
+> Open Notes to compare this example with the real note.
+
+<!-- vtk:speaker-notes -->
+Ask which proof the team would send to print.
+Put the real note after the slide body and before the next separator. Use the exact opening and closing lines. Notes are plain text. The closing marker on its own line ends a note, even inside a code sample.
+Notes stay in the source file and are omitted from the audience presentation and HTML export.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:background #10283a -->
+# Check the finished deck
+
+- [ ] Preview at the smallest terminal size you expect.
+- [ ] Confirm the numbers, image paths and text contrast.
+- [ ] Check the slide order and notes in presenter view.
+- [ ] Export HTML and inspect the audience copy.
+
+## One more slide is hidden
+
+Find **Copy this starter** in the filmstrip. Duplicate it,
+choose **Slide → Show slide** and replace its content.
+
+```slide
+fillrect 0 86 54 7 #167d85 gradient #6de3cd
+fillrect 55 86 29 7 #ef956c
+fillrect 85 86 15 7 #6366a4 dots #eceaff
+```
+
+<!-- vtk:speaker-notes -->
+Use File → Export HTML to create a self-contained audience copy. The export renders at 128 columns by 36 rows. Verify that long lines fit and that the hidden starter is absent.
+Transitions are an application setting. Choose none, slide or fade in File → Settings. There is no transition directive in the deck.
+<!-- /vtk:speaker-notes -->
+
+<!-- slide -->
+
+<!-- vtk:hidden-slide -->
+
+<!-- vtk:background #10283a -->
+# Copy this starter
+
+<span style="color: #6de3cd">**The key finding goes here.**</span>
+
+```columns
+## Evidence
+- Add one measurement
+- Name the comparison
+---
+## Next step
+- Name the owner
+- Give a date
+```
+
+> End with the decision you need.
+
+<!-- vtk:speaker-notes -->
+This slide is deliberately hidden. To reuse it in a new file, copy from the background comment through the closing notes marker. Leave out the hidden marker. When appending to an existing deck, insert one slide separator first.
+Hidden slides remain in the editable deck and filmstrip. They are skipped during presentation and HTML export.
+<!-- /vtk:speaker-notes -->

@@ -1,5 +1,22 @@
 # Slides showcase
 
+## Write a deck
+
+[VTK Slides by example](agents.vtkslides) is a working format guide for agents
+and authors. Read the file as plain Markdown to copy the examples. Open it in
+Slides to see the result. The speaker notes explain the syntax and the last
+slide is a hidden template you can reuse.
+
+```sh
+make build/slides
+./build/slides examples/slides/agents.vtkslides
+```
+
+Both `.vtkslides` and `.md` use the same format. When copying the deck to a
+different directory, update the relative paths to `../../vtk.jpg`.
+
+## Explore a sample presentation
+
 Open [Coastal Field Station](showcase.md) in VTK Slides.
 
 ```sh
