@@ -591,6 +591,36 @@ fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	assert deck.current == deck.slides.len - 1
 }
 
+fn test_slide_table_aligns_styled_headers_and_wide_cells() {
+	body := '| **No.** | **Task** | Status |\n| --- | --- | --- |\n| 1 | **Ship 界** | `Ready` |\n| 2 | Café and 👩‍💻 | *Next* |'
+	mut cache := ImageCache{}
+	for width in [20, 54] {
+		mut screen := vtk.Screen{}
+		screen.resize(width, 5)
+		used := render_slide_body(mut screen, vtk.Rect{0, 0, width, 5}, body,
+			SlidePaint{cache: &cache}, vtk.white, vtk.black)
+		assert used == 4
+		cells := screen.cell_snapshot()
+		mut divider_columns := []int{}
+		for x in 0 .. width {
+			if cells[width + x].glyph == '┼' { divider_columns << x }
+		}
+		assert divider_columns.len == 4
+		for y in [0, 2, 3] {
+			mut border_columns := []int{}
+			for x in 0 .. width {
+				if cells[y * width + x].glyph == '│' { border_columns << x }
+			}
+			assert border_columns == divider_columns
+		}
+		if width == 54 {
+			assert cells.any(it.glyph == '界' && it.attr & vtk.bold != 0)
+			assert cells.any(it.glyph == 'é')
+			assert cells.any(it.glyph == '👩‍💻')
+		}
+	}
+}
+
 fn test_slide_colors_survive_wrapping_and_preserve_literal_code() {
 	mut screen := vtk.Screen{}
 	screen.resize(12, 6)

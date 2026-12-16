@@ -393,9 +393,11 @@ fn table_separator(line string) bool {
 	return true
 }
 
-fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, bg int, fg int, preview bool) int {
+fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, bg int, fg int) int {
 	header := table_cells(lines[first])
-	mut rows := [][]string{}
+	columns := header.len
+	if columns == 0 { return 0 }
+	mut rows := [header]
 	mut at := first + 2
 	for at < lines.len {
 		line := lines[at]
@@ -408,18 +410,11 @@ fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, b
 		}
 		rows << cells
 		at++
-		if rows.len >= 24 {
+		if rows.len == 25 {
 			break
 		}
 	}
-	columns := header.len
-	if columns == 0 {
-		return 0
-	}
 	mut widths := []int{len: columns, init: 1}
-	for c, cell in header {
-		widths[c] = math.max(widths[c], vtk.text_width(vtk.markdown_plain(cell)))
-	}
 	for row in rows {
 		for c in 0 .. math.min(columns, row.len) {
 			widths[c] = math.max(widths[c], vtk.text_width(vtk.markdown_plain(row[c])))
@@ -435,45 +430,28 @@ fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, b
 			widths[c] = math.max(1, widths[c] * available / total)
 		}
 	}
+	bottom := area.y + area.h
+	border := slide_dim()
 	mut y := area.y
-	mut x := area.x
-	for c, cell in header {
-		if c == 0 {
-			screen.put(x, y, `│`, slide_dim(), bg, 0)
+	for row_index, row in rows {
+		if y >= bottom { break }
+		header_row := row_index == 0
+		divider := header_row && y + 1 < bottom
+		attr := if header_row { vtk.bold } else { 0 }
+		mut x := area.x
+		for c, width in widths {
+			screen.put(x, y, `│`, border, bg, 0)
+			cell := row[c] or { '' }
+			screen.markdown_text(vtk.Rect{x + 1, y, width, 1}, cell, fg, bg, attr)
+			if divider {
+				screen.put(x, y + 1, `┼`, border, bg, 0)
+				screen.fill(vtk.Rect{x + 1, y + 1, width, 1}, `─`, border, bg)
+			}
+			x += width + 1
 		}
-		x++
-		screen.markdown_text(vtk.Rect{x, y, widths[c], 1}, cell, fg, bg, vtk.bold)
-		x += widths[c]
-		screen.put(x, y, `│`, slide_dim(), bg, 0)
-		x++
-	}
-	y++
-	x = area.x
-	for c in 0 .. columns {
-		screen.put(x, y, `┼`, slide_dim(), bg, 0)
-		x++
-		screen.fill(vtk.Rect{x, y, widths[c], 1}, `─`, slide_dim(), bg)
-		x += widths[c]
-	}
-	screen.put(x, y, `┼`, slide_dim(), bg, 0)
-	y++
-	for row in rows {
-		if y >= area.y + area.h {
-			break
-		}
-		x = area.x
-		for c in 0 .. columns {
-			screen.put(x, y, `│`, slide_dim(), bg, 0)
-			x++
-			cell := if c < row.len { row[c] } else { '' }
-			screen.markdown_text(vtk.Rect{x, y, widths[c], 1}, cell, fg, bg, 0)
-			x += widths[c]
-		}
-		screen.put(x, y, `│`, slide_dim(), bg, 0)
-		y++
-	}
-	if preview {
-		return math.min(lines.len, at) - first
+		screen.put(x, y, `│`, border, bg, 0)
+		if divider { screen.put(x, y + 1, `┼`, border, bg, 0) }
+		y += if divider { 2 } else { 1 }
 	}
 	return at - first
 }
@@ -652,7 +630,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 		}
 		if i + 1 < lines.len && line.contains('|') && table_separator(lines[i + 1]) {
 			consumed := draw_table(mut screen, vtk.Rect{area.x, y, area.w, bottom - y}, lines,
-				i, bg, fg, options.preview)
+				i, bg, fg)
 			if consumed > 0 {
 				y += math.min(consumed, bottom - y)
 				i += math.max(1, consumed)
