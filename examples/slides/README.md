@@ -35,6 +35,7 @@ make build/slides
 - Choose **Slide → Hide slide** to skip the selected slide in presentations and HTML exports. Hidden slides stay editable in the filmstrip. Choose **Slide → Show slide** to include the slide again.
 - While the deck editor is active, Slides checks for changes to its Markdown file on disk and asks whether to reload. **Keep editing** preserves your current edits.
 - Press **F5** for the audience view or **Ctrl-F5** for presenter view. Use **P** to switch views, **B** to blank the screen, and **Esc** to exit.
+- Choose **File → Settings → Cube** to rotate between slides in audience view. Press **→** to turn to the next face and **←** to turn back.
 - Choose **File → Export HTML** to share a single file with keyboard navigation and a landscape print layout.
 
 ## Format slide titles

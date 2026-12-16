@@ -392,7 +392,7 @@ fillrect 85 86 15 7 #6366a4 dots #eceaff
 
 <!-- vtk:speaker-notes -->
 Use File → Export HTML to create a self-contained audience copy. The export renders at 128 columns by 36 rows. Verify that long lines fit and that the hidden starter is absent.
-Transitions are an application setting. Choose none, slide or fade in File → Settings. There is no transition directive in the deck.
+Transitions are an application setting. Choose No transition, Slide, Fade out → in or Cube in File → Settings. There is no transition directive in the deck.
 <!-- /vtk:speaker-notes -->
 
 <!-- slide -->

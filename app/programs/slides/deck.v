@@ -63,6 +63,7 @@ mut:
 	transition_to       int
 	transition_step     int
 	transition_hook     int
+	cube_faces          CubeFaces
 	drag_id             int = -1
 	drag_from           int = -1
 	drag_to             int = -1

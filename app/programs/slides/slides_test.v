@@ -27,11 +27,13 @@ fn test_transition_preferences() {
 	assert parse_prefs('transition = 0') == SlideTransition.none
 	assert parse_prefs('# Slides preferences\n\ntransition = 1') == SlideTransition.slide
 	assert parse_prefs('transition = 2') == SlideTransition.fade
+	assert parse_prefs('transition = 3') == SlideTransition.cube
 	assert parse_prefs('transition = 1\ntransition = 2') == SlideTransition.slide
-	for value in ['', '3', '-1', '99', '2fade', '4294967298'] {
+	for value in ['', '4', '-1', '99', '2fade', '4294967298'] {
 		assert parse_prefs('transition = ${value}') == SlideTransition.none
 	}
 	assert transition_label(.slide) == 'Slide'
+	assert transition_label(.cube) == 'Cube'
 }
 
 fn slides_test_launcher(mut app vtk.App) {
@@ -65,7 +67,7 @@ fn test_transition_render() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
 	window := app.window('Slides', 40, 12)
-	for transition in [SlideTransition.slide, .fade] {
+	for transition in [SlideTransition.slide, .fade, .cube] {
 		for step in [0, 4, 8, 12, 15] {
 			mut deck := new_deck_state(window)
 			deck.slides = [Slide{
@@ -89,6 +91,63 @@ fn test_transition_render() {
 			}
 		}
 	}
+}
+
+fn test_cube_turn_projects_both_faces_and_reverses() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := new_deck_state(app.window('Slides', 40, 12))
+	deck.slides = [
+		Slide{body: '<!-- vtk:background #cc0000 -->\n**AAAAAAAAAAAA**\n界界界界界界界界界界界界'},
+		Slide{body: '<!-- vtk:background #0000cc -->\n**BBBBBBBBBBBB**'},
+	]
+	deck.transition = .cube
+	deck.start_transition(1, mut app)
+	mut screen := vtk.Screen{}
+	screen.resize(72, 22)
+	area := vtk.Rect{4, 2, 64, 18}
+	deck.transition_step = transition_frames / 4
+	deck.draw_transition(mut screen, area)
+	quarter := screen.cell_snapshot()
+	center := 11 * 72 + 36
+	assert vtk.color_as_rgb(quarter[center].bg) >> 16 > 128
+	assert quarter.any(it.glyph == '界')
+	for i, cell in quarter {
+		if cell.glyph == '界' {
+			assert i % 72 < 71 && quarter[i + 1].continuation
+		}
+		if cell.continuation {
+			assert i % 72 > 0 && quarter[i - 1].glyph == '界'
+		}
+	}
+
+	deck.transition_step = transition_frames / 2
+	deck.draw_transition(mut screen, area)
+	cells := screen.cell_snapshot()
+	left, right := cells[center - 1].bg, cells[center].bg
+	assert vtk.color_as_rgb(left) >> 16 > 128
+	assert vtk.color_as_rgb(right) & 255 > 128
+	assert cells.any(it.glyph == 'A' && it.attr & vtk.bold != 0)
+	assert cells.any(it.glyph == 'B' && it.attr & vtk.bold != 0)
+	// Both faces meet at full height and taper toward the outer edges.
+	for row in [2, 19] {
+		assert cells[row * 72 + 35].bg == left && cells[row * 72 + 36].bg == right
+		assert cells[row * 72 + 12].bg == slide_background()
+		assert cells[row * 72 + 59].bg == slide_background()
+	}
+	assert cells[center - 24].bg == left && cells[center + 23].bg == right
+	deck.finish_transition(mut app)
+	deck.start_transition(0, mut app)
+	deck.transition_step = 3 * transition_frames / 4
+	deck.draw_transition(mut screen, area)
+	assert screen.cell_snapshot() == quarter
+
+	screen.resize(33, 9)
+	deck.draw_transition(mut screen, vtk.Rect{0, 0, 33, 9})
+	resized := screen.snapshot()
+	assert resized.contains('A') && resized.contains('B')
+	deck.finish_transition(mut app)
+	assert deck.presentation_index == 0
 }
 
 fn test_parse_shapes_with_colors() {

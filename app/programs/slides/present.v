@@ -12,10 +12,11 @@ enum SlideTransition {
 	none
 	slide
 	fade
+	cube
 }
 
 fn transition_names() []string {
-	return ['No transition', 'Slide', 'Fade out → in']
+	return ['No transition', 'Slide', 'Fade out → in', 'Cube']
 }
 
 fn transition_label(transition SlideTransition) string {
@@ -95,8 +96,12 @@ fn (deck &Deck) presentation_paint(index int) SlidePaint {
 	}
 }
 
+fn (deck &Deck) draw_presentation_slide(mut screen vtk.Screen, area vtk.Rect, index int) {
+	draw_slide(mut screen, area, deck.slides[index].body, deck.presentation_paint(index))
+}
+
 fn paint_presentation(mut c vtk.Ctl, mut screen vtk.Screen) {
-	deck := c.context[Deck]() or { return }
+	mut deck := c.context[Deck]() or { return }
 	if deck.presentation_blank {
 		screen.fill(c.rect(), ` `, vtk.white, vtk.black)
 		return
@@ -116,8 +121,7 @@ fn paint_presentation(mut c vtk.Ctl, mut screen vtk.Screen) {
 	if deck.presentation_index < 0 || deck.presentation_index >= deck.slides.len {
 		return
 	}
-	draw_slide(mut screen, area, deck.slides[deck.presentation_index].body,
-		deck.presentation_paint(deck.presentation_index))
+	deck.draw_presentation_slide(mut screen, area, deck.presentation_index)
 }
 
 fn fade_mask(mut screen vtk.Screen, area vtk.Rect, coverage f64, bg int) {
@@ -135,7 +139,7 @@ fn fade_mask(mut screen vtk.Screen, area vtk.Rect, coverage f64, bg int) {
 	}
 }
 
-fn (deck &Deck) draw_transition(mut screen vtk.Screen, area vtk.Rect) {
+fn (mut deck Deck) draw_transition(mut screen vtk.Screen, area vtk.Rect) {
 	if deck.transition_from < 0 || deck.transition_from >= deck.slides.len
 		|| deck.transition_to < 0 || deck.transition_to >= deck.slides.len {
 		return
@@ -143,8 +147,6 @@ fn (deck &Deck) draw_transition(mut screen vtk.Screen, area vtk.Rect) {
 	bg := slide_background()
 	screen.fill(area, ` `, slide_foreground(), bg)
 	progress := f64(deck.transition_step) / f64(transition_frames)
-	from_paint := deck.presentation_paint(deck.transition_from)
-	to_paint := deck.presentation_paint(deck.transition_to)
 	match deck.transition {
 		.slide {
 			offset := int(f64(area.w) * progress)
@@ -159,20 +161,23 @@ fn (deck &Deck) draw_transition(mut screen vtk.Screen, area vtk.Rect) {
 				from = vtk.Rect{area.x + offset, area.y, area.w, area.h}
 				to = vtk.Rect{area.x - area.w + offset, area.y, area.w, area.h}
 			}
-			draw_slide(mut screen, to, deck.slides[deck.transition_to].body, to_paint)
-			draw_slide(mut screen, from, deck.slides[deck.transition_from].body, from_paint)
+			deck.draw_presentation_slide(mut screen, to, deck.transition_to)
+			deck.draw_presentation_slide(mut screen, from, deck.transition_from)
 		}
 		.fade {
 			if progress < 0.5 {
-				draw_slide(mut screen, area, deck.slides[deck.transition_from].body, from_paint)
+				deck.draw_presentation_slide(mut screen, area, deck.transition_from)
 				fade_mask(mut screen, area, progress * 2, bg)
 			} else {
-				draw_slide(mut screen, area, deck.slides[deck.transition_to].body, to_paint)
+				deck.draw_presentation_slide(mut screen, area, deck.transition_to)
 				fade_mask(mut screen, area, (1 - progress) * 2, bg)
 			}
 		}
+		.cube {
+			deck.draw_cube(mut screen, area, progress)
+		}
 		.none {
-			draw_slide(mut screen, area, deck.slides[deck.transition_to].body, to_paint)
+			deck.draw_presentation_slide(mut screen, area, deck.transition_to)
 		}
 	}
 }
@@ -184,6 +189,7 @@ fn (mut deck Deck) clear_transition(mut app vtk.App) {
 	}
 	deck.transition_active = false
 	deck.transition_step = 0
+	deck.cube_faces = CubeFaces{}
 }
 
 fn (mut deck Deck) start_transition(target int, mut app vtk.App) {
