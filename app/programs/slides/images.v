@@ -149,6 +149,26 @@ fn draw_slide_image(mut screen vtk.Screen, area vtk.Rect, link ImageLink, img &v
 }
 
 fn choose_image_attribute(mut deck Deck, mut app vtk.App, focus_layer bool) {
+	if deck.editor.hidden {
+		edit_selected_image(mut deck, mut app, focus_layer)
+		return
+	}
+	// In either text view, preview the image at the caret on the actual canvas.
+	mode := deck.editor.markdown_mode()
+	text := deck.editor.text()
+	previous := deck.selected_object
+	deck.selected_object = text[..deck.editor.caret_position()].count('\n')
+	deck.set_slide_view(none, mut app)
+	app.redraw()
+	edit_selected_image(mut deck, mut app, focus_layer)
+	if deck.window.is_closed() { return }
+	unchanged := deck.editor.text() == text
+	if unchanged { deck.selected_object = -1 }
+	deck.set_slide_view(mode, mut app)
+	if unchanged { deck.selected_object = previous }
+}
+
+fn edit_selected_image(mut deck Deck, mut app vtk.App, focus_layer bool) {
 	slide := deck.slides[deck.current] or { return }
 	area := slide_interior(workspace_area(deck.canvas), true)
 	object := deck.selected_slide_object(slide.body, area) or {

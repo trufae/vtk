@@ -685,6 +685,36 @@ fn test_markdown_image_selection_controls_rendering_position_and_delete() {
 	assert deck.slides[0].body == body
 }
 
+fn test_image_rendering_from_text_uses_caret_and_restores_editor() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	body := '![First](missing.png)\n![](white.png)'
+	mut deck := open_deck_window(mut app, '', [Slide{body: body}])
+	deck.images.entries[os.join_path(deck.base_dir(), 'white.png')] = vtk.raster_image([u8(255), 255, 255],
+		1, 1, .rgb8) or { panic(err) }
+	for action in [SlideAction.edit_text, .source] {
+		deck.action(action, mut app)
+		mode := deck.editor.markdown_mode()
+		deck.editor.scroll_to_offset(body.len - 3)
+		app.after(0, fn [action] (mut app vtk.App) {
+			mut modes := app.focused_ctl() or { panic('missing image modes') }
+			modes.set_value(image_modes.index(.ascii))
+			app.redraw()
+			assert app.snapshot().contains('####')
+			key := if action == .edit_text { vtk.Key.escape } else { vtk.Key.enter }
+			app.dispatch(vtk.Event{key: int(key)})
+		})
+		deck.action(.image_rendering, mut app)
+		assert deck.editor.has_focus() && deck.editor.markdown_mode() == mode
+		if action == .edit_text {
+			assert deck.editor.text() == body && !deck.dirty
+			assert deck.editor.caret_position() == body.len - 3
+		} else {
+			assert deck.editor.text() == body + ' {mode=ascii}'
+		}
+	}
+}
+
 fn test_markdown_image_in_a_column_can_change_layer_without_editing_examples() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

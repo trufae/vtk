@@ -68,7 +68,9 @@ unsupported characters always use plain text.
 ## Set image options in Markdown
 
 Click an image and choose **Edit text** to jump to its path. **Ctrl-E**
-shows the raw Markdown for the entire slide.
+shows the raw Markdown for the entire slide. In either editor, place the
+caret on an image line and choose **Format → Image rendering** to preview
+changes on the slide. Closing the dialog returns you to the editor.
 
 An image on its own Markdown line follows the surrounding text. Changing
 its rendering mode keeps it there. Dragging, resizing with the diamond
