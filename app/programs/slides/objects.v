@@ -4,6 +4,13 @@ import math
 import strconv
 import vtk
 
+// Images in the text flow depend on wrapping, fonts and the asset's aspect
+// ratio. Record their painted bounds by source line for workspace hit tests.
+struct WorkspaceLayout {
+mut:
+	inline_images map[int]vtk.Rect
+}
+
 struct SlideObject {
 	index    int
 	line     string
@@ -12,6 +19,11 @@ struct SlideObject {
 	handle_y int
 	layer    ImageLayer = .normal
 	is_image bool
+}
+
+struct ObjectEdit {
+	body  string
+	index int
 }
 
 struct ObjectDrag {
@@ -46,9 +58,21 @@ fn slide_shape_lines(lines []string) []int {
 	return indices
 }
 
-fn slide_objects(body string, area vtk.Rect) []SlideObject {
+fn (layout &WorkspaceLayout) objects(body string, area vtk.Rect) []SlideObject {
 	lines := body.split('\n')
 	mut objects := []SlideObject{}
+	for index, bounds in layout.inline_images {
+		line := lines[index] or { continue }
+		if !line.trim_space().starts_with('![') { continue }
+		objects << SlideObject{
+			index:    index
+			line:     line
+			bounds:   bounds
+			handle_x: bounds.x + bounds.w - 1
+			handle_y: bounds.y + bounds.h - 1
+			is_image: true
+		}
+	}
 	for i in slide_shape_lines(lines) {
 		line := lines[i]
 		mut bounds := vtk.Rect{}
@@ -83,6 +107,33 @@ fn slide_objects(body string, area vtk.Rect) []SlideObject {
 		}
 	}
 	return objects
+}
+
+fn (deck &Deck) selected_slide_object(body string, area vtk.Rect) ?SlideObject {
+	for object in deck.workspace.objects(body, area) {
+		if object.index == deck.selected_object { return object }
+	}
+	return none
+}
+
+fn append_object(body string, line string) ObjectEdit {
+	text := body.trim_right('\n')
+	prefix := if text == '' { '' } else { text + '\n\n' }
+	return ObjectEdit{prefix + '```slide\n' + line + '\n```', prefix.count('\n') + 1}
+}
+
+fn (object SlideObject) edit(body string, line string) ObjectEdit {
+	if line == object.line { return ObjectEdit{body, object.index} }
+	if object.line.trim_space().starts_with('![') && line.starts_with('image ') {
+		// Put the positioned image outside any enclosing columns fence.
+		return append_object(replace_object_line(body, object.index, ''), line)
+	}
+	return ObjectEdit{replace_object_line(body, object.index, line), object.index}
+}
+
+fn (mut deck Deck) apply_object_edit(edit ObjectEdit, mut app vtk.App) {
+	deck.replace_slide_body(edit.body, mut app)
+	deck.selected_object = edit.index
 }
 
 fn replace_object_line(body string, index int, line string) string {
@@ -136,6 +187,23 @@ fn transform_object(line string, dx int, dy int, resize bool) string {
 	return fields.join(' ') + if suffix == '' { '' } else { ' ![' + suffix }
 }
 
+fn (object SlideObject) positioned_line(area vtk.Rect) string {
+	if !object.line.trim_space().starts_with('![') { return object.line }
+	// Percentages are rounded down when drawing. Round up for the inverse.
+	r := object.bounds
+	w, h := math.max(1, area.w), math.max(1, area.h)
+	x, y := (100 * (r.x - area.x) + w - 1) / w, (100 * (r.y - area.y) + h - 1) / h
+	width := math.min(100 - x, (100 * r.w + w - 1) / w)
+	height := math.min(100 - y, (100 * r.h + h - 1) / h)
+	return 'image ${x} ${y} ${width} ${height} ${object.line}'
+}
+
+fn (object SlideObject) transform(area vtk.Rect, dx int, dy int, resize bool) string {
+	line := object.positioned_line(area)
+	moved := transform_object(line, dx, dy, resize)
+	return if moved == line { object.line } else { moved }
+}
+
 fn snap_axis(start int, extent int, delta int, targets []int) (int, int) {
 	mut best := 2
 	mut offset, mut guide := 0, -1
@@ -166,7 +234,7 @@ fn (mut drag ObjectDrag) update(e vtk.Event, area vtk.Rect, objects []SlideObjec
 		dx, drag.guide_x = snap_axis(drag.object.bounds.x, drag.object.bounds.w, dx, xs)
 		dy, drag.guide_y = snap_axis(drag.object.bounds.y, drag.object.bounds.h, dy, ys)
 	}
-	drag.line = transform_object(drag.object.line, int(math.round(100.0 * dx / math.max(1, area.w))),
+	drag.line = drag.object.transform(area, int(math.round(100.0 * dx / math.max(1, area.w))),
 		int(math.round(100.0 * dy / math.max(1, area.h))), drag.resize)
 }
 
@@ -178,7 +246,8 @@ fn object_at(objects []SlideObject, area vtk.Rect, x int, y int) ?SlideObject {
 	if !area.contains(x, y) { return none }
 	mut top := -1
 	for i, object in objects {
-		if object.bounds.contains(x, y) && (top < 0 || int(object.layer) >= int(objects[top].layer)) {
+		if object.bounds.contains(x, y) && (top < 0 || int(object.layer) > int(objects[top].layer)
+			|| (object.layer == objects[top].layer && object.index > objects[top].index)) {
 			top = i
 		}
 	}
@@ -194,7 +263,7 @@ fn workspace_context(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	app.set_focus(c)
 	app.invalidate()
 	mut is_image := false
-	if object := object_at(slide_objects(slide.body, area), area, e.x, e.y) {
+	if object := object_at(deck.workspace.objects(slide.body, area), area, e.x, e.y) {
 		deck.selected_object = object.index
 		is_image = object.is_image
 	}
@@ -214,7 +283,7 @@ fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	slide := deck.slides[deck.current] or { return false }
 	area := slide_interior(workspace_area(c), true)
 	if e.pressed && e.button == .left {
-		objects := slide_objects(slide.body, area)
+		objects := deck.workspace.objects(slide.body, area)
 		if e.motion {
 			if mut drag := deck.object_drag {
 				drag.update(e, area, objects)
@@ -239,7 +308,7 @@ fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		drag := deck.object_drag or { return false }
 		deck.object_drag = none
 		if drag.line != drag.object.line {
-			deck.replace_slide_body(replace_object_line(slide.body, drag.object.index, drag.line), mut app)
+			deck.apply_object_edit(drag.object.edit(slide.body, drag.line), mut app)
 		}
 		app.invalidate()
 		return true
@@ -249,22 +318,18 @@ fn workspace_mouse(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 
 fn (mut deck Deck) add_object(line string, mut app vtk.App) {
 	slide := deck.slides[deck.current] or { return }
-	body := slide.body.trim_right('\n')
-	lines := if body == '' { '' } else { body + '\n\n' }
-	deck.replace_slide_body(lines + '```slide\n' + line + '\n```', mut app)
+	deck.apply_object_edit(append_object(slide.body, line), mut app)
 	deck.set_slide_view(none, mut app)
-	deck.selected_object = lines.count('\n') + 1
 }
 
 fn (mut deck Deck) delete_object(mut app vtk.App) bool {
 	if deck.selected_object < 0 { return false }
 	slide := deck.slides[deck.current] or { return false }
 	area := slide_interior(workspace_area(deck.canvas), true)
-	index := deck.selected_object
+	object := deck.selected_slide_object(slide.body, area) or { return false }
 	deck.selected_object = -1
 	deck.object_drag = none
-	if !slide_objects(slide.body, area).any(it.index == index) { return false }
-	deck.replace_slide_body(replace_object_line(slide.body, index, ''), mut app)
+	deck.replace_slide_body(replace_object_line(slide.body, object.index, ''), mut app)
 	return true
 }
 
@@ -287,13 +352,14 @@ fn (mut deck Deck) object_key(e vtk.Event, mut app vtk.App) bool {
 		int(vtk.Key.down) { 0, 3 }
 		else { return false }
 	}
-	line := slide.body.split('\n')[deck.selected_object] or { return false }
-	deck.replace_slide_body(replace_object_line(slide.body, deck.selected_object,
-		transform_object(line, dx, dy, e.shift)), mut app)
+	area := slide_interior(workspace_area(deck.canvas), true)
+	object := deck.selected_slide_object(slide.body, area) or { return false }
+	line := object.transform(area, dx, dy, e.shift)
+	if line != object.line { deck.apply_object_edit(object.edit(slide.body, line), mut app) }
 	return true
 }
 
-fn draw_object_selection(mut screen vtk.Screen, area vtk.Rect, body string, deck &Deck, drag ?ObjectDrag) {
+fn draw_object_selection(mut screen vtk.Screen, area vtk.Rect, edit ObjectEdit, deck &Deck, drag ?ObjectDrag) {
 	clip := screen.set_clip(area)
 	defer { screen.restore_clip(clip) }
 	if active := drag {
@@ -304,8 +370,8 @@ fn draw_object_selection(mut screen vtk.Screen, area vtk.Rect, body string, deck
 			screen.line(area.x, active.guide_y, area.x + area.w - 1, active.guide_y, `┄`, slide_accent(), slide_background())
 		}
 	}
-	for object in slide_objects(body, area) {
-		if object.index == deck.selected_object {
+	for object in deck.workspace.objects(edit.body, area) {
+		if object.index == edit.index {
 			screen.frame(object.bounds, false, slide_warm(), slide_background())
 			screen.put(object.handle_x, object.handle_y, `◆`, slide_warm(), slide_background(), 0)
 			return

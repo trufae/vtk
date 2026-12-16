@@ -27,16 +27,18 @@ mut:
 
 struct SlidePaint {
 mut:
-	preview      bool
-	presentation bool
-	selected     bool
-	drag_target  bool
-	title_font   TitleFont
+	preview         bool
+	presentation    bool
+	selected        bool
+	drag_target     bool
+	title_font      TitleFont
 	auto_fit_titles bool
-	cache        &ImageCache @[required]
-	base_dir     string
-	page         int
-	pages        int
+	cache           &ImageCache @[required]
+	base_dir        string
+	page            int
+	pages           int
+	workspace       ?&WorkspaceLayout
+	first_line      int
 }
 
 fn (deck &Deck) slide_paint() SlidePaint {
@@ -473,19 +475,24 @@ fn fit_slide(area vtk.Rect) vtk.Rect {
 }
 
 fn paint_workspace(mut c vtk.Ctl, mut screen vtk.Screen) {
-	deck := c.context[Deck]() or { return }
+	mut deck := c.context[Deck]() or { return }
 	area := workspace_area(c)
 	screen.fill(c.content_rect(), ` `, slide_dim(), vtk.color_rgb(38, 45, 59))
 	slide := deck.slides[deck.current] or { return }
 	drag := if c.has_mouse_capture() { deck.object_drag } else { none }
-	body := if preview := deck.image_preview {
+	edit := if preview := deck.image_preview {
 		preview
 	} else if active := drag {
-		replace_object_line(slide.body, active.object.index, active.line)
-	} else { slide.body }
-	draw_slide(mut screen, area, body, deck.slide_paint())
-	if deck.selected_object >= 0 && deck.image_preview == none {
-		draw_object_selection(mut screen, slide_interior(area, true), body, deck, drag)
+		active.object.edit(slide.body, active.line)
+	} else { ObjectEdit{slide.body, deck.selected_object} }
+	mut paint := deck.slide_paint()
+	if deck.image_preview == none {
+		deck.workspace.inline_images.clear()
+		paint.workspace = &deck.workspace
+	}
+	draw_slide(mut screen, area, edit.body, paint)
+	if edit.index >= 0 && deck.image_preview == none {
+		draw_object_selection(mut screen, slide_interior(area, true), edit, deck, drag)
 	}
 }
 
@@ -513,6 +520,7 @@ fn draw_slide(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePa
 	render_slide_body(mut screen, slide_interior(area, options.presentation), content, SlidePaint{
 		...options
 		title_font: style.title_font
+		first_line: body[..body.len - content.len].count('\n')
 	}, fg, bg)
 	if options.presentation && options.pages > 0 {
 		page := '${options.page} / ${options.pages}'
@@ -566,10 +574,11 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				left, right := content.split_once('\n---\n') or { content, '' }
 				gutter := if area.w > 16 { 3 } else { 1 }
 				width := (area.w - gutter) / 2
+				first := options.first_line + i + 1
 				left_rows := render_slide_body(mut screen, vtk.Rect{area.x, y, width, bottom - y},
-					left, options, fg, bg)
+					left, SlidePaint{...options, first_line: first}, fg, bg)
 				right_rows := render_slide_body(mut screen, vtk.Rect{area.x + width + gutter, y, area.w - width - gutter, bottom - y},
-					right, options, fg, bg)
+					right, SlidePaint{...options, first_line: first + left.count('\n') + 2}, fg, bg)
 				y += math.max(left_rows, right_rows)
 			} else if lang == 'chart' {
 				data := parse_chart(directive[5..].trim_space() + '\n' + content)
@@ -602,7 +611,10 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			img := load_slide_image(link, options)
 			limit := math.min(bottom - y, if options.preview { 4 } else { 18 })
 			height := image_height(&img, area.w, limit, !options.preview && link.alt != '')
-			draw_slide_image(mut screen, vtk.Rect{area.x, y, area.w, height}, link, &img, fg, bg, options.preview)
+			bounds := draw_slide_image(mut screen, vtk.Rect{area.x, y, area.w, height}, link, &img, fg, bg, options.preview)
+			if mut workspace := options.workspace {
+				workspace.inline_images[options.first_line + i] = bounds
+			}
 			y += height
 			i++
 			continue

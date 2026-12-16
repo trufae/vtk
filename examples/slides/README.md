@@ -30,8 +30,8 @@ make build/slides
 - On a chart slide, choose **Insert → Chart → Edit chart data** to change cells or add a series.
 - Choose **Edit text**, select a phrase, and use **Format → Text color**. In source mode, try `<span style="color: #59adff">blue text</span>`. Colors carry through to the presentation and HTML export.
 - Use **Slide → Background color** and **Format → Shape fill** to try new colors on the design slides.
-- Select a positioned image and choose **Format → Image rendering** or **Image layer**. Try different rendering modes and layers in the same dialog. Each selection previews on the slide. **OK** keeps all changes as one edit. **Cancel** or **Esc** restores the original image. Both commands are also in the image's context menu.
-- Right-click or Ctrl+click a shape or positioned image and choose **Delete object**. Use **Edit → Undo** to restore it.
+- Select an image and choose **Format → Image rendering** or **Image layer**. Try different rendering modes and layers in the same dialog. Each selection previews on the slide. **OK** keeps all changes as one edit. **Cancel** or **Esc** restores the original image. Both commands are also in the image's context menu.
+- Right-click or Ctrl+click a shape or image and choose **Delete object**. Use **Edit → Undo** to restore it.
 - Choose **Slide → Hide slide** to skip the selected slide in presentations and HTML exports. Hidden slides stay editable in the filmstrip. Choose **Slide → Show slide** to include the slide again.
 - While the deck editor is active, Slides checks for changes to its Markdown file on disk and asks whether to reload. **Keep editing** preserves your current edits.
 - Press **F5** for the audience view or **Ctrl-F5** for presenter view. Use **P** to switch views, **B** to blank the screen, and **Esc** to exit.
@@ -67,8 +67,13 @@ unsupported characters always use plain text.
 
 ## Set image options in Markdown
 
-Choose **Edit text** to edit the full image link, including the path and
-rendering options. **Ctrl-E** shows the raw Markdown for the entire slide.
+Click an image and choose **Edit text** to jump to its path. **Ctrl-E**
+shows the raw Markdown for the entire slide.
+
+An image on its own Markdown line follows the surrounding text. Changing
+its rendering mode keeps it there. Dragging, resizing with the diamond
+handle, or changing the layer moves the link into a positioned `slide`
+block. **Ctrl-Z** restores the original Markdown.
 
 ````markdown
 ![Caption](photo.png) {mode=braille}

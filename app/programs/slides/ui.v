@@ -87,6 +87,7 @@ fn (mut deck Deck) select(index int, mut app vtk.App) {
 	deck.last_text_edit = 0
 	deck.selected_object = -1
 	deck.object_drag = none
+	deck.workspace.inline_images.clear()
 	deck.current = vtk.clamp(index, 0, deck.slides.len - 1)
 	deck.editor.set_text(deck.slides[deck.current].body)
 	deck.editor.cursor = 0
@@ -436,9 +437,23 @@ fn (deck &Deck) focus_slide(mut app vtk.App) {
 fn (mut deck Deck) set_slide_view(mode ?vtk.MarkdownMode, mut app vtk.App) {
 	deck.last_text_edit = 0
 	deck.object_drag = none
+	from_canvas := deck.editor.hidden
 	deck.editor.hidden = mode == none
 	deck.canvas.hidden = !deck.editor.hidden
-	if edit := mode { deck.editor.set_markdown_mode(edit) }
+	if edit := mode {
+		deck.editor.set_markdown_mode(edit)
+		if from_canvas && deck.selected_object >= 0 {
+			mut offset := 0
+			for i, line in deck.editor.text().split('\n') {
+				if i == deck.selected_object {
+					if path := line.index('](') { offset += path + 2 }
+					deck.editor.scroll_to_offset(offset)
+					break
+				}
+				offset += line.len + 1
+			}
+		}
+	}
 	deck.refresh()
 	deck.focus_slide(mut app)
 	app.invalidate()

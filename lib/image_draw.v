@@ -50,7 +50,9 @@ fn (mode ImageMode) ascii_fallback() ImageMode {
 	}
 }
 
-fn image_fit(area Rect, img &RasterImage) Rect {
+// fit_bounds returns the terminal cells occupied by a contained image.
+pub fn (img &RasterImage) fit_bounds(area Rect) Rect {
+	if img.width <= 0 || img.height <= 0 || area.w <= 0 || area.h <= 0 { return Rect{} }
 	w, h := i64(area.w), i64(area.h)
 	width := int(min(w, max(i64(1), h * 2 * img.width / img.height)))
 	height := int(min(h, max(i64(1), w * img.height / (i64(img.width) * 2))))
@@ -62,7 +64,7 @@ fn image_fit(area Rect, img &RasterImage) Rect {
 pub fn (mut s Screen) draw_image(area Rect, img &RasterImage, options ImageDrawOptions) {
 	if img.width <= 0 || img.height <= 0 || !s.paints(area) { return }
 	mode := if s.ascii { options.mode.ascii_fallback() } else { options.mode }
-	target := if options.fit == .contain { image_fit(area, img) } else { area }
+	target := if options.fit == .contain { img.fit_bounds(area) } else { area }
 	visible := target.intersection(s.clip).intersection(Rect{0, s.paint_y, s.width, s.paint_end - s.paint_y})
 	if visible.w == 0 || visible.h == 0 { return }
 	cell_w, cell_h := mode.cell_size()

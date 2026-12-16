@@ -244,6 +244,7 @@ Close every fence before a real slide boundary. Slides may encode a body or note
 <!-- vtk:speaker-notes -->
 Put the image on its own line. The caption appears beneath the picture in the audience view. Use a local PNG or JPEG. Relative paths start at the deck directory. This example reuses vtk.jpg at the repository root.
 When moving this deck, copy the asset and adjust both image paths. A missing file shows a framed caption. Use an empty caption to omit the label.
+Click the picture and choose Edit text to jump to the path. Right-click it to preview rendering modes. Dragging, resizing or changing the layer turns it into a positioned image.
 <!-- /vtk:speaker-notes -->
 
 <!-- slide -->

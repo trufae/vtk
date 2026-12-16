@@ -450,7 +450,7 @@ fn test_drag_and_resize_objects_from_workspace() {
 	app.redraw()
 	before := deck.slides[0].body
 	area := slide_interior(workspace_area(deck.canvas), true)
-	object := slide_objects(before, area).last()
+	object := deck.workspace.objects(before, area).last()
 	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: object.bounds.x + 1, y: object.bounds.y + 1}
 	move := vtk.Event{...press, x: press.x - 4, y: press.y + 1, motion: true, alt: true}
 	app.dispatch(press)
@@ -546,7 +546,7 @@ fn test_image_layers_guide_hit_testing_and_preserve_options_when_moving() {
 	shape := 'fillrect 10 5 80 90 #ff0000'
 	for layer in [ImageLayer.front, .back] {
 		line := with_image_attribute(image, 'layer', layer.str())
-		objects := slide_objects('```slide\n${line}\n${shape}\n```', area)
+		objects := WorkspaceLayout{}.objects('```slide\n${line}\n${shape}\n```', area)
 		assert objects.len == 2
 		top := object_at(objects, area, 20, 10) or { panic('missing object') }
 		assert top.is_image == (layer == .front)
@@ -626,6 +626,91 @@ fn test_image_options_preview_on_the_slide_and_cancel_without_editing() {
 	assert deck.slides[0].body == original && !deck.dirty
 }
 
+fn test_markdown_image_selection_controls_rendering_position_and_delete() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	path := 'a_(1).png'
+	link := '![](${path})'
+	body := '<!-- vtk:background #001122 -->\n\n## Photo\n${link}'
+	mut deck := open_deck_window(mut app, '', [Slide{body: body}])
+	deck.images.entries[os.join_path(deck.base_dir(), path)] = vtk.raster_image([u8(255), 255, 255],
+		1, 1, .rgb8) or { panic(err) }
+	app.redraw()
+	area := slide_interior(workspace_area(deck.canvas), true)
+	click := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + area.w / 2, y: area.y + 2}
+	app.dispatch(vtk.Event{...click, button: .right})
+	app.dispatch(vtk.Event{...click, button: .right, pressed: false})
+	assert deck.selected_object == 3
+	app.after(0, fn (mut app vtk.App) {
+		mut modes := app.focused_ctl() or { panic('missing image modes') }
+		modes.set_value(image_modes.index(.ascii))
+		app.redraw()
+		assert app.snapshot().contains('####')
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+	app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	rendered := body + ' {mode=ascii}'
+	assert deck.slides[0].body == rendered && deck.selected_object == 3
+	deck.action(.edit_text, mut app)
+	app.redraw()
+	assert app.snapshot().contains(link)
+	assert deck.editor.text()[deck.editor.caret_position()..].starts_with(path)
+	deck.action(.edit_text, mut app)
+	app.redraw()
+	app.dispatch(click)
+	move := vtk.Event{...click, x: click.x + 3, motion: true, alt: true}
+	app.dispatch(move)
+	app.redraw()
+	assert deck.slides[0].body == rendered
+	app.dispatch(vtk.Event{...move, pressed: false, motion: false})
+	moved := deck.slides[0].body
+	assert moved.count(link) == 1 && moved.contains('image ') && moved.contains('{mode=ascii}')
+	object := deck.selected_slide_object(moved, area) or { panic('missing moved image') }
+	assert object.is_image && object.bounds.x + object.bounds.w / 2 > click.x
+	app.dispatch(vtk.Event{key: int(vtk.Key.left), shift: true})
+	assert deck.slides[0].body != moved && deck.slides[0].body.contains(link)
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == moved
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == rendered
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == body && !deck.dirty
+	app.redraw()
+	app.dispatch(click)
+	app.dispatch(vtk.Event{...click, pressed: false})
+	app.dispatch(vtk.Event{key: int(vtk.Key.delete)})
+	assert deck.slides[0].body == body.all_before_last('\n')
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == body
+}
+
+fn test_markdown_image_in_a_column_can_change_layer_without_editing_examples() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	example := '```text\n![](example.png)\n```'
+	link := '![Map](a b.png) {mode=braille}'
+	body := '${example}\n```columns\nLeft\n---\n${link}\nRight\n```'
+	mut deck := open_deck_window(mut app, '', [Slide{body: body}])
+	app.redraw()
+	area := slide_interior(workspace_area(deck.canvas), true)
+	objects := deck.workspace.objects(body, area)
+	assert objects.len == 1 && objects[0].line == link
+	assert objects[0].bounds.x > area.x + area.w / 2
+	deck.selected_object = objects[0].index
+	app.after(0, fn (mut app vtk.App) {
+		app.dispatch(vtk.Event{key: int(vtk.Key.up)})
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	deck.action(.image_layer, mut app)
+	updated := deck.slides[0].body
+	assert updated.starts_with('${example}\n```columns\nLeft\n---\nRight\n```')
+	assert updated.contains('![Map](a b.png) {mode=braille layer=back}')
+	assert updated.count('a b.png') == 1
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == body && !deck.dirty
+}
+
 fn test_slide_context_click_deletes_the_topmost_object_with_undo() {
 	for button in [vtk.MouseButton.right, .left] {
 		mut app := vtk.new_app()
@@ -636,7 +721,7 @@ fn test_slide_context_click_deletes_the_topmost_object_with_undo() {
 		app.redraw()
 		before := deck.slides[0].body
 		area := slide_interior(workspace_area(deck.canvas), true)
-		object := slide_objects(before, area).last()
+		object := deck.workspace.objects(before, area).last()
 		click := vtk.Event{kind: .mouse, button: button, ctrl: button == .left, pressed: true,
 			x: object.bounds.x + 1, y: object.bounds.y + 1}
 		app.dispatch(click)
