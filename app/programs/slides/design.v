@@ -4,6 +4,19 @@ import math
 import vtk
 
 const background_prefix = '<!-- vtk:background '
+const title_font_prefix = '<!-- vtk:title-font '
+
+enum TitleFont {
+	block
+	compact
+	plain
+}
+
+struct SlideStyle {
+mut:
+	background ?int
+	title_font TitleFont
+}
 
 enum FillPattern {
 	solid
@@ -68,14 +81,42 @@ fn draw_fill(mut screen vtk.Screen, area vtk.Rect, fill SlideFill, ellipse bool)
 	}
 }
 
-fn split_background(body string) (int, string) {
-	at := body.index('\n') or { body.len }
-	metadata := body[..at]
-	if !metadata.starts_with(background_prefix) || !metadata.ends_with(' -->') {
-		return slide_background(), body
+fn split_slide_style(body string) (SlideStyle, string) {
+	mut style := SlideStyle{}
+	mut content := body
+	for {
+		line, rest := content.split_once('\n') or { content, '' }
+		if !line.ends_with(' -->') { break }
+		metadata := line[..line.len - 4]
+		if metadata.starts_with(background_prefix) {
+			style.background = vtk.color_parse(metadata[background_prefix.len..])
+		} else if metadata.starts_with(title_font_prefix) {
+			style.title_font = match metadata[title_font_prefix.len..] {
+				'compact' { .compact }
+				'plain' { .plain }
+				else { .block }
+			}
+		} else {
+			break
+		}
+		content = rest.trim_left('\n')
 	}
-	bg := vtk.color_parse(metadata[background_prefix.len..metadata.len - 4]) or { slide_background() }
-	return bg, body[at..].trim_left('\n')
+	return style, content
+}
+
+fn (style SlideStyle) bg() int {
+	return style.background or { slide_background() }
+}
+
+fn (style SlideStyle) apply(content string) string {
+	mut header := ''
+	if color := style.background {
+		header = '${background_prefix}#${vtk.color_as_rgb(color):06x} -->\n'
+	}
+	if style.title_font != .block {
+		header += '${title_font_prefix}${style.title_font} -->\n'
+	}
+	return if header == '' { content } else { header + '\n' + content }
 }
 
 fn on_light_background(color int) bool {
@@ -84,8 +125,9 @@ fn on_light_background(color int) bool {
 }
 
 fn with_background(body string, color int) string {
-	_, content := split_background(body)
-	return '${background_prefix}#${vtk.color_as_rgb(color):06x} -->\n\n${content}'
+	mut style, content := split_slide_style(body)
+	style.background = color
+	return style.apply(content)
 }
 
 fn (mut deck Deck) replace_slide_body(body string, mut app vtk.App) {
@@ -97,9 +139,24 @@ fn (mut deck Deck) replace_slide_body(body string, mut app vtk.App) {
 
 fn choose_background(mut deck Deck, mut app vtk.App) {
 	slide := deck.slides[deck.current] or { return }
-	current, _ := split_background(slide.body)
-	rgb := app.color_pick(deck.window, 'Slide background', vtk.color_as_rgb(current)) or { return }
+	style, _ := split_slide_style(slide.body)
+	rgb := app.color_pick(deck.window, 'Slide background', vtk.color_as_rgb(style.bg())) or { return }
 	deck.replace_slide_body(with_background(slide.body, 0x1000000 | rgb), mut app)
+}
+
+fn choose_title_font(mut deck Deck, mut app vtk.App) {
+	slide := deck.slides[deck.current] or { return }
+	mut style, content := split_slide_style(slide.body)
+	names := ['Block', 'Compact block', 'Plain']
+	choice := app.list_choice_for(deck.window, 'Title font', names, int(style.title_font))
+	font := TitleFont.from(choice) or { return }
+	current := deck.slides[deck.current] or { return }
+	if font == style.title_font || deck.window.is_closed() || current.id != slide.id
+		|| current.body != slide.body { return }
+	style.title_font = font
+	deck.selected_object = -1
+	deck.object_drag = none
+	deck.replace_slide_body(style.apply(content), mut app)
 }
 
 fn muted_on(bg int) int {

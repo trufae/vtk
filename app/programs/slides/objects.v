@@ -10,6 +10,8 @@ struct SlideObject {
 	bounds   vtk.Rect
 	handle_x int
 	handle_y int
+	layer    ImageLayer = .normal
+	is_image bool
 }
 
 struct ObjectDrag {
@@ -23,33 +25,40 @@ mut:
 	guide_y int = -1
 }
 
-fn positioned_image(line string, area vtk.Rect) ?(ImageLink, vtk.Rect) {
-	at := line.index('![') or { return none }
-	fields := line[..at].fields()
-	if fields.len != 5 || fields[0] != 'image' { return none }
-	link := image_line(line[at..]) or { return none }
-	return link, vtk.Rect{area.x + percent(fields[1], area.w), area.y + percent(fields[2], area.h), percent_size(fields[3], area.w), percent_size(fields[4], area.h)}
+fn is_shape_fence(lang string) bool {
+	return lang in ['slide', 'shapes', 'shape', 'vtk']
 }
 
-fn slide_objects(body string, area vtk.Rect) []SlideObject {
-	mut objects := []SlideObject{}
+fn slide_shape_lines(lines []string) []int {
+	mut indices := []int{}
 	mut fence := DeckFence{}
 	mut shape_block := false
-	for i, line in body.split('\n') {
+	for i, line in lines {
 		trimmed := line.trim_space()
 		was_open := fence.marker != 0
 		if !fence.code_line(trimmed) { continue }
 		if !was_open {
-			shape_block = trimmed[fence.width..].trim_space().to_lower() in ['slide', 'shapes',
-				'shape', 'vtk']
-			continue
+			shape_block = is_shape_fence(trimmed[fence.width..].trim_space().all_before(' ').to_lower())
+		} else if fence.marker != 0 && shape_block {
+			indices << i
 		}
-		if fence.marker == 0 { continue }
-		if !shape_block { continue }
+	}
+	return indices
+}
+
+fn slide_objects(body string, area vtk.Rect) []SlideObject {
+	lines := body.split('\n')
+	mut objects := []SlideObject{}
+	for i in slide_shape_lines(lines) {
+		line := lines[i]
 		mut bounds := vtk.Rect{}
+		mut layer := ImageLayer.normal
+		mut is_image := false
 		mut end_x, mut end_y := -1, -1
-		if _, image_area := positioned_image(line, area) {
-			bounds = image_area
+		if image := positioned_image(line, area) {
+			bounds = image.bounds
+			layer = image.link.layer
+			is_image = true
 		} else if shape := parse_shape(line, area, slide_accent()) {
 			x, y := area.x + shape.a, area.y + shape.b
 			bounds = match shape.kind {
@@ -69,6 +78,8 @@ fn slide_objects(body string, area vtk.Rect) []SlideObject {
 			bounds:   bounds
 			handle_x: if end_x >= 0 { end_x } else { bounds.x + bounds.w - 1 }
 			handle_y: if end_y >= 0 { end_y } else { bounds.y + bounds.h - 1 }
+			layer:    layer
+			is_image: is_image
 		}
 	}
 	return objects
@@ -165,10 +176,13 @@ fn workspace_area(c &vtk.Ctl) vtk.Rect {
 
 fn object_at(objects []SlideObject, area vtk.Rect, x int, y int) ?SlideObject {
 	if !area.contains(x, y) { return none }
-	for i := objects.len - 1; i >= 0; i-- {
-		if objects[i].bounds.contains(x, y) { return objects[i] }
+	mut top := -1
+	for i, object in objects {
+		if object.bounds.contains(x, y) && (top < 0 || int(object.layer) >= int(objects[top].layer)) {
+			top = i
+		}
 	}
-	return none
+	return objects[top] or { none }
 }
 
 fn workspace_context(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
@@ -179,12 +193,17 @@ fn workspace_context(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 	deck.object_drag = none
 	app.set_focus(c)
 	app.invalidate()
+	mut is_image := false
 	if object := object_at(slide_objects(slide.body, area), area, e.x, e.y) {
 		deck.selected_object = object.index
+		is_image = object.is_image
 	}
 	if menu := c.context_menu() {
 		for mut item in menu.children() {
 			if item.data == i64(SlideAction.delete_object) { item.disabled = deck.selected_object < 0 }
+			if item.data in [i64(SlideAction.image_rendering), i64(SlideAction.image_layer)] {
+				item.disabled = !is_image
+			}
 		}
 	}
 	return true

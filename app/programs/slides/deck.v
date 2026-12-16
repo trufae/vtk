@@ -105,7 +105,7 @@ fn save_prefs(deck &Deck) {
 }
 
 fn plain_title(body string) string {
-	_, content := split_background(body)
+	_, content := split_slide_style(body)
 	mut fence := DeckFence{}
 	for line in content.split_into_lines() {
 		mut trim := line.trim_space()

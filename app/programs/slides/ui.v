@@ -55,8 +55,11 @@ enum SlideAction {
 	code
 	strike
 	font
+	title_font
 	text_color
 	image
+	image_rendering
+	image_layer
 	chart_columns
 	chart_bars
 	chart_lines
@@ -580,6 +583,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.code { wrap_selection(mut deck, '`', '`', mut app) }
 		.strike { wrap_selection(mut deck, '~~', '~~', mut app) }
 		.font { choose_font(mut deck, mut app) }
+		.title_font { choose_title_font(mut deck, mut app) }
 		.text_color {
 			deck.reveal_editor(mut app)
 			deck.last_text_edit = 0
@@ -587,6 +591,8 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 			deck.last_text_edit = 0
 		}
 		.image { insert_image(mut deck, mut app) }
+		.image_rendering { choose_image_attribute(mut deck, mut app, false) }
+		.image_layer { choose_image_attribute(mut deck, mut app, true) }
 		.chart_columns { deck.insert_chart('columns', mut app) }
 		.chart_bars { deck.insert_chart('bars', mut app) }
 		.chart_lines { deck.insert_chart('lines', mut app) }
@@ -692,6 +698,8 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	deck.canvas.prepare_context_menu = workspace_context
 	mut object_menu := vtk.context_menu()
 	menu_item(mut object_menu, deck, 'Delete object', .delete_object, shortcut: 'Del')
+	menu_item(mut object_menu, deck, 'Image rendering...', .image_rendering)
+	menu_item(mut object_menu, deck, 'Image layer...', .image_layer)
 	object_menu.menu_separator()
 	menu_item(mut object_menu, deck, 'Edit text', .edit_text)
 	menu_item(mut object_menu, deck, 'Background color...', .background)
@@ -772,9 +780,12 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	menu_item(mut format, deck, 'Code', .code, shortcut: 'Ctrl-K')
 	menu_item(mut format, deck, 'Strikethrough', .strike)
 	menu_item(mut format, deck, 'Font...', .font)
+	menu_item(mut format, deck, 'Title font...', .title_font)
 	menu_item(mut format, deck, 'Text color...', .text_color)
 	format.menu_separator()
 	menu_item(mut format, deck, 'Shape fill...', .shape_fill)
+	menu_item(mut format, deck, 'Image rendering...', .image_rendering)
+	menu_item(mut format, deck, 'Image layer...', .image_layer)
 	mut slide_menu := deck.window.add_menu('Slide')
 	menu_item(mut slide_menu, deck, 'New slide...', .new_slide, shortcut: 'Ctrl-N')
 	menu_item(mut slide_menu, deck, 'Clone slide', .clone_slide)

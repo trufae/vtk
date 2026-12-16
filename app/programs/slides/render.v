@@ -1,7 +1,6 @@
 module slides
 
 import math
-import os
 import strconv
 import vtk
 
@@ -26,27 +25,17 @@ mut:
 	series [][]f64
 }
 
-@[heap]
-struct ImageCache {
-mut:
-	entries map[string]vtk.RasterImage
-}
-
 struct SlidePaint {
 mut:
 	preview      bool
 	presentation bool
 	selected     bool
 	drag_target  bool
+	title_font   TitleFont
 	cache        &ImageCache @[required]
 	base_dir     string
 	page         int
 	pages        int
-}
-
-struct ImageLink {
-	alt  string
-	path string
 }
 
 fn slide_background() int {
@@ -67,24 +56,6 @@ fn slide_accent() int {
 
 fn slide_warm() int {
 	return vtk.color_rgb(255, 209, 20)
-}
-
-fn image_line(line string) ?ImageLink {
-	trim := line.trim_space()
-	if !trim.starts_with('![') {
-		return none
-	}
-	close := trim.index('](') or { return none }
-	end := trim.last_index(')') or { return none }
-	if close + 2 > end {
-		return none
-	}
-	alt := trim[2..close].trim_space()
-	path := trim[close + 2..end].trim_space().trim('"').trim("'")
-	if path == '' {
-		return none
-	}
-	return ImageLink{alt, path}
 }
 
 fn wrap_text(text string, width int) []string {
@@ -197,14 +168,12 @@ fn parse_shape(line string, area vtk.Rect, fallback int) ?Shape {
 	return none
 }
 
-fn draw_shapes(mut screen vtk.Screen, text string, area vtk.Rect, bg int, options SlidePaint) {
+fn draw_shapes(mut screen vtk.Screen, text string, area vtk.Rect, fg int, bg int, options SlidePaint) {
 	for line in text.split_into_lines() {
-		if link, bounds := positioned_image(line, area) {
-			path := resolve_slide_image(options.base_dir, link.path)
-			asset := options.cache.get(path)
-			height := image_height(asset, bounds.w, bounds.h, options.preview)
-			draw_slide_image(mut screen, vtk.Rect{bounds.x, bounds.y + (bounds.h - height) / 2, bounds.w, height},
-				link.alt, &asset, bg, options.preview)
+		if image := positioned_image(line, area) {
+			if image.link.layer == .normal {
+				image.draw(mut screen, fg, bg, options)
+			}
 			continue
 		}
 		shape := parse_shape(line, area, accent_on(bg)) or { continue }
@@ -399,40 +368,6 @@ fn draw_chart(mut screen vtk.Screen, area vtk.Rect, data ChartData, bg int, fg i
 	})
 }
 
-fn (mut cache ImageCache) get(path string) vtk.RasterImage {
-	if image := cache.entries[path] { return image }
-	loaded := vtk.load_image(path, max_dimension: 240) or { vtk.RasterImage{} }
-	cache.entries[path] = loaded
-	return loaded
-}
-
-fn image_height(img &vtk.RasterImage, width int, available int, preview bool) int {
-	image_w, image_h := img.size()
-	if image_w == 0 {
-		return math.min(available, 3)
-	}
-	ideal := width * image_h / (image_w * 2)
-	limit := if preview { math.min(available, 4) } else { math.min(available, 18) }
-	return vtk.clamp(ideal, 1, math.max(1, limit))
-}
-
-fn draw_slide_image(mut screen vtk.Screen, area vtk.Rect, alt string, img &vtk.RasterImage, bg int, preview bool) {
-	screen.fill(area, ` `, slide_foreground(), bg)
-	image_w, _ := img.size()
-	if image_w == 0 {
-		screen.frame(area, false, slide_dim(), bg)
-		text := if alt == '' { '[image]' } else { '[${alt}]' }
-		screen.markdown_text(vtk.Rect{area.x + 1, area.y + area.h / 2, area.w - 2, 1},
-			text, slide_dim(), bg, 0, center: true)
-		return
-	}
-	screen.draw_image(area, img, bg: bg)
-	if !preview && alt != '' && area.h > 1 {
-		screen.markdown_text(vtk.Rect{area.x, area.y + area.h - 1, area.w, 1},
-			alt, slide_dim(), bg, 0, center: true)
-	}
-}
-
 fn table_cells(line string) []string {
 	mut text := line.trim_space()
 	if text.starts_with('|') {
@@ -572,23 +507,23 @@ fn slide_interior(area vtk.Rect, presentation bool) vtk.Rect {
 	return inner.inset(vtk.Insets{left: pad_x, right: pad_x, top: pad_y, bottom: pad_y})
 }
 
-fn resolve_slide_image(base_dir string, path string) string {
-	return if os.is_abs_path(path) || base_dir == '' { path } else { os.join_path(base_dir, path) }
-}
-
 fn draw_slide(mut screen vtk.Screen, area vtk.Rect, body string, options SlidePaint) {
 	if area.w < 2 || area.h < 2 {
 		return
 	}
 	old := screen.set_clip(area)
-	bg, content := split_background(body)
+	style, content := split_slide_style(body)
+	bg := style.bg()
 	fg := if on_light_background(bg) { vtk.color_rgb(22, 32, 48) } else { slide_foreground() }
 	frame_color := if options.selected || options.drag_target { accent_on(bg) } else { muted_on(bg) }
 	screen.fill(area, ` `, fg, bg)
 	if !options.presentation {
 		screen.frame(area, options.selected || options.drag_target, frame_color, bg)
 	}
-	render_slide_body(mut screen, slide_interior(area, options.presentation), content, options, fg, bg)
+	render_slide_body(mut screen, slide_interior(area, options.presentation), content, SlidePaint{
+		...options
+		title_font: style.title_font
+	}, fg, bg)
 	if options.presentation && options.pages > 0 {
 		page := '${options.page} / ${options.pages}'
 		width := vtk.text_width(page)
@@ -602,6 +537,17 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 	clip := screen.set_clip(area)
 	defer { screen.restore_clip(clip) }
 	lines := body.split_into_lines()
+	mut front_images := []PositionedImage{}
+	if body.contains('layer=') {
+		for i in slide_shape_lines(lines) {
+			image := positioned_image(lines[i], area) or { continue }
+			match image.link.layer {
+				.back { image.draw(mut screen, fg, bg, options) }
+				.front { front_images << image }
+				.normal {}
+			}
+		}
+	}
 	bottom := area.y + area.h
 	mut y := area.y
 	mut i := 0
@@ -624,8 +570,8 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				close++
 			}
 			content := if close > i + 1 { lines[i + 1..close].join('\n') } else { '' }
-			if lang in ['slide', 'shapes', 'shape', 'vtk'] {
-				draw_shapes(mut screen, content, area, bg, options)
+			if is_shape_fence(lang) {
+				draw_shapes(mut screen, content, area, fg, bg, options)
 			} else if lang == 'columns' {
 				left, right := content.split_once('\n---\n') or { content, '' }
 				gutter := if area.w > 16 { 3 } else { 1 }
@@ -663,13 +609,11 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			continue
 		}
 		if link := image_line(line) {
-			resolved := resolve_slide_image(options.base_dir, link.path)
-			img := options.cache.get(resolved)
-			height := image_height(img, area.w, math.max(1, bottom - y), options.preview)
-			if height >= 1 {
-				draw_slide_image(mut screen, vtk.Rect{area.x, y, area.w, height}, link.alt, &img, bg, options.preview)
-				y += height
-			}
+			img := load_slide_image(link, options)
+			limit := math.min(bottom - y, if options.preview { 4 } else { 18 })
+			height := image_height(&img, area.w, limit, !options.preview && link.alt != '')
+			draw_slide_image(mut screen, vtk.Rect{area.x, y, area.w, height}, link, &img, fg, bg, options.preview)
+			y += height
 			i++
 			continue
 		}
@@ -680,10 +624,18 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			}
 			if level <= 6 && level < trim.len && trim[level] == ` ` {
 				text := trim[level + 1..]
-				attr := vtk.bold | if level >= 3 { vtk.underline } else { 0 }
-				screen.markdown_text(vtk.Rect{area.x, y, area.w, 1}, text, fg, bg, attr, center: level == 1)
-				y++
-				if level == 1 && options.presentation && y < bottom {
+				mut rows := 0
+				if level == 1 && options.title_font != .plain {
+					rows = screen.markdown_block_text(vtk.Rect{area.x, y, area.w, bottom - y},
+						text, fg, bg, options.title_font == .compact)
+				}
+				if rows == 0 {
+					attr := vtk.bold | if level >= 3 { vtk.underline } else { 0 }
+					screen.markdown_text(vtk.Rect{area.x, y, area.w, 1}, text, fg, bg, attr, center: level == 1)
+					rows = 1
+				}
+				y += rows
+				if level == 1 && rows == 1 && options.presentation && y < bottom {
 					screen.fill(vtk.Rect{area.x + area.w / 3, y, math.max(1, area.w / 3), 1},
 						`─`, accent_on(bg), bg)
 					y++
@@ -732,6 +684,9 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 		y += math.max(1, rows)
 		i++
 	}
+	for image in front_images {
+		image.draw(mut screen, fg, bg, options)
+	}
 	return math.min(area.h, y - area.y)
 }
 
@@ -753,7 +708,8 @@ fn paint_thumbnail(mut c vtk.Ctl, mut screen vtk.Screen) {
 	}
 	draw_slide(mut screen, area, slide.body, paint)
 	label := ' ${index + 1}${if slide.hidden { ' · Hidden' } else { '' }} '
-	bg, _ := split_background(slide.body)
+	style, _ := split_slide_style(slide.body)
+	bg := style.bg()
 	fg := if selected && !on_light_background(bg) { slide_warm() } else { muted_on(bg) }
 	screen.text(area.x + 2, area.y, truncate_plain(label, area.w - 2), fg, bg, vtk.bold)
 }

@@ -264,12 +264,12 @@ width and **70%** of
 the height.
 
 ```slide
-image 52 21 46 70 ![VTK Desktop](../../vtk.jpg)
+image 52 21 46 70 ![VTK Desktop](../../vtk.jpg) {mode=braille layer=front}
 ```
 
 <!-- vtk:speaker-notes -->
 Inside a slide fence, use image x y width height followed by a Markdown image. Supply percentages as numbers without percent signs. The picture fits inside its bounds. Leave room for it in the surrounding text.
-Positioned images and shapes are editable in Slide view. Drag to move, use the diamond to resize and press Ctrl-Z to undo.
+The options after the link are optional. Try mode=blocks, mode=braille, or mode=ascii. Use layer=back behind the slide content, layer=normal for source order, or layer=front above the content. Right-click a positioned image to change these options. Drag to move, use the diamond to resize and press Ctrl-Z to undo.
 <!-- /vtk:speaker-notes -->
 
 <!-- slide -->

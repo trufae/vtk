@@ -70,7 +70,7 @@ fn test_transition_render() {
 			mut deck := new_deck_state(window)
 			deck.slides = [Slide{
 					id:   1
-					body: '# Alpha'
+					body: '# Alpha\n\nFirst slide body'
 				}, Slide{
 					id:   2
 					body: '# Beta'
@@ -85,7 +85,7 @@ fn test_transition_render() {
 			image := screen.snapshot()
 			assert image.len > 0
 			if step == 0 {
-				assert image.contains('Alpha')
+				assert image.contains('First slide body')
 			}
 		}
 	}
@@ -298,7 +298,7 @@ fn test_light_background_and_gradient_fill_render() {
 	assert cells[21].bg == vtk.color_rgb(255, 255, 255)
 	assert cells[4 * 20 + 1].bg == vtk.color_rgb(255, 0, 0)
 	assert cells[7 * 20 + 1].bg == vtk.color_rgb(0, 0, 255)
-	assert screen.snapshot().contains('Cover')
+	assert screen.snapshot().split_into_lines()[1].contains_any('█▀▄▘▝▖▗')
 	screen.fill(vtk.Rect{0, 0, 20, 10}, ` `, vtk.white, vtk.black)
 	draw_fill(mut screen, vtk.Rect{0, 0, 20, 10}, slide_fill('gradient', vtk.red, vtk.blue), true)
 	filled := screen.cell_snapshot()
@@ -343,8 +343,8 @@ fn test_drag_and_resize_objects_from_workspace() {
 	assert deck.slides[0].body == moved
 	deck.undo_deck(mut app)
 	assert deck.slides[0].body == before
-	link, _ := positioned_image('image 10 5 80 90 ![Chart](image (1).png)', area) or { panic('missing image') }
-	assert link.path == 'image (1).png'
+	image := positioned_image('image 10 5 80 90 ![Chart](image (1).png)', area) or { panic('missing image') }
+	assert image.link.path == 'image (1).png'
 }
 
 fn test_chart_grid_serializes_to_editable_chart_block() {
@@ -361,6 +361,73 @@ fn test_chart_grid_serializes_to_editable_chart_block() {
 	draw_slide(mut screen, vtk.Rect{0, 0, 52, 16}, block, SlidePaint{cache: &cache})
 	assert screen.snapshot().contains('Monthly results')
 	assert screen.snapshot().contains('■ Revenue')
+}
+
+fn test_image_layers_order_images_with_text_and_shapes() {
+	white := vtk.raster_image([u8(255), 255, 255], 1, 1, .rgb8) or { panic(err) }
+	mut cache := ImageCache{entries: {'white.png': white}}
+	area := vtk.Rect{0, 0, 8, 4}
+	shape := '```slide\nline 0 25 100 25 #ff0000\n```'
+	for layer in [ImageLayer.back, .normal, .front] {
+		mut screen := vtk.Screen{}
+		screen.resize(area.w, area.h)
+		body := shape + '\n```slide\nimage 0 0 100 100 ![](white.png) {mode=ascii layer=${layer}}\n```\nText'
+		render_slide_body(mut screen, area, body, SlidePaint{cache: &cache}, slide_foreground(), slide_background())
+		rows := screen.snapshot().split_into_lines()
+		assert rows[0] == if layer == .front { '########' } else { 'Text####' }
+		assert rows[1] == if layer == .back { '────────' } else { '########' }
+		assert rows[3] == '########'
+	}
+	mut screen := vtk.Screen{}
+	screen.resize(area.w, area.h)
+	render_slide_body(mut screen, area, '![](white.png) {mode=ascii}', SlidePaint{cache: &cache},
+		slide_foreground(), slide_background())
+	assert screen.snapshot().split_into_lines()[0] == '########'
+}
+
+fn test_image_layers_guide_hit_testing_and_preserve_options_when_moving() {
+	area := vtk.Rect{0, 0, 100, 50}
+	image := 'image 10 5 80 90 ![Chart](image (1).png) {mode=braille layer=front}'
+	shape := 'fillrect 10 5 80 90 #ff0000'
+	for layer in [ImageLayer.front, .back] {
+		line := with_image_attribute(image, 'layer', layer.str())
+		objects := slide_objects('```slide\n${line}\n${shape}\n```', area)
+		assert objects.len == 2
+		top := object_at(objects, area, 20, 10) or { panic('missing object') }
+		assert top.is_image == (layer == .front)
+		moved := transform_object(line, 3, 0, false)
+		positioned := positioned_image(moved, area) or { panic('missing image') }
+		assert positioned.bounds.x == 13
+		assert positioned.link.path == 'image (1).png'
+		assert positioned.link.mode == .braille
+		assert positioned.link.layer == layer
+	}
+}
+
+fn test_image_dialogs_save_per_image_options_and_support_undo() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := open_deck_window(mut app, '', [Slide{body: '# Images'}])
+	deck.add_object('image 10 5 80 90 ![Chart](image (1).png)', mut app)
+	original := deck.slides[0].body
+	app.after(0, fn (mut app vtk.App) {
+		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	deck.action(.image_rendering, mut app)
+	rendered := deck.slides[0].body
+	assert rendered.contains('{mode=braille}')
+	app.after(0, fn (mut app vtk.App) {
+		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	deck.action(.image_layer, mut app)
+	assert parse_deck(deck.text())[0].body.contains('{mode=braille layer=front}')
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == rendered
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == original
 }
 
 fn test_slide_context_click_deletes_the_topmost_object_with_undo() {
@@ -410,9 +477,9 @@ fn test_presenter_view_keeps_notes_out_of_audience_view() {
 fn test_presentation_skips_hidden_slides_in_both_views() {
 	mut app := vtk.new_app()
 	defer { app.fini() }
-	open_deck_window(mut app, '', [Slide{body: '# Hidden first', hidden: true},
-		Slide{body: '# First visible'}, Slide{body: '# Hidden middle', hidden: true},
-		Slide{body: '# Next visible'}, Slide{body: '# Hidden last', hidden: true}])
+	open_deck_window(mut app, '', [Slide{body: 'Hidden first', hidden: true},
+		Slide{body: 'First visible'}, Slide{body: 'Hidden middle', hidden: true},
+		Slide{body: 'Next visible'}, Slide{body: 'Hidden last', hidden: true}])
 	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
 	deck.transition = .none
 	present_slide(mut deck, 0, true, mut app)
@@ -453,10 +520,9 @@ fn test_html_export_includes_visible_slides_and_omits_speaker_notes() {
 	write_deck_html(mut out, deck) or { panic(err) }
 	out.close()
 	html := os.read_file(path) or { panic(err) }
-	assert html.contains('First &amp; &lt;second&gt;')
 	assert html.contains('color:#abcdef;') && !html.contains('&lt;span')
-	assert html.contains('aria-label="Slide 1">')
-	assert html.contains('Another slide') && html.contains('aria-label="Slide 2" hidden')
+	assert html.contains('aria-label="Slide 1. First &amp; &lt;second&gt;">')
+	assert html.contains('aria-label="Slide 2. Another slide" hidden')
 	assert !html.contains('Private presenter cue') && !html.contains('Hidden first') && !html.contains('Hidden middle')
 	assert html.contains('@media print') && html.contains('function showSlide(index)')
 }
@@ -475,7 +541,7 @@ fn test_showcase_deck_renders_and_resolves_its_image() {
 			cache: &cache
 			base_dir: os.dir(path)
 		})
-		assert screen.snapshot().contains(plain_title(slide.body))
+		assert screen.snapshot().split_into_lines()[3].contains_any('█▀▄')
 		if slide.body.contains('![VTK Desktop]') {
 			assert screen.snapshot().contains('▀')
 		}
@@ -530,7 +596,7 @@ fn test_slide_colors_survive_wrapping_and_preserve_literal_code() {
 	screen.resize(12, 6)
 	mut cache := ImageCache{}
 	body := '# <font color="red">Hi</font>\n- <span style="color: #0bd">**first second**</span> end\n```\n<font color="red">\n```'
-	render_slide_body(mut screen, vtk.Rect{0, 0, 12, 6}, body, SlidePaint{cache: &cache},
+	render_slide_body(mut screen, vtk.Rect{0, 0, 12, 6}, body, SlidePaint{cache: &cache, title_font: .plain},
 		vtk.white, vtk.black)
 	cells := screen.cell_snapshot()
 	assert plain_title(body) == 'Hi'
@@ -565,4 +631,37 @@ fn test_slide_text_color_menu_updates_deck_and_undo() {
 	assert deck.slides[deck.current].body == '<span style="color: #59adff">Title</span>'
 	deck.undo_deck(mut app)
 	assert deck.editor.text() == 'Title'
+}
+
+fn test_title_font_menu_updates_one_slide_and_supports_undo() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	color := vtk.color_rgb(16, 40, 58)
+	body := with_background('# Mixed Case\n\nBody', color)
+	mut deck := open_deck_window(mut app, '', [Slide{body: body}, Slide{body: '# Other slide'}])
+	format := deck.window.children().filter(it.text() == 'Format')[0]
+	mut item := format.children().filter(it.text() == 'Title font...')[0]
+	app.after(0, fn (mut app vtk.App) {
+		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	item.fire()
+	saved := parse_deck(deck.text())
+	style, content := split_slide_style(saved[0].body)
+	assert style.title_font == .plain && style.bg() == color
+	assert content == '# Mixed Case\n\nBody'
+	assert plain_title(saved[0].body) == 'Mixed Case'
+	other_style, _ := split_slide_style(saved[1].body)
+	assert other_style.title_font == .block
+
+	mut screen := vtk.Screen{}
+	screen.resize(48, 12)
+	draw_slide(mut screen, vtk.Rect{0, 0, 48, 12}, saved[0].body, SlidePaint{cache: &deck.images})
+	assert screen.snapshot().contains('Mixed Case')
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == body
+	draw_slide(mut screen, vtk.Rect{0, 0, 48, 12}, deck.slides[0].body, SlidePaint{cache: &deck.images})
+	assert !screen.snapshot().contains('Mixed Case')
+	assert screen.snapshot().split_into_lines()[5].contains('Body')
 }

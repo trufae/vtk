@@ -1,5 +1,6 @@
 module slides
 
+import encoding.html
 import os
 import vtk
 import vtk.app.programs.common
@@ -96,7 +97,8 @@ fn write_deck_html(mut out os.File, deck &Deck) ! {
 			base_dir:     deck.base_dir()
 		})
 		hidden := if page > 1 { ' hidden' } else { '' }
-		out.write_string('<section class="slide" aria-label="Slide ${page}"${hidden}>\n')!
+		title := html.escape(plain_title(slide.body))
+		out.write_string('<section class="slide" aria-label="Slide ${page}. ${title}"${hidden}>\n')!
 		out.write_string(screen.html_rows())!
 		out.write_string('</section>\n')!
 	}
