@@ -74,7 +74,7 @@ fn split_background(body string) (int, string) {
 	if !metadata.starts_with(background_prefix) || !metadata.ends_with(' -->') {
 		return slide_background(), body
 	}
-	bg := parse_color(metadata[background_prefix.len..metadata.len - 4], slide_background())
+	bg := vtk.color_parse(metadata[background_prefix.len..metadata.len - 4]) or { slide_background() }
 	return bg, body[at..].trim_left('\n')
 }
 
@@ -127,7 +127,7 @@ fn choose_shape_fill(mut deck Deck, mut app vtk.App) {
 		return
 	}
 	kind := if fields[0] == 'fillellipse' { 'fillellipse' } else { 'fillrect' }
-	current := vtk.color_as_rgb(parse_color(fields[5] or { '' }, slide_accent()))
+	current := vtk.color_as_rgb(vtk.color_parse(fields[5] or { '' }) or { slide_accent() })
 	rgb := app.color_pick(deck.window, 'Fill color', current) or { return }
 	pattern := pick_fill_pattern(deck.window, rgb, mut app) or { return }
 	line := '${kind} ${fields[1..5].join(' ')} #${rgb:06x}${pattern}'

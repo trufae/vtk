@@ -717,7 +717,7 @@ fn (mut app App) draw_editor(mut c Ctl, options EditorDrawOptions) {
 				if g.link != '' { paint = c.md.styles.paint(.link, t, paint) }
 				if g.element != .text { paint = c.md.styles.paint(g.element, t, paint) }
 			}
-			if c.kind != .markdown || c.md.styles.code_block.fg == none {
+			if c.kind != .markdown || row.element != .code_block || c.md.styles.code_block.fg == none {
 				paint = MarkdownPaint{ ...paint, fg: g.color or { row.color or { paint.fg } } }
 			}
 			gfg := if selected { t.sel_fg } else if c.disabled { t.dim } else { paint.fg }

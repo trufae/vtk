@@ -11,6 +11,7 @@ make build/slides
 - Turn on **Notes** to read the speaker cues. **Ctrl-E** shows the editable Markdown and **Esc** returns to the slide.
 - On **Recording the data** or **Markers and callouts**, click an object and drag it. Drag the diamond handle or use **Shift** with the arrow keys to resize. **Ctrl-Z** undoes the edit.
 - On a chart slide, choose **Insert → Chart → Edit chart data** to change cells or add a series.
+- Choose **Edit text**, select a phrase, and use **Format → Text color**. In source mode, try `<span style="color: #59adff">blue text</span>`. Colors carry through to the presentation and HTML export.
 - Use **Slide → Background color** and **Format → Shape fill** to try new colors on the design slides.
 - Right-click or Ctrl+click a shape or positioned image and choose **Delete object**. Use **Edit → Undo** to restore it.
 - Choose **Slide → Hide slide** to skip the selected slide in presentations and HTML exports. Hidden slides stay editable in the filmstrip. Choose **Slide → Show slide** to include the slide again.

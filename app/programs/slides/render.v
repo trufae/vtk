@@ -7,11 +7,6 @@ import vtk
 
 const chart_max_series = 6
 
-struct Run {
-	text string
-	attr int
-}
-
 struct Shape {
 mut:
 	kind  string
@@ -92,128 +87,6 @@ fn image_line(line string) ?ImageLink {
 	return ImageLink{alt, path}
 }
 
-fn inline_plain(text string) string {
-	mut out := ''
-	for run in inline_runs(text) {
-		out += run.text
-	}
-	return out
-}
-
-fn inline_runs(text string) []Run {
-	mut runs := []Run{}
-	mut attr := 0
-	mut start := 0
-	mut i := 0
-	for i < text.len {
-		if text[i] == `\\` && i + 1 < text.len {
-			if i > start {
-				runs << Run{text[start..i], attr}
-			}
-			r := text[i + 1..].runes()[0]
-			runs << Run{r.str(), attr}
-			i += 1 + r.str().len
-			start = i
-			continue
-		}
-		if text[i] == `<` {
-			if close := text[i..].index('>') {
-				tag := text[i + 1..i + close].to_lower()
-				if tag in ['u', '/u', 'b', '/b', 'strong', '/strong', 'em', '/em', 'i', '/i'] {
-					if i > start {
-						runs << Run{text[start..i], attr}
-					}
-					bit := if tag.trim_left('/') == 'u' {
-						vtk.underline
-					} else if tag.trim_left('/') in ['b', 'strong'] {
-						vtk.bold
-					} else {
-						vtk.italic
-					}
-					attr = if tag.starts_with('/') { attr & ~bit } else { attr | bit }
-					i += close + 1
-					start = i
-					continue
-				}
-			}
-		}
-		if text[i] == 96 {
-			if close := text[i + 1..].index('`') {
-				if i > start {
-					runs << Run{text[start..i], attr}
-				}
-				runs << Run{text[i + 1..i + 1 + close], attr | vtk.underline}
-				i += close + 2
-				start = i
-				continue
-			}
-		}
-		if i + 1 < text.len && text[i..i + 2] in ['**', '__', '~~'] {
-			if i > start {
-				runs << Run{text[start..i], attr}
-			}
-			attr = attr ^ (if text[i] == `~` { vtk.underline } else { vtk.bold })
-			i += 2
-			start = i
-			continue
-		}
-		if text[i] in [u8(`*`), u8(`_`)] {
-			if i > start {
-				runs << Run{text[start..i], attr}
-			}
-			attr = attr ^ vtk.italic
-			i++
-			start = i
-			continue
-		}
-		if text[i] == `[` {
-			if close_rel := text[i + 1..].index('](') {
-				close := i + 1 + close_rel
-				if end_rel := text[close + 2..].index(')') {
-					end := close + 2 + end_rel
-					if i > start {
-						runs << Run{text[start..i], attr}
-					}
-					runs << Run{text[i + 1..close], attr | vtk.underline}
-					i = end + 1
-					start = i
-					continue
-				}
-			}
-		}
-		i++
-	}
-	if start < text.len {
-		runs << Run{text[start..], attr}
-	}
-	return runs
-}
-
-fn runs_width(runs []Run) int {
-	mut width := 0
-	for run in runs {
-		width += vtk.text_width(run.text)
-	}
-	return width
-}
-
-fn draw_runs(mut screen vtk.Screen, x int, y int, width int, runs []Run, fg int, bg int, attr int) {
-	if width <= 0 {
-		return
-	}
-	mut cx := x
-	for run in runs {
-		for r in run.text.runes() {
-			w := vtk.rune_width(r)
-			if cx + w > x + width {
-				return
-			}
-			screen.put(cx, y, r, fg, bg, attr | run.attr)
-			cx += w
-		}
-	}
-}
-
 fn wrap_text(text string, width int) []string {
 	if width < 1 {
 		return []
@@ -252,49 +125,6 @@ fn wrap_text(text string, width int) []string {
 	return out
 }
 
-fn parse_color(text string, fallback int) int {
-	value := text.trim_space()
-	if value == '' {
-		return fallback
-	}
-	if value.starts_with('#') && value.len == 7 {
-		r := hex_byte(value[1..3])
-		g := hex_byte(value[3..5])
-		b := hex_byte(value[5..7])
-		return vtk.color_rgb(r, g, b)
-	}
-	return match value.to_lower() {
-		'black' { vtk.black }
-		'red' { vtk.red }
-		'green' { vtk.green }
-		'yellow' { vtk.yellow }
-		'blue' { vtk.blue }
-		'magenta', 'purple' { vtk.magenta }
-		'cyan' { vtk.cyan }
-		'white' { vtk.white }
-		'gray', 'grey' { vtk.gray }
-		'orange' { vtk.color_rgb(255, 140, 0) }
-		'pink' { vtk.color_rgb(238, 96, 168) }
-		'lime' { vtk.color_rgb(121, 201, 66) }
-		else { fallback }
-	}
-}
-
-fn hex_byte(text string) int {
-	mut value := 0
-	for ch in text.bytes() {
-		value *= 16
-		if ch >= `0` && ch <= `9` {
-			value += int(ch - `0`)
-		} else if ch >= `a` && ch <= `f` {
-			value += int(ch - `a`) + 10
-		} else if ch >= `A` && ch <= `F` {
-			value += int(ch - `A`) + 10
-		}
-	}
-	return vtk.clamp(value, 0, 255)
-}
-
 fn percent(text string, total int) int {
 	value := strconv.atof64(text.trim_space()) or { 0 }
 	return vtk.clamp(int(value * f64(total) / 100), 0, math.max(0, total - 1))
@@ -320,7 +150,7 @@ fn parse_shape(line string, area vtk.Rect, fallback int) ?Shape {
 			return none
 		}
 		if fields.len > 5 {
-			color = parse_color(fields[5], fallback)
+			color = vtk.color_parse(fields[5]) or { fallback }
 		}
 		return Shape{
 			kind:  kind
@@ -336,7 +166,7 @@ fn parse_shape(line string, area vtk.Rect, fallback int) ?Shape {
 			return none
 		}
 		if fields.len > 5 {
-			color = parse_color(fields[5], fallback)
+			color = vtk.color_parse(fields[5]) or { fallback }
 		}
 		return Shape{
 			kind:  kind
@@ -352,7 +182,7 @@ fn parse_shape(line string, area vtk.Rect, fallback int) ?Shape {
 			return none
 		}
 		if fields.len > 4 {
-			color = parse_color(fields[4], fallback)
+			color = vtk.color_parse(fields[4]) or { fallback }
 		}
 		radius := percent_size(fields[3], math.min(area.w, area.h * 2))
 		return Shape{
@@ -386,7 +216,7 @@ fn draw_shapes(mut screen vtk.Screen, text string, area vtk.Rect, bg int, option
 			'fillrect', 'fillellipse' {
 				fields := line.fields()
 				pattern := fields[6] or { '' }
-				second := parse_color(fields[7] or { '' }, shape.color)
+				second := vtk.color_parse(fields[7] or { '' }) or { shape.color }
 				draw_fill(mut screen, r, slide_fill(pattern, shape.color, second), shape.kind == 'fillellipse')
 			}
 			'line' {
@@ -535,15 +365,11 @@ fn truncate_plain(text string, width int) string {
 	}
 	mut out := ''
 	mut used := 0
-	for run in inline_runs(text) {
-		for r in run.text.runes() {
-			w := vtk.rune_width(r)
-			if used + w > width {
-				return out
-			}
-			out += r.str()
-			used += w
-		}
+	for r in text.runes() {
+		w := vtk.rune_width(r)
+		if used + w > width { break }
+		out += r.str()
+		used += w
 	}
 	return out
 }
@@ -596,16 +422,14 @@ fn draw_slide_image(mut screen vtk.Screen, area vtk.Rect, alt string, img &vtk.R
 	if image_w == 0 {
 		screen.frame(area, false, slide_dim(), bg)
 		text := if alt == '' { '[image]' } else { '[${alt}]' }
-		width := vtk.text_width(text)
-		screen.text(area.x + math.max(0, (area.w - width) / 2), area.y + area.h / 2,
-			truncate_plain(text, math.max(1, area.w - 2)), slide_dim(), bg, 0)
+		screen.markdown_text(vtk.Rect{area.x + 1, area.y + area.h / 2, area.w - 2, 1},
+			text, slide_dim(), bg, 0, center: true)
 		return
 	}
 	screen.draw_image(area, img, bg: bg)
 	if !preview && alt != '' && area.h > 1 {
-		width := vtk.text_width(alt)
-		screen.text(area.x + math.max(0, (area.w - width) / 2), area.y + area.h - 1,
-			truncate_plain(alt, area.w), slide_dim(), bg, 0)
+		screen.markdown_text(vtk.Rect{area.x, area.y + area.h - 1, area.w, 1},
+			alt, slide_dim(), bg, 0, center: true)
 	}
 }
 
@@ -659,11 +483,11 @@ fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, b
 	}
 	mut widths := []int{len: columns, init: 1}
 	for c, cell in header {
-		widths[c] = math.max(widths[c], vtk.text_width(inline_plain(cell)))
+		widths[c] = math.max(widths[c], vtk.text_width(vtk.markdown_plain(cell)))
 	}
 	for row in rows {
 		for c in 0 .. math.min(columns, row.len) {
-			widths[c] = math.max(widths[c], vtk.text_width(inline_plain(row[c])))
+			widths[c] = math.max(widths[c], vtk.text_width(vtk.markdown_plain(row[c])))
 		}
 	}
 	available := math.max(1, area.w - columns - 1)
@@ -683,8 +507,7 @@ fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, b
 			screen.put(x, y, `│`, slide_dim(), bg, 0)
 		}
 		x++
-		runs := inline_runs(cell)
-		draw_runs(mut screen, x, y, widths[c], runs, fg, bg, vtk.bold)
+		screen.markdown_text(vtk.Rect{x, y, widths[c], 1}, cell, fg, bg, vtk.bold)
 		x += widths[c]
 		screen.put(x, y, `│`, slide_dim(), bg, 0)
 		x++
@@ -708,7 +531,7 @@ fn draw_table(mut screen vtk.Screen, area vtk.Rect, lines []string, first int, b
 			screen.put(x, y, `│`, slide_dim(), bg, 0)
 			x++
 			cell := if c < row.len { row[c] } else { '' }
-			draw_runs(mut screen, x, y, widths[c], inline_runs(cell), fg, bg, 0)
+			screen.markdown_text(vtk.Rect{x, y, widths[c], 1}, cell, fg, bg, 0)
 			x += widths[c]
 		}
 		screen.put(x, y, `│`, slide_dim(), bg, 0)
@@ -857,15 +680,8 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			}
 			if level <= 6 && level < trim.len && trim[level] == ` ` {
 				text := trim[level + 1..]
-				runs := inline_runs(text)
-				width := runs_width(runs)
-				x := if level == 1 {
-					area.x + math.max(0, (area.w - width) / 2)
-				} else {
-					area.x
-				}
 				attr := vtk.bold | if level >= 3 { vtk.underline } else { 0 }
-				draw_runs(mut screen, x, y, area.w, runs, fg, bg, attr)
+				screen.markdown_text(vtk.Rect{area.x, y, area.w, 1}, text, fg, bg, attr, center: level == 1)
 				y++
 				if level == 1 && options.presentation && y < bottom {
 					screen.fill(vtk.Rect{area.x + area.w / 3, y, math.max(1, area.w / 3), 1},
@@ -891,81 +707,29 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				continue
 			}
 		}
-		if trim.starts_with('> ') || trim == '>' {
-			text := trim[1..].trim_space()
-			prefix := '│ '
-			screen.text(area.x, y, prefix, muted_on(bg), bg, 0)
-			for wrapped in wrap_text(text, math.max(1, area.w - 2)) {
-				if y >= bottom {
-					break
-				}
-				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(wrapped),
-					muted_on(bg), bg, vtk.italic)
-				y++
-			}
-			i++
-			continue
-		}
-		if trim.starts_with('- [ ] ') || trim.starts_with('- [x] ') || trim.starts_with('- [X] ') {
-			mark := if trim[3] in [u8(`x`), u8(`X`)] { '☑ ' } else { '☐ ' }
-			text := trim[6..]
-			for n, part in wrap_text(text, math.max(1, area.w - 2)) {
-				if y >= bottom {
-					break
-				}
-				if n == 0 {
-					screen.text(area.x, y, mark, accent_on(bg), bg, 0)
-				}
-				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
-				y++
-			}
-			i++
-			continue
-		}
-		if trim.starts_with('- ') || trim.starts_with('* ') || trim.starts_with('+ ') {
-			text := trim[2..]
-			wrapped := wrap_text(text, math.max(1, area.w - 2))
-			for n, part in wrapped {
-				if y >= bottom {
-					break
-				}
-				if n == 0 {
-					screen.text(area.x, y, '• ', accent_on(bg), bg, 0)
-				}
-				draw_runs(mut screen, area.x + 2, y, area.w - 2, inline_runs(part), fg, bg, 0)
-				y++
-			}
-			i++
-			continue
-		}
-		if trim.len > 2 && trim[0] >= `0` && trim[0] <= `9` {
+		mut text, mut prefix := trim, ''
+		quote := trim.starts_with('> ') || trim == '>'
+		if quote {
+			text, prefix = trim[1..].trim_space(), '│ '
+		} else if trim.starts_with('- [ ] ') || trim.starts_with('- [x] ') || trim.starts_with('- [X] ') {
+			text = trim[6..]
+			prefix = if trim[3] in [u8(`x`), u8(`X`)] { '☑ ' } else { '☐ ' }
+		} else if trim.starts_with('- ') || trim.starts_with('* ') || trim.starts_with('+ ') {
+			text, prefix = trim[2..], '• '
+		} else if trim.len > 2 && trim[0].is_digit() {
 			if dot := trim.index('. ') {
 				if dot > 0 && dot < 4 {
-					prefix := trim[..dot + 2]
-					text := trim[dot + 2..]
-					for n, part in wrap_text(text, math.max(1, area.w - prefix.len)) {
-						if y >= bottom {
-							break
-						}
-						if n == 0 {
-							screen.text(area.x, y, prefix, accent_on(bg), bg, 0)
-						}
-						draw_runs(mut screen, area.x + prefix.len, y, area.w - prefix.len,
-							inline_runs(part), fg, bg, 0)
-						y++
-					}
-					i++
-					continue
+					text, prefix = trim[dot + 2..], trim[..dot + 2]
 				}
 			}
 		}
-		for wrapped in wrap_text(trim, area.w) {
-			if y >= bottom {
-				break
-			}
-			draw_runs(mut screen, area.x, y, area.w, inline_runs(wrapped), fg, bg, 0)
-			y++
+		if prefix != '' {
+			screen.text(area.x, y, prefix, if quote { muted_on(bg) } else { accent_on(bg) }, bg, 0)
 		}
+		indent := vtk.text_width(prefix)
+		rows := screen.markdown_text(vtk.Rect{area.x + indent, y, area.w - indent, bottom - y},
+			text, if quote { muted_on(bg) } else { fg }, bg, if quote { vtk.italic } else { 0 }, wrap: .word)
+		y += math.max(1, rows)
 		i++
 	}
 	return math.min(area.h, y - area.y)

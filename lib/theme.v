@@ -1,5 +1,7 @@
 module vtk
 
+import strconv
+
 // Basic ANSI colors retain the same numbering as lib/term.
 pub const black = 0
 pub const red = 1
@@ -53,6 +55,37 @@ pub fn theme_default() Theme { return Theme{} }
 
 pub fn color_rgb(r int, g int, b int) int {
 	return 0x1000000 | clamp(r, 0, 255) << 16 | clamp(g, 0, 255) << 8 | clamp(b, 0, 255)
+}
+
+// color_parse accepts #RGB, #RRGGBB and the named colors used in slide decks.
+pub fn color_parse(text string) ?int {
+	value := text.trim_space().to_lower()
+	if value.starts_with('#') {
+		if value.len !in [4, 7] { return none }
+		for i in 1 .. value.len {
+			if !value[i].is_hex_digit() { return none }
+		}
+		rgb := int(strconv.parse_uint(value[1..], 16, 24) or { return none })
+		if value.len == 4 {
+			return color_rgb((rgb >> 8) * 17, ((rgb >> 4) & 15) * 17, (rgb & 15) * 17)
+		}
+		return color_rgb(rgb >> 16, (rgb >> 8) & 255, rgb & 255)
+	}
+	return match value {
+		'black' { black }
+		'red' { red }
+		'green' { green }
+		'yellow' { yellow }
+		'blue' { blue }
+		'magenta', 'purple' { magenta }
+		'cyan' { cyan }
+		'white' { white }
+		'gray', 'grey' { gray }
+		'orange' { color_rgb(255, 140, 0) }
+		'pink' { color_rgb(238, 96, 168) }
+		'lime' { color_rgb(121, 201, 66) }
+		else { none }
+	}
 }
 
 pub fn color_256(index int) int { return 0x2000000 | clamp(index, 0, 255) }

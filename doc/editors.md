@@ -93,10 +93,25 @@ offsets for applications that build their own outlines.
 Inline code accepts matching runs of multiple backticks. Fences retain source rows.
 Underline uses `<u>text</u>`. Strikethrough accepts `~~text~~` and `<s>text</s>`.
 In VTK Word, right-click with text selected and open **Format** to choose
-**Bold**, **Italic**, **Underline**, **Strikethrough**, **Code**, or **Font…**.
+**Bold**, **Italic**, **Underline**, **Strikethrough**, **Code**, **Font…**, or **Text color…**.
 The Font picker applies Unicode text styles. The same commands are available
 from the window's **Format** menu. The toolbar also has **U** and **Strike**
 buttons.
+
+In Word and Slides, select text and choose **Format → Text color…**. The
+picker writes a separate span for each selected line. You can also type the
+tags directly in any VTK Markdown control.
+
+```markdown
+A <span style="color: #59adff">blue **highlight**</span> and <font color="red">a warning</font>.
+```
+
+Use `#RGB`, `#RRGGBB`, or a VTK color name such as `red`, `orange`, or `cyan`.
+Wrap a phrase on one source line. Its color follows it across visual line
+breaks. Nested colors restore the surrounding color when they close.
+Source views and code samples show the tags literally. Other Markdown
+readers may ignore inline colors.
+
 Code blocks use a small single-pass tokenizer for common keywords, strings,
 numbers and comments, including unknown or omitted language tags. `diff` and
 `patch` fences use unified diff colors. Untagged blocks detect diff headers.

@@ -446,7 +446,7 @@ fn test_html_export_includes_visible_slides_and_omits_speaker_notes() {
 	mut deck := new_deck_state(app.window('Slides', 40, 12))
 	deck.slides = [Slide{body: '# Hidden first', hidden: true},
 		Slide{body: '# First & <second>', notes: 'Private presenter cue'},
-		Slide{body: '# Hidden middle', hidden: true}, Slide{body: '# Another slide'}]
+		Slide{body: '# Hidden middle', hidden: true}, Slide{body: '# <span style="color: #abcdef">Another slide</span>'}]
 	path := os.join_path(os.temp_dir(), 'vtk-slides-html-${os.getpid()}.html')
 	defer { os.rm(path) or {} }
 	mut out := os.create(path) or { panic(err) }
@@ -454,6 +454,7 @@ fn test_html_export_includes_visible_slides_and_omits_speaker_notes() {
 	out.close()
 	html := os.read_file(path) or { panic(err) }
 	assert html.contains('First &amp; &lt;second&gt;')
+	assert html.contains('color:#abcdef;') && !html.contains('&lt;span')
 	assert html.contains('aria-label="Slide 1">')
 	assert html.contains('Another slide') && html.contains('aria-label="Slide 2" hidden')
 	assert !html.contains('Private presenter cue') && !html.contains('Hidden first') && !html.contains('Hidden middle')
@@ -522,4 +523,46 @@ fn test_filmstrip_thumbnails_keep_aspect_when_resized() {
 	last := deck.thumbnails.last().rect()
 	app.dispatch(vtk.Event{ ...divider, x: last.x + 1, y: last.y + 1 })
 	assert deck.current == deck.slides.len - 1
+}
+
+fn test_slide_colors_survive_wrapping_and_preserve_literal_code() {
+	mut screen := vtk.Screen{}
+	screen.resize(12, 6)
+	mut cache := ImageCache{}
+	body := '# <font color="red">Hi</font>\n- <span style="color: #0bd">**first second**</span> end\n```\n<font color="red">\n```'
+	render_slide_body(mut screen, vtk.Rect{0, 0, 12, 6}, body, SlidePaint{cache: &cache},
+		vtk.white, vtk.black)
+	cells := screen.cell_snapshot()
+	assert plain_title(body) == 'Hi'
+	assert cells[5].glyph == 'H' && cells[5].fg == vtk.red
+	for i, word in ['first', 'second'] {
+		at := (i + 1) * 12 + 2
+		part := cells[at..at + word.len]
+		assert part.map(it.glyph).join('') == word
+		assert part.all(it.fg == vtk.color_rgb(0, 187, 221) && it.attr == vtk.bold)
+	}
+	assert cells[33].glyph == 'e' && cells[33].fg == vtk.white
+	assert screen.snapshot().contains('<font colo')
+}
+
+fn test_slide_text_color_menu_updates_deck_and_undo() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
+	deck.reveal_editor(mut app)
+	assert deck.editor.replace_range(0, deck.editor.text().len, 'Title')
+	deck.editor.anchor = 0
+	format := deck.window.children().filter(it.text() == 'Format')[0]
+	mut item := format.children().filter(it.text() == 'Text color...')[0]
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing color picker') }
+		assert dialog.text() == 'Text color'
+		app.set_focus(dialog.get_default_button() or { panic('missing OK') })
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	item.fire()
+	assert deck.slides[deck.current].body == '<span style="color: #59adff">Title</span>'
+	deck.undo_deck(mut app)
+	assert deck.editor.text() == 'Title'
 }

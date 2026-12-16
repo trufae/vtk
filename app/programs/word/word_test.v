@@ -231,3 +231,37 @@ fn test_outline_nests_headings_and_keeps_branches_aligned_when_labels_wrap() {
 	app.dispatch(vtk.Event{kind: .mouse, button: .left, pressed: true, x: outline.x + 2, y: outline.y + 1})
 	assert doc.outline.tree_rows().len == 6
 }
+
+fn test_text_color_menu_wraps_each_line_as_one_edit() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	launch(mut app)
+	window := app.top_window() or { panic('missing Word window') }
+	mut doc := window.context[Document]() or { panic('missing Word document') }
+	format := window.children().filter(it.text() == 'Format')[0]
+	mut item := format.children().filter(it.text() == 'Text color...')[0]
+	original := '# Café\n\n- finish'
+	doc.view.set_markdown_mode(.edit)
+	doc.view.set_text(original)
+	doc.view.anchor = 0
+	doc.view.cursor = original.len
+	app.after(0, fn (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing color picker') }
+		assert dialog.text() == 'Text color'
+		mut sliders := dialog.children()[0].children().filter(it.kind == .slider)
+		for i, mut slider in sliders { slider.set_value([0, 17, 255][i]) }
+		app.set_focus(dialog.get_default_button() or { panic('missing OK') })
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	item.fire()
+	assert doc.view.text() == '# <span style="color: #0011ff">Café</span>\n\n- <span style="color: #0011ff">finish</span>'
+	assert doc.view.undo() && doc.view.text() == original
+	app.after(0, fn (mut app vtk.App) {
+		app.dispatch(vtk.Event{key: int(vtk.Key.escape)})
+	})
+	item.fire()
+	assert doc.view.text() == original
+	doc.view.set_markdown_mode(.read)
+	item.fire()
+	assert doc.view.text() == original
+}

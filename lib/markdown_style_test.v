@@ -159,3 +159,65 @@ fn test_code_background_follows_theme_changes_and_can_be_disabled() {
 	app.draw_editor(mut c)
 	assert app.screen.cells[6].fg == app.theme.dim
 }
+
+fn test_inline_colors_in_markdown_keep_styles_and_source_offsets() {
+	mut app := new_app()
+	defer { app.fini() }
+	app.screen.resize(90, 4)
+	open := '<span style="color: #12AbEF;">'
+	line := open + '**é**<font color=black>B</font>[C](url)`D`</span>E'
+	mut c := markdown(line)
+	c.md.hide_status = true
+	c.md.styles.code_block.fg = green
+	c.layout(Rect{0, 0, 90, 4})
+	color := color_rgb(18, 171, 239)
+	for mode in [MarkdownMode.edit, .read] {
+		c.set_markdown_mode(mode)
+		app.draw_editor(mut c)
+		cells := app.screen.cells[..5].clone()
+		assert cells.map(it.glyph).join('') == 'éBCDE'
+		assert cells.map(it.fg) == [color, black, color, color, app.theme.fg]
+		assert cells[0].attr == bold && cells[2].attr == underline
+		glyphs := c.markdown_rows()[0].glyphs
+		assert glyphs[0].at == open.len + 2 && glyphs[0].end == open.len + 2 + 'é'.len
+		assert glyphs[2].link == 'url'
+	}
+	c.anchor = open.len + 2
+	c.cursor = c.anchor + 'é'.len
+	app.draw_editor(mut c)
+	assert app.screen.cells[0].fg == app.theme.sel_fg
+	c.anchor = -1
+	for mode in [MarkdownMode.source, .source_read] {
+		c.set_markdown_mode(mode)
+		app.draw_editor(mut c)
+		assert app.screen.cells[..line.runes().len].map(it.glyph).join('') == line
+	}
+}
+
+fn test_markdown_color_tags_respect_literals_and_invalid_values() {
+	for literal in ['<font color="#12345g">bad</font>', '<span style="background:red">x</span>',
+		'<span style="color:unknown">x</span>', '</font>',
+		'<font color="red">unfinished', '<span style="color:red">mismatch</font>'] {
+		assert markdown_plain(literal) == literal
+	}
+	tag := '<font color="red">test</font>'
+	assert markdown_plain('`' + tag + '`') == tag
+	assert markdown_plain('\\' + tag) == tag
+	assert markdown_plain("<FONT COLOR='red'>test</FONT>") == 'test'
+	assert color_parse('#a0F')? == color_rgb(170, 0, 255)
+}
+
+fn test_markdown_decoration_leaves_fences_and_table_structure_intact() {
+	source := '# Heading\n1. Item\n![Alt](pic.png)\n\n```\nliteral\n```\n\n| A | B |\n| --- | --- |\n| 1 | 2 |'
+	mut c := markdown(source)
+	c.anchor = 0
+	c.cursor = source.len
+	assert c.markdown_decorate('<font color="red">', '</font>')
+	assert c.text().contains('1. <font color="red">Item</font>\n![<font color="red">Alt</font>](pic.png)')
+	assert c.text().contains('```\nliteral\n```')
+	assert c.text().contains('| <font color="red">A</font> | <font color="red">B</font> |\n| --- | --- |')
+	assert c.undo() && c.text() == source
+	link := inline_markdown('[<font color="blue">Link</font>](url)', 0, 0)
+	assert link.map(it.r).string() == 'Link'
+	assert link.all(it.color == ?int(blue) && it.link == 'url')
+}

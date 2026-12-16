@@ -55,6 +55,7 @@ enum SlideAction {
 	code
 	strike
 	font
+	text_color
 	image
 	chart_columns
 	chart_bars
@@ -579,6 +580,12 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.code { wrap_selection(mut deck, '`', '`', mut app) }
 		.strike { wrap_selection(mut deck, '~~', '~~', mut app) }
 		.font { choose_font(mut deck, mut app) }
+		.text_color {
+			deck.reveal_editor(mut app)
+			deck.last_text_edit = 0
+			common.pick_text_color(mut app, deck.window, mut deck.editor)
+			deck.last_text_edit = 0
+		}
 		.image { insert_image(mut deck, mut app) }
 		.chart_columns { deck.insert_chart('columns', mut app) }
 		.chart_bars { deck.insert_chart('bars', mut app) }
@@ -602,7 +609,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.about { app.about_app_for(deck.window, app_info) }
 		.help {
 			app.msgbox_for(deck.window, 'VTK Slides',
-				'Edit slides as Markdown. **bold**, *italic*, `code`, lists, tables and images are rendered in previews and presentations.\n\nShape blocks:\n```slide\nrect 10 10 40 30 #59adff\nline 10 80 90 80 #ffd114\ncircle 75 25 10 #79c942\n```\n\nCoordinates are percentages of the slide. Shapes accept #rrggbb or named colors.\n\nChart blocks:\n```chart columns|Revenue\n|Q1|Q2|Q3|Q4\nRevenue|12|18|15|24\nPlan|10|14|18|20\n```\n\nImages are Markdown image links: ![caption](image.png). PNG and JPEG are decoded.\n\nDecks save as Markdown separated by <!-- slide -->. Speaker notes live below the slide editor and are saved in hidden HTML comments, so they never appear in previews or presentations. File > Settings chooses the presentation transition: none, slide (direction follows next/previous), or fade out/in. F5 presents, F9 toggles the sidebar, Ctrl-E shows source, Ctrl-Shift-N toggles notes.')
+				'Edit slides as Markdown. **bold**, *italic*, `code`, lists, tables and images are rendered in previews and presentations. Select text and choose Format > Text color to color it.\n\nShape blocks:\n```slide\nrect 10 10 40 30 #59adff\nline 10 80 90 80 #ffd114\ncircle 75 25 10 #79c942\n```\n\nCoordinates are percentages of the slide. Shapes accept #rrggbb or named colors.\n\nChart blocks:\n```chart columns|Revenue\n|Q1|Q2|Q3|Q4\nRevenue|12|18|15|24\nPlan|10|14|18|20\n```\n\nImages are Markdown image links: ![caption](image.png). PNG and JPEG are decoded.\n\nDecks save as Markdown separated by <!-- slide -->. Speaker notes live below the slide editor and are saved in hidden HTML comments, so they never appear in previews or presentations. File > Settings chooses the presentation transition: none, slide (direction follows next/previous), or fade out/in. F5 presents, F9 toggles the sidebar, Ctrl-E shows source, Ctrl-Shift-N toggles notes.')
 		}
 	}
 	deck.refresh()
@@ -765,6 +772,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	menu_item(mut format, deck, 'Code', .code, shortcut: 'Ctrl-K')
 	menu_item(mut format, deck, 'Strikethrough', .strike)
 	menu_item(mut format, deck, 'Font...', .font)
+	menu_item(mut format, deck, 'Text color...', .text_color)
 	format.menu_separator()
 	menu_item(mut format, deck, 'Shape fill...', .shape_fill)
 	mut slide_menu := deck.window.add_menu('Slide')

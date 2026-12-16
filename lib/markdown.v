@@ -225,15 +225,65 @@ fn line_glyphs(text string, offset int, attr int, task int) []Glyph {
 	return grapheme_glyphs(out)
 }
 
+struct MarkdownColor {
+	at   int
+	name string
+	fg   int
+}
+
+// Accept only a single color declaration. Other HTML stays visible as text.
+fn markdown_color(tag string, at int) ?MarkdownColor {
+	key, raw := tag.split_once('=') or { return none }
+	mut value := raw.trim_space()
+	if value.len >= 2 && value[0] in [u8(`"`), u8(`'`)] && value[0] == value[value.len - 1] {
+		value = value[1..value.len - 1].trim_space()
+	}
+	match key.trim_space() {
+		'font color' { return MarkdownColor{at, 'font', color_parse(value)?} }
+		'span style' {
+			property, color := value.trim_right(';').split_once(':') or { return none }
+			if property.trim_space() != 'color' { return none }
+			return MarkdownColor{at, 'span', color_parse(color)?}
+		}
+		else { return none }
+	}
+}
+
 fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
+	glyphs, unclosed := inline_glyphs(text, offset, initial_attr, [])
+	if unclosed.len == 0 { return grapheme_glyphs(glyphs) }
+	// Keep incomplete tags visible while editing, even if a closing tag
+	// appears inside a code span or behind an escape.
+	literal, _ := inline_glyphs(text, offset, initial_attr, unclosed)
+	return grapheme_glyphs(literal)
+}
+
+fn inline_glyphs(text string, offset int, initial_attr int, literal []MarkdownColor) ([]Glyph, []MarkdownColor) {
 	mut out := []Glyph{}
+	mut skipped := 0
 	mut i, mut attr := 0, initial_attr
+	mut colors := []MarkdownColor{}
+	mut color := ?int(none)
 	for i < text.len {
 		if text[i] == `<` {
 			if close := text[i..].index('>') {
 				tag := text[i + 1..i + close].to_lower()
 				closing := tag.starts_with('/')
 				name := if closing { tag[1..] } else { tag }
+				if closing && colors.len > 0 && colors.last().name == name {
+					colors.delete_last()
+					color = if colors.len > 0 { ?int(colors.last().fg) } else { none }
+					i += close + 1
+					continue
+				}
+				if skipped < literal.len && literal[skipped].at == i {
+					skipped++
+				} else if span := markdown_color(tag, i) {
+					colors << span
+					color = span.fg
+					i += close + 1
+					continue
+				}
 				bit := match name {
 					'u' { underline }
 					's' { strikethrough }
@@ -250,7 +300,7 @@ fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
 		}
 		if text[i] == `\\` && i + 1 < text.len {
 			r, n := utf8.decode_rune_at(text, i + 1)
-			out << Glyph{ r: r, at: offset + i + 1, end: offset + i + 1 + n, attr: attr }
+			out << Glyph{ r: r, at: offset + i + 1, end: offset + i + 1 + n, attr: attr, color: color }
 			i += 1 + n
 			continue
 		}
@@ -260,7 +310,7 @@ fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
 				mut opening := i
 				for opening < text.len && text[opening] == 96 { opening++ }
 				for glyph in line_glyphs(text[opening..end], offset + opening, attr, -1) {
-					out << Glyph{ ...glyph, element: .inline_code }
+					out << Glyph{ ...glyph, color: color, element: .inline_code }
 				}
 				i = span_end
 				continue
@@ -281,8 +331,13 @@ fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
 				close := i + 1 + close_rel
 				if end_rel := text[close + 2..].index(')') {
 					end := close + 2 + end_rel
-					for g in line_glyphs(text[i + 1..close], offset + i + 1, attr, -1) {
-						out << Glyph{ ...g, link: text[close + 2..end] }
+					link_text := text[i + 1..close]
+					link_text_at := offset + i + 1
+					glyphs := if link_text.contains('<') { inline_markdown(link_text, link_text_at, attr) } else {
+						line_glyphs(link_text, link_text_at, attr, -1)
+					}
+					for g in glyphs {
+						out << Glyph{ ...g, color: if g.color != none { g.color } else { color }, link: text[close + 2..end] }
 					}
 					i = end + 1
 					continue
@@ -295,10 +350,11 @@ fn inline_markdown(text string, offset int, initial_attr int) []Glyph {
 			at:   offset + i
 			end:  offset + i + max(1, n)
 			attr: attr
+			color: color
 		}
 		i += max(1, n)
 	}
-	return grapheme_glyphs(out)
+	return out, colors
 }
 
 fn task_offset(line string) int {
@@ -337,5 +393,116 @@ pub fn (mut c Ctl) toggle_task(at int) bool {
 	edit.redo = []
 	c.update_edit_text(mut edit, text[..task] + after + text[task + 1..])
 	c.fire()
+	return true
+}
+
+// markdown_plain returns the visible text of one inline Markdown fragment.
+pub fn markdown_plain(text string) string {
+	if !text.contains_any('<[*_~`\\') { return text }
+	return inline_markdown(text, 0, 0).map(glyph_text(it)).join('')
+}
+
+@[params]
+pub struct MarkdownTextOptions {
+pub:
+	wrap   TextWrapMode
+	center bool
+}
+
+// markdown_text draws one inline Markdown fragment and returns the rows used.
+// Wrap after parsing so hidden syntax costs no columns and styles cross wraps.
+pub fn (mut s Screen) markdown_text(area Rect, text string, fg int, bg int, attr int, options MarkdownTextOptions) int {
+	if area.w <= 0 || area.h <= 0 { return 0 }
+	glyphs := inline_markdown(text, 0, 0)
+	mut start, mut row := 0, 0
+	for start < glyphs.len && row < area.h {
+		end := if options.wrap == .none { glyphs.len } else {
+			text_wrap_end(glyphs, start, 0, area.w, 4, options.wrap)
+		}
+		line := glyphs[start..end]
+		mut col := if options.center { max(0, (area.w - markdown_glyph_width(line)) / 2) } else { 0 }
+		for g in line {
+			if g.r == `\t` {
+				col += 4 - col % 4
+				continue
+			}
+			width := glyph_width(g)
+			if col + width > area.w { break }
+			style := if g.element == .inline_code || g.link != '' { g.attr | underline } else { g.attr }
+			s.put_grapheme(area.x + col, area.y + row, glyph_text(g), width, g.color or { fg }, bg, style | attr)
+			col += width
+		}
+		start = end
+		row++
+	}
+	return row
+}
+
+// markdown_decorate applies inline delimiters to each selected line as one
+// edit. Leave block markers and code fences intact.
+pub fn (mut c Ctl) markdown_decorate(prefix string, suffix string) bool {
+	if c.kind != .markdown || c.is_readonly() || c.destroyed { return false }
+	c.sync_edit_view()
+	a, b := c.selection()
+	text := c.text()
+	if a < 0 || b > text.len { return false }
+	if a == b {
+		if !c.replace_range(a, b, prefix + suffix) { return false }
+		c.cursor = a + prefix.len
+		return true
+	}
+	mut fence := MarkdownFence{}
+	mut at := 0
+	mut parts := []string{}
+	mut copied := a
+	for at < b {
+		end := line_end(text, at)
+		line := text[at..end]
+		trim := line.trim_left(' ')
+		indent := line.len - trim.len
+		start := at
+		at = end + 1
+		if fence.advance(trim, indent) || fence.marker != 0 || end <= a || indent >= 4
+			|| trim.starts_with('\t') || trim.starts_with('<!--') || trim.starts_with(':::') { continue }
+		if trim in ['---', '***', '___'] { continue }
+		mut left := start + indent
+		mut right := start + line.trim_right(' \t\r').len
+		level, title, stop := markdown_heading(trim)
+		if level > 0 {
+			right = left + stop
+			left += title
+		} else if trim.starts_with('![') {
+			close := trim.index('](') or { continue }
+			right = left + close
+			left += 2
+		} else if task_offset(line) >= 0 {
+			left += 6
+		} else if trim.len >= 2 && trim[0] in [u8(`-`), u8(`*`), u8(`+`), u8(`>`)] && trim[1] == ` ` {
+			left += 2
+		} else if trim.len > 2 && trim[0].is_digit() {
+			if dot := trim.index('. ') {
+				if dot > 0 && dot < 4 { left += dot + 2 }
+			}
+		}
+		left, right = max(a, left), min(b, right)
+		if left >= right { continue }
+		cells := if line.contains('|') { markdown_cells(line, start) } else { []MarkdownCell{} }
+		if cells.len > 0 {
+			if _ := markdown_table_alignments(line) { continue }
+			for cell in cells {
+				from, to := max(left, cell.at), min(right, cell.end)
+				if from >= to { continue }
+				parts << text[copied..from] + prefix + text[from..to] + suffix
+				copied = to
+			}
+		} else {
+			parts << text[copied..left] + prefix + text[left..right] + suffix
+			copied = right
+		}
+	}
+	if parts.len == 0 { return false }
+	parts << text[copied..b]
+	if !c.replace_range(a, b, parts.join('')) { return false }
+	if parts.len == 2 && copied == b { c.cursor = b + prefix.len }
 	return true
 }

@@ -115,7 +115,7 @@ fn plain_title(body string) string {
 		if trim.starts_with('#') {
 			trim = trim.trim_left('#').trim_space()
 		}
-		title := inline_plain(trim).trim_space()
+		title := vtk.markdown_plain(trim).trim_space()
 		if title != '' {
 			return if title.runes().len > 48 { title.runes()[..48].string() + '…' } else { title }
 		}

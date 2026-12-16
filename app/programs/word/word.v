@@ -60,6 +60,7 @@ enum Cmd {
 	align_justify
 	insert_table
 	choose_font
+	text_color
 	about
 }
 
@@ -98,7 +99,7 @@ fn update(mut doc Document) {
 				break
 			}
 		}
-		mut node := doc.outline.tree_add(parent, heading.text) or { continue }
+		mut node := doc.outline.tree_add(parent, vtk.markdown_plain(heading.text)) or { continue }
 		node.data = heading.offset
 		levels[heading.level - 1] = node
 		for i in heading.level .. levels.len { levels[i] = none }
@@ -328,20 +329,7 @@ fn decorate(mut doc Document, cmd Cmd) {
 	} else {
 		'~~', '~~'
 	}
-	selected := doc.view.text()[a..b]
-	if !selected.contains('\n') {
-		wrap(mut doc, prefix, suffix)
-		return
-	}
-	mut lines := selected.split('\n')
-	for i, line in lines {
-		left := line.trim_left(' \t')
-		content := left.trim_right(' \t\r')
-		if content == '' { continue }
-		start := line.len - left.len
-		lines[i] = line[..start] + prefix + content + suffix + left[content.len..]
-	}
-	doc.view.replace_range(a, b, lines.join('\n'))
+	doc.view.markdown_decorate(prefix, suffix)
 }
 
 const table_max_columns = 12
@@ -546,6 +534,7 @@ fn document_action(mut doc Document, cmd Cmd, mut app vtk.App) {
 		.align_justify { doc.view.markdown_align(.justify) }
 		.insert_table { insert_table(mut doc, mut app) }
 		.choose_font { choose_font(mut doc, mut app) }
+		.text_color { common.pick_text_color(mut app, doc.window, mut doc.view) }
 		.about { app.about_app_for(doc.window, app_info) }
 		else {}
 	}
@@ -622,6 +611,7 @@ fn inline_format_items(mut menu vtk.Ctl, doc &Document) {
 		MenuEntry{'Code', .code},
 	])
 	menu_item(mut menu, doc, 'Font...', .choose_font)
+	menu_item(mut menu, doc, 'Text color...', .text_color)
 }
 
 fn selection_menu_items(editor &vtk.Ctl, mut menu vtk.Ctl) {
