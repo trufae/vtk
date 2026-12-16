@@ -67,6 +67,9 @@ unsupported characters always use plain text.
 
 ## Set image options in Markdown
 
+Choose **Edit text** to edit the full image link, including the path and
+rendering options. **Ctrl-E** shows the raw Markdown for the entire slide.
+
 ````markdown
 ![Caption](photo.png) {mode=braille}
 

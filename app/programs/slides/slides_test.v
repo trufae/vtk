@@ -254,6 +254,31 @@ fn test_slide_workspace_can_edit_source_and_return_to_preview() {
 	assert deck.canvas.has_focus() && app.snapshot().contains('Updated title')
 }
 
+fn test_edit_text_shows_and_saves_literal_markdown_image_paths() ! {
+	dir := util.temp_dir(pattern: 'vtk-image-path-')!
+	defer { os.rmdir_all(dir) or {} }
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	path := os.join_path(dir, 'pictures.md')
+	empty_caption := '![](photo_one_(1).png) {mode=ascii_color}'
+	captioned := '![Map](folder/map_2.png)'
+	body := '# Photos\n\n${empty_caption}\n${captioned}'
+	mut deck := open_deck_window(mut app, path, [Slide{body: body}])
+	deck.action(.edit_text, mut app)
+	app.redraw()
+	assert app.snapshot().contains(empty_caption)
+	assert app.snapshot().contains(captioned)
+	assert deck.editor.text() == body && !deck.dirty
+	start := body.index('photo_one') or { panic('missing image path') }
+	assert deck.editor.replace_range(start, start + 'photo_one'.len, 'photo_two')
+	assert deck.save(false, mut app)
+	expected := body.replace('photo_one', 'photo_two')
+	assert os.read_file(path)! == expected + '\n'
+	deck.load_text(read_deck_file(path)!, 0, mut app)
+	assert deck.editor.text() == expected
+	assert deck.slides[0].body == expected
+}
+
 fn test_blank_final_slide_and_fenced_separator_roundtrip() {
 	mut app := vtk.new_app()
 	defer { app.fini() }

@@ -680,6 +680,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 	deck.editor.hidden = true
 	deck.editor.scrollbar = true
 	deck.editor.md.hide_status = true
+	deck.editor.md.show_image_source = true
 	deck.editor.set_wrap_mode(.word)
 	deck.editor.set_markdown_mode(.edit)
 	mut editor_pane := vtk.box(true)

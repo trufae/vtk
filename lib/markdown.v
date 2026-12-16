@@ -29,6 +29,7 @@ pub mut:
 	scrollbar_gap    int // Blank columns between the text and a visible scrollbar.
 	section_at       int
 	task_interactive bool = true
+	show_image_source bool // Keep Markdown image lines editable with their paths and attributes visible.
 	linkfn           ?fn (mut Ctl, string, mut App)
 	context_menu_items ?fn (&Ctl, mut Ctl)
 	styles           MarkdownStyles
@@ -125,7 +126,7 @@ fn (c &Ctl) markdown_rows_from(resume TextCheckpoint) ([]TextRow, TextCheckpoint
 				continue
 			}
 		}
-		if source || (row.code && !is_fence) {
+		if source || (row.code && !is_fence) || (c.md.show_image_source && line.contains('![')) {
 			row.glyphs = line_glyphs(line, offset, 0, -1)
 			if row.heading_level > 1 {
 				for i in indent .. indent + row.heading_level {

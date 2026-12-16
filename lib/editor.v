@@ -357,6 +357,7 @@ struct EditorRowsKey {
 	section_at       int
 	page_lines       int
 	task_interactive bool
+	show_image_source bool
 }
 
 // The checkpoint preserves lexer state and backs up far enough for a table
@@ -394,6 +395,7 @@ fn (mut c Ctl) editor_rows() []TextRow {
 		section_at: c.md.section_at
 		page_lines: c.md.page_lines
 		task_interactive: c.md.task_interactive
+		show_image_source: c.md.show_image_source
 	}
 	mut resume := TextCheckpoint{}
 	mut prefix := []TextRow{}
