@@ -69,7 +69,7 @@ pub fn (mut s Screen) draw_image(area Rect, img &RasterImage, options ImageDrawO
 	width, height := i64(target.w) * cell_w, i64(target.h) * cell_h
 	channels := if img.format == .rgba8 { 4 } else { 3 }
 	bg := color_as_rgb(options.bg)
-	matte := if mode in [.blocks, .blocks_gray, .braille, .ascii_background] {
+	matte := if mode in [.blocks, .blocks_gray, .braille] {
 		[u8(bg >> 16), u8(bg >> 8), u8(bg)]!
 	} else {
 		[3]u8{}
@@ -87,9 +87,9 @@ pub fn (mut s Screen) draw_image(area Rect, img &RasterImage, options ImageDrawO
 				right := image_sample_index(column + 1, img.width, width) * channels
 				image_braille_cell(img, rows, left, right, channels, matte, mode)
 			} else {
-				top := img.sample_pixel(rows[0] + left, channels, matte)
-				bottom := img.sample_pixel(rows[1] + left, channels, matte)
-				image_pair_cell(top, bottom, mode)
+				top := img.sample_pixel(rows[0] + left, channels)
+				bottom := img.sample_pixel(rows[1] + left, channels)
+				image_pair_cell(top, bottom, matte, mode)
 			}
 			if pixel := cell {
 				s.put_grapheme(x, y, pixel.glyph, 1, encode_image_color(pixel.fg, options.fg, options.color_depth),
@@ -100,18 +100,21 @@ pub fn (mut s Screen) draw_image(area Rect, img &RasterImage, options ImageDrawO
 }
 
 struct ImageSample {
-	rgb     [3]u8
-	visible bool
+	rgb   [3]u8
+	alpha int
 }
 
-fn (img &RasterImage) sample_pixel(at int, channels int, matte [3]u8) ImageSample {
+fn (img &RasterImage) sample_pixel(at int, channels int) ImageSample {
 	alpha := if channels == 4 { int(img.pixels[at + 3]) } else { 255 }
-	if alpha == 0 { return ImageSample{ rgb: matte } }
-	mut rgb := [img.pixels[at], img.pixels[at + 1], img.pixels[at + 2]]!
-	if alpha < 255 {
-		for i in 0 .. 3 {
-			rgb[i] = u8((int(rgb[i]) * alpha + int(matte[i]) * (255 - alpha) + 127) / 255)
-		}
+	return ImageSample{[img.pixels[at], img.pixels[at + 1], img.pixels[at + 2]]!, alpha}
+}
+
+fn (sample ImageSample) composite(matte [3]u8) [3]u8 {
+	if sample.alpha == 0 { return matte }
+	if sample.alpha == 255 { return sample.rgb }
+	mut rgb := [3]u8{}
+	for i in 0 .. 3 {
+		rgb[i] = u8((int(sample.rgb[i]) * sample.alpha + int(matte[i]) * (255 - sample.alpha) + 127) / 255)
 	}
-	return ImageSample{rgb, true}
+	return rgb
 }

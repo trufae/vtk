@@ -51,29 +51,35 @@ fn image_gray(rgb [3]u8) [3]u8 {
 	return [level, level, level]!
 }
 
-fn image_pair_cell(top ImageSample, bottom ImageSample, mode ImageMode) ?ImageCell {
-	if !top.visible && !bottom.visible { return none }
+fn image_pair_cell(top ImageSample, bottom ImageSample, matte [3]u8, mode ImageMode) ?ImageCell {
+	alpha_sum := top.alpha + bottom.alpha
+	if alpha_sum == 0 { return none }
 	if mode in [.blocks, .blocks_gray] {
-		fg := if mode == .blocks_gray { image_gray(top.rgb) } else { top.rgb }
-		bg := if mode == .blocks_gray { image_gray(bottom.rgb) } else { bottom.rgb }
-		if !top.visible { return ImageCell{ glyph: '▄', fg: bg } }
-		if !bottom.visible { return ImageCell{ glyph: '▀', fg: fg } }
+		top_rgb, bottom_rgb := top.composite(matte), bottom.composite(matte)
+		fg := if mode == .blocks_gray { image_gray(top_rgb) } else { top_rgb }
+		bg := if mode == .blocks_gray { image_gray(bottom_rgb) } else { bottom_rgb }
+		if top.alpha == 0 { return ImageCell{ glyph: '▄', fg: bg } }
+		if bottom.alpha == 0 { return ImageCell{ glyph: '▀', fg: fg } }
 		return ImageCell{ glyph: if fg == bg { ' ' } else { '▀' }, fg: fg, bg: bg }
 	}
+	// Opacity reduces ASCII glyph density without darkening or washing out the ink.
 	mut sum := 0
 	mut color := [3]u8{}
-	mut background := [3]u8{}
 	for i in 0 .. 3 {
-		channel := int(top.rgb[i]) + int(bottom.rgb[i])
+		channel := int(top.rgb[i]) * top.alpha + int(bottom.rgb[i]) * bottom.alpha
 		sum += channel
-		color[i] = u8(channel / 2)
-		background[i] = color[i] / 2
+		color[i] = u8(channel / alpha_sum)
 	}
-	index := min(sum / (6 * (255 / image_ascii_ramp.len)), image_ascii_ramp.len - 1)
+	index := min(sum / (255 * 6 * (255 / image_ascii_ramp.len)), image_ascii_ramp.len - 1)
 	return ImageCell{
 		glyph: printable_ascii[image_ascii_ramp[index] - 32]
 		fg:    if mode != .ascii { color } else { none }
-		bg:    if mode == .ascii_background { background } else { none }
+		// Tint only fully opaque cells so the slide shows through transparent edges.
+		bg:    if mode == .ascii_background && alpha_sum == 2 * 255 {
+			[color[0] / 2, color[1] / 2, color[2] / 2]!
+		} else {
+			none
+		}
 	}
 }
 
@@ -81,10 +87,10 @@ fn image_braille_cell(img &RasterImage, rows [4]int, left int, right int, channe
 	mut pixels := [8][3]u8{}
 	mut visible := false
 	for y in 0 .. 4 {
-		a := img.sample_pixel(rows[y] + left, channels, matte)
-		b := img.sample_pixel(rows[y] + right, channels, matte)
-		pixels[y * 2], pixels[y * 2 + 1] = a.rgb, b.rgb
-		visible = visible || a.visible || b.visible
+		a := img.sample_pixel(rows[y] + left, channels)
+		b := img.sample_pixel(rows[y] + right, channels)
+		pixels[y * 2], pixels[y * 2 + 1] = a.composite(matte), b.composite(matte)
+		visible = visible || a.alpha > 0 || b.alpha > 0
 	}
 	if !visible { return none }
 	if mode == .braille { return image_braille_color(pixels) }

@@ -385,6 +385,39 @@ fn test_image_layers_order_images_with_text_and_shapes() {
 	assert screen.snapshot().split_into_lines()[0] == '########'
 }
 
+fn test_ascii_images_keep_pink_edges_on_light_and_dark_slides() {
+	pink := vtk.color_rgb(255, 64, 160)
+	white := vtk.color_rgb(255, 255, 255)
+	black := vtk.color_rgb(0, 0, 0)
+	// Each column has about 100%, 50%, 25%, or 0% coverage, respectively.
+	img := vtk.raster_image([
+		u8(255), 64, 160, 255, 255, 64, 160, 255, 255, 64, 160, 128, 0, 255, 0, 0,
+		255, 64, 160, 255, 0, 255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0,
+	], 4, 2, .rgba8) or { panic(err) }
+	mut cache := ImageCache{entries: {'pink.png': img}}
+	area := vtk.Rect{0, 0, 10, 4}
+	inner := slide_interior(area, false)
+	start := inner.y * area.w + inner.x
+	mut screen := vtk.Screen{}
+	screen.resize(area.w, area.h)
+	for mode in [vtk.ImageMode.ascii_background, .ascii_color, .ascii] {
+		image := '```slide\nimage 0 0 50 50 ![](pink.png) {mode=${mode}}\n```'
+		for bg in [white, black] {
+			draw_slide(mut screen, area, with_background(image, bg), SlidePaint{cache: &cache})
+			cells := screen.cell_snapshot()[start..start + 4]
+			glyphs := cells.map(it.glyph).join('')
+			assert glyphs == '+,` '
+			assert cells[1..].all(it.bg == bg)
+			if mode != .ascii {
+				assert cells[..3].all(it.fg == pink)
+			}
+			if mode == .ascii_background {
+				assert cells[0].bg == vtk.color_rgb(127, 32, 80)
+			}
+		}
+	}
+}
+
 fn test_image_layers_guide_hit_testing_and_preserve_options_when_moving() {
 	area := vtk.Rect{0, 0, 100, 50}
 	image := 'image 10 5 80 90 ![Chart](image (1).png) {mode=braille layer=front}'
