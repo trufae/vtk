@@ -53,6 +53,7 @@ mut:
 	last_text_edit      i64
 	selected_object     int = -1
 	object_drag         ?ObjectDrag
+	image_preview       ?string
 	current             int
 	next_id             int = 1
 	sidebar_visible     bool = true

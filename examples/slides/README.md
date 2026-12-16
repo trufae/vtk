@@ -30,7 +30,7 @@ make build/slides
 - On a chart slide, choose **Insert → Chart → Edit chart data** to change cells or add a series.
 - Choose **Edit text**, select a phrase, and use **Format → Text color**. In source mode, try `<span style="color: #59adff">blue text</span>`. Colors carry through to the presentation and HTML export.
 - Use **Slide → Background color** and **Format → Shape fill** to try new colors on the design slides.
-- Select a positioned image and use **Format → Image rendering** to choose color half-blocks, grayscale, Braille, or ASCII. Use **Format → Image layer** to place it behind slide content, in source order, or in front. Both commands are also in the image's context menu.
+- Select a positioned image and choose **Format → Image rendering** or **Image layer**. Try different rendering modes and layers in the same dialog. Each selection previews on the slide. **OK** keeps all changes as one edit. **Cancel** or **Esc** restores the original image. Both commands are also in the image's context menu.
 - Right-click or Ctrl+click a shape or positioned image and choose **Delete object**. Use **Edit → Undo** to restore it.
 - Choose **Slide → Hide slide** to skip the selected slide in presentations and HTML exports. Hidden slides stay editable in the filmstrip. Choose **Slide → Show slide** to include the slide again.
 - While the deck editor is active, Slides checks for changes to its Markdown file on disk and asks whether to reload. **Keep editing** preserves your current edits.

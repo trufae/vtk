@@ -478,11 +478,13 @@ fn paint_workspace(mut c vtk.Ctl, mut screen vtk.Screen) {
 	screen.fill(c.content_rect(), ` `, slide_dim(), vtk.color_rgb(38, 45, 59))
 	slide := deck.slides[deck.current] or { return }
 	drag := if c.has_mouse_capture() { deck.object_drag } else { none }
-	body := if active := drag {
+	body := if preview := deck.image_preview {
+		preview
+	} else if active := drag {
 		replace_object_line(slide.body, active.object.index, active.line)
 	} else { slide.body }
 	draw_slide(mut screen, area, body, deck.slide_paint())
-	if deck.selected_object >= 0 {
+	if deck.selected_object >= 0 && deck.image_preview == none {
 		draw_object_selection(mut screen, slide_interior(area, true), body, deck, drag)
 	}
 }

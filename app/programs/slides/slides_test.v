@@ -585,6 +585,47 @@ fn test_image_dialogs_save_per_image_options_and_support_undo() {
 	assert deck.slides[0].body == original
 }
 
+fn test_image_options_preview_on_the_slide_and_cancel_without_editing() {
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	original := '```slide\nimage 10 5 80 90 ![](white.png)\n```'
+	mut deck := open_deck_window(mut app, '', [Slide{body: original}])
+	deck.images.entries[os.join_path(deck.base_dir(), 'white.png')] = vtk.raster_image([u8(255), 255, 255],
+		1, 1, .rgb8) or { panic(err) }
+	deck.selected_object = 1
+	app.redraw()
+	assert !app.snapshot().contains('####')
+	for accept in [false, true] {
+		app.after(0, fn [accept] (mut app vtk.App) {
+			mut modes := app.focused_ctl() or { panic('missing image modes') }
+			modes.set_value(image_modes.index(.ascii))
+			app.redraw()
+			assert app.snapshot().contains('####')
+			assert app.snapshot().contains('Cancel') && app.snapshot().contains('OK')
+			assert !app.snapshot().contains('Apply')
+			modes.set_value(image_modes.index(.blocks))
+			app.redraw()
+			assert !app.snapshot().contains('####')
+			modes.set_value(image_modes.index(.ascii))
+			app.dispatch(vtk.Event{key: int(vtk.Key.tab)})
+			app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+			app.dispatch(vtk.Event{key: int(vtk.Key.tab)})
+			if !accept { app.dispatch(vtk.Event{key: int(vtk.Key.tab)}) }
+			app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+		})
+		deck.action(.image_rendering, mut app)
+		app.redraw()
+		assert deck.image_preview == none && deck.dirty == accept
+		assert app.snapshot().contains('####') == accept
+		assert deck.editor.text() == deck.slides[0].body
+		if !accept { assert deck.slides[0].body == original && deck.undo_stack.len == 0 }
+	}
+	assert deck.slides[0].body.contains('{mode=ascii layer=front}')
+	assert deck.undo_stack.len == 1
+	deck.undo_deck(mut app)
+	assert deck.slides[0].body == original && !deck.dirty
+}
+
 fn test_slide_context_click_deletes_the_topmost_object_with_undo() {
 	for button in [vtk.MouseButton.right, .left] {
 		mut app := vtk.new_app()

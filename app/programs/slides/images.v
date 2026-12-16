@@ -142,30 +142,55 @@ fn draw_slide_image(mut screen vtk.Screen, area vtk.Rect, link ImageLink, img &v
 	}
 }
 
-fn choose_image_attribute(mut deck Deck, mut app vtk.App, layer bool) {
+fn choose_image_attribute(mut deck Deck, mut app vtk.App, focus_layer bool) {
 	slide := deck.slides[deck.current] or { return }
 	index := deck.selected_object
 	line := slide.body.split('\n')[index] or { '' }
-	image := positioned_image(line, vtk.Rect{}) or {
+	image := positioned_image(line, slide_interior(workspace_area(deck.canvas), true)) or {
 		app.notify('Select a positioned image on the slide', 2200)
 		return
 	}
-	mut key, mut value := 'mode', ''
-	if layer {
-		names := ['Behind slide content', 'In source order', 'In front of slide content']
-		choice := app.list_choice_for(deck.window, 'Image layer', names, int(image.link.layer))
-		picked := ImageLayer.from(choice) or { return }
-		if picked == image.link.layer { return }
-		key, value = 'layer', picked.str()
-	} else {
-		names := image_modes.map(it.str().replace('_', ' '))
-		choice := app.list_choice_for(deck.window, 'Image rendering', names, image_modes.index(image.link.mode))
-		picked := image_modes[choice] or { return }
-		if picked == image.link.mode { return }
-		value = picked.str()
+	mut body := vtk.box(true)
+	mut modes := vtk.radio()
+	for mode in image_modes { modes.add_item(mode.str().replace('_', ' ')) }
+	modes.set_value(image_modes.index(image.link.mode))
+	body.add(mut modes)
+	mut heading := vtk.label('Layer')
+	body.add(mut heading)
+	mut layers := vtk.radio()
+	for name in ['Behind content', 'In source order', 'In front of content'] { layers.add_item(name) }
+	layers.set_value(int(image.link.layer))
+	body.add(mut layers)
+	// Always preview from the original line. Only OK creates an undo entry.
+	preview := fn [mut deck, slide, index, line, image, modes, layers] (mut _ vtk.Ctl, mut app vtk.App) {
+		mode := image_modes[modes.get_value()] or { return }
+		layer := ImageLayer.from(layers.get_value()) or { return }
+		mut updated := line
+		if mode != image.link.mode { updated = with_image_attribute(updated, 'mode', mode.str()) }
+		if layer != image.link.layer { updated = with_image_attribute(updated, 'layer', layer.str()) }
+		deck.image_preview = replace_object_line(slide.body, index, updated)
+		app.invalidate()
 	}
+	modes.changed = preview
+	layers.changed = preview
+	ok := add_ok_cancel(mut body)
+	mut window := app.dialog('Image rendering', mut body)
+	defer {
+		deck.image_preview = none
+		app.destroy_ctl(mut window)
+		app.invalidate()
+	}
+	width, _ := app.size()
+	x := if image.bounds.x + image.bounds.w / 2 < width / 2 { width - window.rect().w } else { 0 }
+	app.move(mut window, x, window.rect().y)
+	app.set_default_button(mut window, ok)
+	app.set_focus(if focus_layer { layers } else { modes })
+	deck.image_preview = slide.body
+	if app.modal_for(mut window, deck.window) != 1 { return }
+	updated := deck.image_preview or { return }
 	current := deck.slides[deck.current] or { return }
-	if deck.window.is_closed() || current.id != slide.id || current.body != slide.body { return }
-	deck.replace_slide_body(replace_object_line(slide.body, index, with_image_attribute(line, key, value)), mut app)
+	if updated == slide.body || deck.window.is_closed() || current.id != slide.id
+		|| current.body != slide.body { return }
+	deck.replace_slide_body(updated, mut app)
 	deck.focus_slide(mut app)
 }

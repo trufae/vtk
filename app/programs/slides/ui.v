@@ -364,6 +364,18 @@ fn dialog_cancel(mut c vtk.Ctl, mut app vtk.App) {
 	app.close(mut window)
 }
 
+fn add_ok_cancel(mut body vtk.Ctl) &vtk.Ctl {
+	mut row := vtk.button_bar()
+	mut ok := vtk.button(' OK ')
+	ok.changed = dialog_accept
+	mut cancel := vtk.button('Cancel')
+	cancel.changed = dialog_cancel
+	row.add(mut ok)
+	row.add(mut cancel)
+	body.add(mut row)
+	return ok
+}
+
 fn settings_dialog(mut deck Deck, mut app vtk.App) {
 	mut body := vtk.box(true)
 	mut heading := vtk.label('Presentation transition')
@@ -380,14 +392,7 @@ fn settings_dialog(mut deck Deck, mut app vtk.App) {
 	body.add(mut fit)
 	mut fit_hint := vtk.label('When off, titles wrap at the selected font size.')
 	body.add(mut fit_hint)
-	mut row := vtk.button_bar()
-	mut ok := vtk.button(' OK ')
-	ok.changed = dialog_accept
-	mut cancel := vtk.button('Cancel')
-	cancel.changed = dialog_cancel
-	row.add(mut ok)
-	row.add(mut cancel)
-	body.add(mut row)
+	ok := add_ok_cancel(mut body)
 	mut window := app.dialog('Slides settings', mut body)
 	defer { app.destroy_ctl(mut window) }
 	app.set_default_button(mut window, ok)
