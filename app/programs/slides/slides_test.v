@@ -1,5 +1,6 @@
 module slides
 
+import io.util
 import os
 import vtk
 
@@ -24,16 +25,53 @@ fn test_parse_single_series_chart() {
 }
 
 fn test_transition_preferences() {
-	assert parse_prefs('transition = 0') == SlideTransition.none
-	assert parse_prefs('# Slides preferences\n\ntransition = 1') == SlideTransition.slide
-	assert parse_prefs('transition = 2') == SlideTransition.fade
-	assert parse_prefs('transition = 3') == SlideTransition.cube
-	assert parse_prefs('transition = 1\ntransition = 2') == SlideTransition.slide
+	assert parse_prefs('transition = 0').transition == SlideTransition.none
+	assert parse_prefs('# Slides preferences\n\ntransition = 1').transition == SlideTransition.slide
+	assert parse_prefs('transition = 2').transition == SlideTransition.fade
+	assert parse_prefs('transition = 3').transition == SlideTransition.cube
+	assert parse_prefs('transition = 1\ntransition = 2').transition == SlideTransition.slide
 	for value in ['', '4', '-1', '99', '2fade', '4294967298'] {
-		assert parse_prefs('transition = ${value}') == SlideTransition.none
+		assert parse_prefs('transition = ${value}').transition == SlideTransition.none
 	}
 	assert transition_label(.slide) == 'Slide'
 	assert transition_label(.cube) == 'Cube'
+	assert !parse_prefs('transition = 3').auto_fit_titles
+	assert parse_prefs('auto_fit_titles = 1\ntransition = invalid').auto_fit_titles
+}
+
+fn test_title_auto_fit_is_opt_in_and_saved_separately_from_the_deck() ! {
+	home := util.temp_dir(pattern: 'vtk-slides-settings-')!
+	defer { os.rmdir_all(home) or {} }
+	home_key := $if windows { 'USERPROFILE' } $else { 'HOME' }
+	old_home := os.getenv_opt(home_key)
+	os.setenv(home_key, home, true)
+	defer {
+		if value := old_home { os.setenv(home_key, value, true) } else { os.unsetenv(home_key) }
+	}
+	os.write_file(prefs_file(), 'transition = 3\n')!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	mut deck := open_deck_window(mut app, '', [Slide{body: '<!-- vtk:title-font arcade -->\n# AB CD\nBody'}])
+	original := deck.text()
+	mut screen := vtk.Screen{}
+	screen.resize(32, 16)
+	area := vtk.Rect{0, 0, 32, 16}
+	deck.draw_presentation_slide(mut screen, area, 0)
+	assert screen.snapshot().split_into_lines()[11].contains('Body')
+	app.after(0, fn (mut app vtk.App) {
+		app.dispatch(vtk.Event{key: int(vtk.Key.tab)})
+		assert (app.focused_ctl() or { panic('missing checkbox') }).text().contains('Auto-fit')
+		app.dispatch(vtk.Event{key: int(vtk.Key.space)})
+		dialog := app.top_window() or { panic('missing settings') }
+		app.set_focus(dialog.get_default_button() or { panic('missing OK') })
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	settings_dialog(mut deck, mut app)
+	assert deck.prefs.auto_fit_titles && deck.prefs.transition == .cube
+	assert load_prefs() == deck.prefs
+	assert deck.text() == original && !deck.dirty
+	deck.draw_presentation_slide(mut screen, area, 0)
+	assert screen.snapshot().split_into_lines()[6].contains('Body')
 }
 
 fn slides_test_launcher(mut app vtk.App) {
@@ -51,7 +89,7 @@ fn test_transition_hook_runs() {
 			id:   2
 			body: '# Beta'
 	}]
-	deck.transition = .fade
+	deck.prefs.transition = .fade
 	deck.presentation = app.window('Presentation', 40, 12)
 	deck.start_transition(1, mut app)
 	assert deck.transition_active
@@ -77,7 +115,7 @@ fn test_transition_render() {
 					id:   2
 					body: '# Beta'
 			}]
-			deck.transition = transition
+			deck.prefs.transition = transition
 			deck.transition_active = true
 			deck.transition_to = 1
 			deck.transition_step = step
@@ -101,7 +139,7 @@ fn test_cube_turn_projects_both_faces_and_reverses() {
 		Slide{body: '<!-- vtk:background #cc0000 -->\n**AAAAAAAAAAAA**\n界界界界界界界界界界界界'},
 		Slide{body: '<!-- vtk:background #0000cc -->\n**BBBBBBBBBBBB**'},
 	]
-	deck.transition = .cube
+	deck.prefs.transition = .cube
 	deck.start_transition(1, mut app)
 	mut screen := vtk.Screen{}
 	screen.resize(72, 22)
@@ -573,7 +611,7 @@ fn test_presentation_skips_hidden_slides_in_both_views() {
 		Slide{body: 'First visible'}, Slide{body: 'Hidden middle', hidden: true},
 		Slide{body: 'Next visible'}, Slide{body: 'Hidden last', hidden: true}])
 	mut deck := app.window_list()[0].context[Deck]() or { panic('missing deck') }
-	deck.transition = .none
+	deck.prefs.transition = .none
 	present_slide(mut deck, 0, true, mut app)
 	app.redraw()
 	assert deck.presentation_index == 1
@@ -764,8 +802,9 @@ fn test_title_font_menu_updates_one_slide_and_supports_undo() {
 	format := deck.window.children().filter(it.text() == 'Format')[0]
 	mut item := format.children().filter(it.text() == 'Title font...')[0]
 	mut screen := vtk.Screen{}
-	screen.resize(48, 12)
-	for font, rows in {TitleFont.compact: 3, .plain: 1, .pixel: 4, .arcade: 5} {
+	screen.resize(48, 15)
+	// At 46 usable columns, Pixel and Arcade need two lines at full width.
+	for font, rows in {TitleFont.compact: 3, .plain: 1, .pixel: 8, .arcade: 10} {
 		app.after(0, fn [font] (mut app vtk.App) {
 			for _ in 0 .. int(font) {
 				app.dispatch(vtk.Event{key: int(vtk.Key.down)})
@@ -782,7 +821,7 @@ fn test_title_font_menu_updates_one_slide_and_supports_undo() {
 		other_style, _ := split_slide_style(saved[1].body)
 		assert other_style.title_font == .block
 
-		draw_slide(mut screen, vtk.Rect{0, 0, 48, 12}, saved[0].body, SlidePaint{cache: &deck.images})
+		draw_slide(mut screen, vtk.Rect{0, 0, 48, 15}, saved[0].body, SlidePaint{cache: &deck.images})
 		assert screen.snapshot().contains('Mixed Case') == (font == .plain)
 		assert screen.snapshot().split_into_lines()[rows + 2].contains('Body')
 		deck.undo_deck(mut app)

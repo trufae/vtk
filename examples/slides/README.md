@@ -56,9 +56,14 @@ Slides saves the choice with the deck. To set it by hand, put a comment such
 as `<!-- vtk:title-font arcade -->` at the start of the slide, alongside any
 background setting.
 
-Titles preserve letter case and inline colors. In smaller views, Slides tries
-a narrower version of the chosen block font, then smaller block fonts. It uses
-plain text when no block font fits or a character is missing.
+Titles keep their selected font size as you edit or resize the window.
+Long titles wrap, so leave enough space for the extra rows. Letter case
+and inline colors are preserved across lines.
+
+To keep titles on one line, turn on **File → Settings → Auto-fit titles to
+one line**. Slides then tries narrower letters, smaller fonts and finally
+plain text. This preference is saved locally. ASCII mode and titles with
+unsupported characters always use plain text.
 
 ## Set image options in Markdown
 

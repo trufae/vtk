@@ -91,11 +91,7 @@ fn write_deck_html(mut out os.File, deck &Deck) ! {
 	for slide in deck.slides {
 		if slide.hidden { continue }
 		page++
-		draw_slide(mut screen, vtk.Rect{0, 0, 128, 36}, slide.body, SlidePaint{
-			presentation: true
-			cache:        &deck.images
-			base_dir:     deck.base_dir()
-		})
+		draw_slide(mut screen, vtk.Rect{0, 0, 128, 36}, slide.body, deck.slide_paint())
 		hidden := if page > 1 { ' hidden' } else { '' }
 		title := html.escape(plain_title(slide.body))
 		out.write_string('<section class="slide" aria-label="Slide ${page}. ${title}"${hidden}>\n')!

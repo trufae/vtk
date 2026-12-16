@@ -50,15 +50,15 @@ fn deck_templates() []DeckTemplate {
 @[heap]
 struct TemplateGallery {
 	options []DeckTemplate
+	paint   SlidePaint
 mut:
 	picked int
 	page   int
-	cache  ImageCache
 }
 
-fn template_gallery(owner &vtk.Ctl, title string, options []DeckTemplate, mut app vtk.App) ?DeckTemplate {
+fn (deck &Deck) template_gallery(title string, options []DeckTemplate, mut app vtk.App) ?DeckTemplate {
 	if options.len == 0 { return none }
-	gallery := &TemplateGallery{options: options}
+	gallery := &TemplateGallery{options: options, paint: deck.slide_paint()}
 	mut body := vtk.box(true)
 	mut panes := vtk.box(false)
 	mut choices := vtk.radio()
@@ -82,16 +82,16 @@ fn template_gallery(owner &vtk.Ctl, title string, options []DeckTemplate, mut ap
 		}
 	}
 	mut use := vtk.button('Use template')
-	use.changed = gallery_accept
+	use.changed = dialog_accept
 	row.add(mut use)
 	mut cancel := vtk.button('Cancel')
-	cancel.changed = gallery_cancel
+	cancel.changed = dialog_cancel
 	row.add(mut cancel)
 	body.add(mut row)
 	mut window := app.dialog(title, mut body)
 	app.set_default_button(mut window, use)
 	app.set_focus(choices)
-	result := app.modal_for(mut window, owner)
+	result := app.modal_for(mut window, deck.window)
 	app.destroy_ctl(mut window)
 	if result != 1 { return none }
 	return options[gallery.picked]
@@ -110,35 +110,23 @@ fn gallery_page(mut c vtk.Ctl, mut app vtk.App) {
 	app.invalidate()
 }
 
-fn gallery_accept(mut c vtk.Ctl, mut app vtk.App) {
-	mut window := c.owner_window() or { return }
-	window.dialog_result = 1
-	app.close(mut window)
-}
-
-fn gallery_cancel(mut c vtk.Ctl, mut app vtk.App) {
-	mut window := c.owner_window() or { return }
-	app.close(mut window)
-}
-
 fn paint_template_preview(mut c vtk.Ctl, mut screen vtk.Screen) {
 	gallery := c.context[TemplateGallery]() or { return }
 	template := gallery.options[gallery.picked]
 	slide := template.slides[gallery.page]
 	draw_slide(mut screen, fit_slide(c.content_rect()), slide.body, SlidePaint{
-		presentation: true
-		cache: &gallery.cache
+		...gallery.paint
 		page: gallery.page + 1
 		pages: template.slides.len
 	})
 }
 
 fn (mut deck Deck) new_slide_dialog(mut app vtk.App) {
-	template := template_gallery(deck.window, 'New slide layout', layout_templates(), mut app) or { return }
+	template := deck.template_gallery('New slide layout', layout_templates(), mut app) or { return }
 	deck.insert_slide(template.slides[0], deck.current + 1, mut app)
 }
 
 fn (mut deck Deck) new_template_deck(mut app vtk.App) {
-	template := template_gallery(deck.window, 'New deck from template', deck_templates(), mut app) or { return }
+	template := deck.template_gallery('New deck from template', deck_templates(), mut app) or { return }
 	open_deck_window(mut app, '', template.slides)
 }

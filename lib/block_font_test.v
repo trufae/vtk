@@ -65,3 +65,21 @@ fn test_block_fonts_fit_width_and_height_before_drawing() {
 		assert screen.markdown_block_text(Rect{0, 0, (rows - 1) * 2, 5}, 'Ag', white, black, false, font: .arcade) == rows
 	}
 }
+
+fn test_fixed_block_text_wraps_without_changing_letter_size_or_color() {
+	mut screen := Screen{}
+	screen.resize(15, 10)
+	area := Rect{0, 0, 15, 10}
+	title := '<font color="red">Ag Ag</font>'
+	assert screen.markdown_block_text(area, title, white, black, false, font: .arcade, fixed_size: true) == 10
+	lines := screen.snapshot().split_into_lines()
+	assert lines[..5] == lines[5..]
+	assert lines[1] == '██▀ ▀██  ▄▄▄▄▄▄'
+	assert screen.cell_snapshot()[9 * 15 + 8].fg == red
+	screen.resize(15, 3)
+	assert screen.markdown_block_text(Rect{0, 0, 15, 3}, 'Ag', white, black, false, font: .arcade, fixed_size: true) == 3
+	assert screen.snapshot().split_into_lines() == lines[..3]
+	screen.resize(4, 6)
+	assert screen.markdown_block_text(Rect{0, 0, 4, 6}, 'AaAa', white, black, true, fixed_size: true) == 6
+	assert screen.snapshot().split_into_lines()[3] == '▞▖▗▖'
+}

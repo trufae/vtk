@@ -88,11 +88,9 @@ fn presentation_destroy(mut w vtk.Ctl, mut app vtk.App) {
 
 fn (deck &Deck) presentation_paint(index int) SlidePaint {
 	return SlidePaint{
-		presentation: true
-		cache:        &deck.images
-		base_dir:     deck.base_dir()
-		page:         deck.slides[..index + 1].count(!it.hidden)
-		pages:        deck.slides.count(!it.hidden)
+		...deck.slide_paint()
+		page:  deck.slides[..index + 1].count(!it.hidden)
+		pages: deck.slides.count(!it.hidden)
 	}
 }
 
@@ -147,7 +145,7 @@ fn (mut deck Deck) draw_transition(mut screen vtk.Screen, area vtk.Rect) {
 	bg := slide_background()
 	screen.fill(area, ` `, slide_foreground(), bg)
 	progress := f64(deck.transition_step) / f64(transition_frames)
-	match deck.transition {
+	match deck.prefs.transition {
 		.slide {
 			offset := int(f64(area.w) * progress)
 			mut from := vtk.Rect{}
@@ -194,7 +192,7 @@ fn (mut deck Deck) clear_transition(mut app vtk.App) {
 
 fn (mut deck Deck) start_transition(target int, mut app vtk.App) {
 	deck.clear_transition(mut app)
-	if deck.transition == .none || target == deck.presentation_index {
+	if deck.prefs.transition == .none || target == deck.presentation_index {
 		deck.presentation_index = target
 		app.invalidate()
 		return
@@ -236,7 +234,7 @@ fn (mut deck Deck) go_to(index ?int, mut app vtk.App) {
 		return
 	}
 	deck.presenter_notes_top = 0
-	if deck.transition == .none || deck.presenter_view {
+	if deck.prefs.transition == .none || deck.presenter_view {
 		deck.presentation_index = target
 		app.invalidate()
 	} else {

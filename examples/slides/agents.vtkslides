@@ -75,6 +75,7 @@ The four tildes above make a literal example, so the separator inside it stays o
 
 <!-- vtk:speaker-notes -->
 One hash centers a title. Two left-align a heading. Three through six also underline it. Put a space after the hashes.
+Use Format → Title font to choose a font per slide. Titles wrap at that size by default. File → Settings → Auto-fit titles to one line allows the font to shrink.
 Use **bold**, __bold__, *italic*, _italic_, ~~strike~~ or the paired tags b, strong, i, em, u and s. Link labels are underlined in the presentation. Keep the actual URL visible too if the audience needs it.
 Use ---, *** or ___ for a horizontal rule outside a columns block.
 <!-- /vtk:speaker-notes -->

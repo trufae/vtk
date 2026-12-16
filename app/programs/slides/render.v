@@ -32,10 +32,20 @@ mut:
 	selected     bool
 	drag_target  bool
 	title_font   TitleFont
+	auto_fit_titles bool
 	cache        &ImageCache @[required]
 	base_dir     string
 	page         int
 	pages        int
+}
+
+fn (deck &Deck) slide_paint() SlidePaint {
+	return SlidePaint{
+		presentation:    true
+		auto_fit_titles: deck.prefs.auto_fit_titles
+		cache:           &deck.images
+		base_dir:        deck.base_dir()
+	}
 }
 
 fn slide_background() int {
@@ -471,7 +481,7 @@ fn paint_workspace(mut c vtk.Ctl, mut screen vtk.Screen) {
 	body := if active := drag {
 		replace_object_line(slide.body, active.object.index, active.line)
 	} else { slide.body }
-	draw_slide(mut screen, area, body, SlidePaint{presentation: true, cache: &deck.images, base_dir: deck.base_dir()})
+	draw_slide(mut screen, area, body, deck.slide_paint())
 	if deck.selected_object >= 0 {
 		draw_object_selection(mut screen, slide_interior(area, true), body, deck, drag)
 	}
@@ -602,18 +612,25 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 			}
 			if level <= 6 && level < trim.len && trim[level] == ` ` {
 				text := trim[level + 1..]
+				bounds := vtk.Rect{area.x, y, area.w, bottom - y}
+				fixed := level == 1 && !options.auto_fit_titles
 				mut rows := 0
 				if level == 1 && options.title_font != .plain {
-					rows = screen.markdown_block_text(vtk.Rect{area.x, y, area.w, bottom - y},
-						text, fg, bg, options.title_font == .compact, font: options.title_font.block_font())
+					rows = screen.markdown_block_text(bounds, text, fg, bg, options.title_font == .compact,
+						font: options.title_font.block_font()
+						fixed_size: fixed
+					)
 				}
-				if rows == 0 {
+				plain := rows == 0
+				if plain {
 					attr := vtk.bold | if level >= 3 { vtk.underline } else { 0 }
-					screen.markdown_text(vtk.Rect{area.x, y, area.w, 1}, text, fg, bg, attr, center: level == 1)
-					rows = 1
+					rows = screen.markdown_text(bounds, text, fg, bg, attr,
+						center: level == 1
+						wrap: if fixed { vtk.TextWrapMode.word } else { vtk.TextWrapMode.none }
+					)
 				}
-				y += rows
-				if level == 1 && rows == 1 && options.presentation && y < bottom {
+				y += math.max(1, rows)
+				if level == 1 && plain && options.presentation && y < bottom {
 					screen.fill(vtk.Rect{area.x + area.w / 3, y, math.max(1, area.w / 3), 1},
 						`─`, accent_on(bg), bg)
 					y++
@@ -678,11 +695,11 @@ fn paint_thumbnail(mut c vtk.Ctl, mut screen vtk.Screen) {
 	area := c.rect()
 	selected := index == deck.current
 	paint := SlidePaint{
+		...deck.slide_paint()
+		presentation: false
 		preview:     true
 		selected:    selected
 		drag_target: deck.drag_id >= 0 && index == deck.drag_to
-		cache:       &deck.images
-		base_dir:    deck.base_dir()
 	}
 	draw_slide(mut screen, area, slide.body, paint)
 	label := ' ${index + 1}${if slide.hidden { ' · Hidden' } else { '' }} '

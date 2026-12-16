@@ -57,7 +57,7 @@ mut:
 	next_id             int = 1
 	sidebar_visible     bool = true
 	notes_visible       bool
-	transition          SlideTransition
+	prefs               SlidePrefs
 	transition_active   bool
 	transition_from     int
 	transition_to       int
@@ -77,32 +77,40 @@ mut:
 	presentation_clock  int
 }
 
+struct SlidePrefs {
+mut:
+	transition      SlideTransition
+	auto_fit_titles bool
+}
+
 fn prefs_file() string {
 	return os.join_path(os.home_dir(), '.vtk-slides.ini')
 }
 
-fn load_prefs() SlideTransition {
-	text := os.read_file(prefs_file()) or { return .none }
+fn load_prefs() SlidePrefs {
+	text := os.read_file(prefs_file()) or { return SlidePrefs{} }
 	return parse_prefs(text)
 }
 
-fn parse_prefs(text string) SlideTransition {
-	for line in text.split_into_lines() {
-		trim := line.trim_space()
-		if trim == '' || trim.starts_with('#') {
-			continue
-		}
-		name, raw_value := trim.split_once('=') or { continue }
-		if name.trim_space() == 'transition' {
-			value := strconv.atoi(raw_value.trim_space()) or { return .none }
-			return SlideTransition.from(value) or { SlideTransition.none }
-		}
+fn pref_value(lines []string, key string) string {
+	for line in lines {
+		name, value := line.split_once('=') or { continue }
+		if name.trim_space() == key { return value.trim_space() }
 	}
-	return .none
+	return ''
 }
 
-fn save_prefs(deck &Deck) {
-	vtk.save_atomic(prefs_file(), 'transition = ${int(deck.transition)}\n') or { return }
+fn parse_prefs(text string) SlidePrefs {
+	lines := text.split_into_lines()
+	value := strconv.atoi(pref_value(lines, 'transition')) or { 0 }
+	return SlidePrefs{
+		transition:      SlideTransition.from(value) or { SlideTransition.none }
+		auto_fit_titles: pref_value(lines, 'auto_fit_titles') == '1'
+	}
+}
+
+fn (prefs SlidePrefs) text() string {
+	return 'transition = ${int(prefs.transition)}\nauto_fit_titles = ${int(prefs.auto_fit_titles)}\n'
 }
 
 fn plain_title(body string) string {

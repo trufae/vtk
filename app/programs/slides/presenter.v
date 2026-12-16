@@ -61,11 +61,7 @@ fn paint_presenter(mut screen vtk.Screen, area vtk.Rect, deck &Deck) {
 		screen.text(pane.x, pane.y - 1, if i == 0 { 'Current slide' } else { 'Next slide' }, slide_dim(), bg, vtk.bold)
 		preview := if i == 0 { index } else { next }
 		if current := deck.slides[preview] {
-			draw_slide(mut screen, fit_slide(pane), current.body, SlidePaint{
-				presentation: true
-				cache:        &deck.images
-				base_dir:     deck.base_dir()
-			})
+			draw_slide(mut screen, fit_slide(pane), current.body, deck.slide_paint())
 		} else {
 			screen.text(pane.x, pane.y, 'End of deck', slide_dim(), bg, 0)
 		}

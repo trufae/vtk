@@ -190,7 +190,7 @@ fn chart_editor(owner &vtk.Ctl, data ChartData, mut app vtk.App) ?string {
 	add_category.changed = chart_add_category
 	add_series.changed = chart_add_series
 	apply.changed = chart_accept
-	cancel.changed = gallery_cancel
+	cancel.changed = dialog_cancel
 	buttons.add(mut add_category)
 	buttons.add(mut add_series)
 	buttons.add(mut apply)

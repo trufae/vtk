@@ -80,13 +80,6 @@ enum SlideAction {
 	about
 }
 
-struct SettingsDialog {
-mut:
-	deck   &Deck @[required]
-	window &vtk.Ctl @[required]
-	radio  &vtk.Ctl @[required]
-}
-
 fn (mut deck Deck) select(index int, mut app vtk.App) {
 	if deck.slides.len == 0 {
 		return
@@ -360,17 +353,15 @@ fn insert_shape(mut deck Deck, kind string, mut app vtk.App) {
 	deck.add_object('${kind} ${geometry} #${rgb:06x}${fill}', mut app)
 }
 
-fn settings_ok(mut c vtk.Ctl, mut app vtk.App) {
-	mut dialog := c.context[SettingsDialog]() or { return }
-	dialog.deck.transition = SlideTransition.from(dialog.radio.get_value()) or { return }
-	save_prefs(dialog.deck)
-	dialog.deck.refresh()
-	app.close(mut dialog.window)
+fn dialog_accept(mut c vtk.Ctl, mut app vtk.App) {
+	mut window := c.owner_window() or { return }
+	window.dialog_result = 1
+	app.close(mut window)
 }
 
-fn settings_cancel(mut c vtk.Ctl, mut app vtk.App) {
-	mut dialog := c.context[SettingsDialog]() or { return }
-	app.close(mut dialog.window)
+fn dialog_cancel(mut c vtk.Ctl, mut app vtk.App) {
+	mut window := c.owner_window() or { return }
+	app.close(mut window)
 }
 
 fn settings_dialog(mut deck Deck, mut app vtk.App) {
@@ -381,30 +372,33 @@ fn settings_dialog(mut deck Deck, mut app vtk.App) {
 	for name in transition_names() {
 		radio.add_item(name)
 	}
-	radio.set_value(int(deck.transition))
+	radio.set_value(int(deck.prefs.transition))
 	body.add(mut radio)
-	mut hint := vtk.label('Current: ${transition_label(deck.transition)}. Used when moving between slides in presentation mode.')
+	mut hint := vtk.label('Current: ${transition_label(deck.prefs.transition)}. Used when moving between slides in presentation mode.')
 	body.add(mut hint)
+	mut fit := vtk.checkbox('Auto-fit titles to one line', deck.prefs.auto_fit_titles)
+	body.add(mut fit)
+	mut fit_hint := vtk.label('When off, titles wrap at the selected font size.')
+	body.add(mut fit_hint)
 	mut row := vtk.button_bar()
 	mut ok := vtk.button(' OK ')
+	ok.changed = dialog_accept
 	mut cancel := vtk.button('Cancel')
+	cancel.changed = dialog_cancel
 	row.add(mut ok)
 	row.add(mut cancel)
 	body.add(mut row)
 	mut window := app.dialog('Slides settings', mut body)
-	dialog := &SettingsDialog{
-		deck:   &deck
-		window: window
-		radio:  radio
-	}
-	ok.set_context(dialog)
-	ok.changed = settings_ok
-	cancel.set_context(dialog)
-	cancel.changed = settings_cancel
+	defer { app.destroy_ctl(mut window) }
 	app.set_default_button(mut window, ok)
 	app.set_focus(radio)
-	app.modal_for(mut window, deck.window)
-	app.destroy_ctl(mut window)
+	if app.modal_for(mut window, deck.window) != 1 || deck.window.is_closed() { return }
+	deck.prefs = SlidePrefs{
+		transition:      SlideTransition.from(radio.get_value()) or { return }
+		auto_fit_titles: fit.get_value() != 0
+	}
+	app.invalidate()
+	vtk.save_atomic(prefs_file(), deck.prefs.text()) or { app.notify(err.msg(), 2400) }
 }
 
 fn (mut deck Deck) toggle_sidebar(mut app vtk.App) {
@@ -615,7 +609,7 @@ fn (mut deck Deck) action(action SlideAction, mut app vtk.App) {
 		.about { app.about_app_for(deck.window, app_info) }
 		.help {
 			app.msgbox_for(deck.window, 'VTK Slides',
-				'Edit slides as Markdown. **bold**, *italic*, `code`, lists, tables and images are rendered in previews and presentations. Select text and choose Format > Text color to color it.\n\nShape blocks:\n```slide\nrect 10 10 40 30 #59adff\nline 10 80 90 80 #ffd114\ncircle 75 25 10 #79c942\n```\n\nCoordinates are percentages of the slide. Shapes accept #rrggbb or named colors.\n\nChart blocks:\n```chart columns|Revenue\n|Q1|Q2|Q3|Q4\nRevenue|12|18|15|24\nPlan|10|14|18|20\n```\n\nImages are Markdown image links: ![caption](image.png). PNG and JPEG are decoded.\n\nDecks save as Markdown separated by <!-- slide -->. Speaker notes live below the slide editor and are saved in hidden HTML comments, so they never appear in previews or presentations. Choose No transition, Slide, Fade out → in or Cube in File > Settings. Slide and Cube reverse direction when you go back. F5 presents, F9 toggles the sidebar, Ctrl-E shows source, Ctrl-Shift-N toggles notes.')
+				'Edit slides as Markdown. **bold**, *italic*, `code`, lists, tables and images are rendered in previews and presentations. Select text and choose Format > Text color to color it.\n\nShape blocks:\n```slide\nrect 10 10 40 30 #59adff\nline 10 80 90 80 #ffd114\ncircle 75 25 10 #79c942\n```\n\nCoordinates are percentages of the slide. Shapes accept #rrggbb or named colors.\n\nChart blocks:\n```chart columns|Revenue\n|Q1|Q2|Q3|Q4\nRevenue|12|18|15|24\nPlan|10|14|18|20\n```\n\nImages are Markdown image links: ![caption](image.png). PNG and JPEG are decoded.\n\nDecks save as Markdown separated by <!-- slide -->. Speaker notes live below the slide editor and are saved in hidden HTML comments, so they never appear in previews or presentations. Format > Title font sets the size and style for this slide. Titles wrap by default. Turn on Auto-fit titles in File > Settings to let long titles shrink to one line. Choose No transition, Slide, Fade out → in or Cube in File > Settings. Slide and Cube reverse direction when you go back. F5 presents, F9 toggles the sidebar, Ctrl-E shows source, Ctrl-Shift-N toggles notes.')
 		}
 	}
 	deck.refresh()
@@ -655,7 +649,7 @@ fn open_deck_window(mut app vtk.App, path string, slides []Slide) &Deck {
 		if height > 10 { height - 1 } else { 30 }, application_id: application_id))
 	deck.slides = slides.clone()
 	deck.path = path
-	deck.transition = load_prefs()
+	deck.prefs = load_prefs()
 	for i, mut slide in deck.slides { slide.id = i + 1 }
 	deck.next_id = deck.slides.len + 1
 	deck.window.set_context(deck)
