@@ -450,7 +450,7 @@ fn (mut view BookView) refresh_tables() {
 	for page in view.tabs.children() {
 		mut current := page.context[SheetView]() or { continue }
 		mut grid := current.grid
-		headers := grid.children()
+		mut headers := grid.children()
 		columns := current.sheet.columns()
 		rows := current.sheet.data.cells.len
 		resized := headers.len != columns || grid.row_count != rows

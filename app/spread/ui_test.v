@@ -127,9 +127,11 @@ fn test_pasting_grows_both_axes_and_undo_restores_the_dimensions() {
 	current.grid.table_select(11, 39, 11, 39)
 	app.dispatch(vtk.Event{kind: .paste, text: '1\t2\n3\t4'})
 	assert current.grid.row_count == 41 && current.sheet.columns() == 13
+	assert current.grid.table_column_at(12) == 12
 	assert current.sheet.raw(40, 12) == '4'
 	view.action(.undo, mut app)
 	assert current.grid.row_count == 40 && current.sheet.columns() == 12
+	assert current.grid.table_column_at(12) == -1
 	assert !view.book.dirty()
 }
 
