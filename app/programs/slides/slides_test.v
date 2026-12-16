@@ -671,26 +671,31 @@ fn test_title_font_menu_updates_one_slide_and_supports_undo() {
 	mut deck := open_deck_window(mut app, '', [Slide{body: body}, Slide{body: '# Other slide'}])
 	format := deck.window.children().filter(it.text() == 'Format')[0]
 	mut item := format.children().filter(it.text() == 'Title font...')[0]
-	app.after(0, fn (mut app vtk.App) {
-		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
-		app.dispatch(vtk.Event{key: int(vtk.Key.down)})
-		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
-	})
-	item.fire()
-	saved := parse_deck(deck.text())
-	style, content := split_slide_style(saved[0].body)
-	assert style.title_font == .plain && style.bg() == color
-	assert content == '# Mixed Case\n\nBody'
-	assert plain_title(saved[0].body) == 'Mixed Case'
-	other_style, _ := split_slide_style(saved[1].body)
-	assert other_style.title_font == .block
-
 	mut screen := vtk.Screen{}
 	screen.resize(48, 12)
-	draw_slide(mut screen, vtk.Rect{0, 0, 48, 12}, saved[0].body, SlidePaint{cache: &deck.images})
-	assert screen.snapshot().contains('Mixed Case')
-	deck.undo_deck(mut app)
-	assert deck.slides[0].body == body
+	for font, rows in {TitleFont.compact: 3, .plain: 1, .pixel: 4, .arcade: 5} {
+		app.after(0, fn [font] (mut app vtk.App) {
+			for _ in 0 .. int(font) {
+				app.dispatch(vtk.Event{key: int(vtk.Key.down)})
+			}
+			app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+		})
+		item.fire()
+		saved := parse_deck(deck.text())
+		assert saved[0].body.contains('<!-- vtk:title-font ${font} -->')
+		style, content := split_slide_style(saved[0].body)
+		assert style.title_font == font && style.bg() == color
+		assert content == '# Mixed Case\n\nBody'
+		assert plain_title(saved[0].body) == 'Mixed Case'
+		other_style, _ := split_slide_style(saved[1].body)
+		assert other_style.title_font == .block
+
+		draw_slide(mut screen, vtk.Rect{0, 0, 48, 12}, saved[0].body, SlidePaint{cache: &deck.images})
+		assert screen.snapshot().contains('Mixed Case') == (font == .plain)
+		assert screen.snapshot().split_into_lines()[rows + 2].contains('Body')
+		deck.undo_deck(mut app)
+		assert deck.slides[0].body == body
+	}
 	draw_slide(mut screen, vtk.Rect{0, 0, 48, 12}, deck.slides[0].body, SlidePaint{cache: &deck.images})
 	assert !screen.snapshot().contains('Mixed Case')
 	assert screen.snapshot().split_into_lines()[5].contains('Body')

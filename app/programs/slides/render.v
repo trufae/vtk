@@ -605,7 +605,7 @@ fn render_slide_body(mut screen vtk.Screen, area vtk.Rect, body string, options 
 				mut rows := 0
 				if level == 1 && options.title_font != .plain {
 					rows = screen.markdown_block_text(vtk.Rect{area.x, y, area.w, bottom - y},
-						text, fg, bg, options.title_font == .compact)
+						text, fg, bg, options.title_font == .compact, font: options.title_font.block_font())
 				}
 				if rows == 0 {
 					attr := vtk.bold | if level >= 3 { vtk.underline } else { 0 }

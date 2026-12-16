@@ -39,16 +39,25 @@ make build/slides
 
 ## Format slide titles
 
-Write a slide title as a level-one heading, such as `# Mixed Case`. Slides uses
-a built-in block font for titles by default. Choose **Format → Title font** to
-set the current slide to **Block**, **Compact block**, or **Plain**. The font
-preserves letter case and inline text colors. Block titles use the compact
-glyphs in narrower views and fall back to regular text when space or character
-coverage requires it.
+Write a slide title as a level-one heading, such as `# Mixed Case`. Choose
+**Format → Title font** to set the font for the current slide. The first two
+slides in [Coastal Field Station](showcase.md) show Arcade and Pixel.
 
-The choice is saved in the deck. To set it in Markdown, add
-`<!-- vtk:title-font compact -->` or `<!-- vtk:title-font plain -->` at the
-start of the slide, alongside any background setting.
+| Font | Height | Appearance | Markdown setting |
+| --- | --- | --- | --- |
+| Block | 3 rows | Default block letters | Omit the setting |
+| Compact block | 3 rows | Narrow block letters | `compact` |
+| Plain | 1 row | Bold text | `plain` |
+| Pixel | 4 rows | Thin strokes and open curves | `pixel` |
+| Arcade | 5 rows | Heavy strokes and angled corners | `arcade` |
+
+Slides saves the choice with the deck. To set it by hand, put a comment such
+as `<!-- vtk:title-font arcade -->` at the start of the slide, alongside any
+background setting.
+
+Titles preserve letter case and inline colors. In smaller views, Slides tries
+a narrower version of the chosen block font, then smaller block fonts. It uses
+plain text when no block font fits or a character is missing.
 
 ## Set image options in Markdown
 

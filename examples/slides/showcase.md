@@ -1,4 +1,5 @@
 <!-- vtk:background #102c3c -->
+<!-- vtk:title-font arcade -->
 # Coastal Field Station
 
 A short field report from the North Cove team
@@ -18,6 +19,7 @@ Introduce the station and the four-week survey. The three panels use a gradient,
 <!-- slide -->
 
 <!-- vtk:background #f8f5ed -->
+<!-- vtk:title-font pixel -->
 # Where we looked
 
 ```columns

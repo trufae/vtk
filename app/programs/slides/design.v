@@ -10,6 +10,16 @@ enum TitleFont {
 	block
 	compact
 	plain
+	pixel
+	arcade
+}
+
+fn (font TitleFont) block_font() vtk.BlockFont {
+	return match font {
+		.pixel { .pixel }
+		.arcade { .arcade }
+		else { .classic }
+	}
 }
 
 struct SlideStyle {
@@ -91,11 +101,7 @@ fn split_slide_style(body string) (SlideStyle, string) {
 		if metadata.starts_with(background_prefix) {
 			style.background = vtk.color_parse(metadata[background_prefix.len..])
 		} else if metadata.starts_with(title_font_prefix) {
-			style.title_font = match metadata[title_font_prefix.len..] {
-				'compact' { .compact }
-				'plain' { .plain }
-				else { .block }
-			}
+			style.title_font = TitleFont.from(metadata[title_font_prefix.len..]) or { TitleFont.block }
 		} else {
 			break
 		}
@@ -147,7 +153,8 @@ fn choose_background(mut deck Deck, mut app vtk.App) {
 fn choose_title_font(mut deck Deck, mut app vtk.App) {
 	slide := deck.slides[deck.current] or { return }
 	mut style, content := split_slide_style(slide.body)
-	names := ['Block', 'Compact block', 'Plain']
+	names := ['Block (3 rows)', 'Compact block (3 rows)', 'Plain (1 row)', 'Pixel (4 rows)',
+		'Arcade (5 rows)']
 	choice := app.list_choice_for(deck.window, 'Title font', names, int(style.title_font))
 	font := TitleFont.from(choice) or { return }
 	current := deck.slides[deck.current] or { return }
