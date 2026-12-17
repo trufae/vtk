@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: vlang/v
-          ref: 26dcf9e474007a845354d4c428431639796864dd
+          ref: 0f468ecfe77f0fe6a933d49f5f1d38a43b4da2be
           path: v
           persist-credentials: false
 
@@ -46,7 +46,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: vlang/vc
-          ref: 3f67d2da1a2a220fc0a9ca0ec5ca735230f460cc
+          ref: 64d58141a332dae2fc35117b5a24e36771f65066
           path: v/vc
           persist-credentials: false
 
