@@ -42,13 +42,21 @@ jobs:
           path: v
           persist-credentials: false
 
+      # Keep the bootstrap compiler matched to the V commit above.
+      - uses: actions/checkout@v7
+        with:
+          repository: vlang/vc
+          ref: 3f67d2da1a2a220fc0a9ca0ec5ca735230f460cc
+          path: v/vc
+          persist-credentials: false
+
       - name: Build the shared library and run link tests
         if: runner.os != 'Windows'
         shell: bash
         env:
           VTK_V_SMOKE_SANITIZER: ${{ runner.os == 'Linux' && '-fsanitize=leak' || '' }}
         run: |
-          make -C v VFLAGS='-cc cc'
+          make -C v local=1 VFLAGS='-cc cc'
           make test-lib V=./v/v VFLAGS=-prod test-shared
 
       - uses: msys2/setup-msys2@v2
@@ -61,7 +69,7 @@ jobs:
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          MSYS2_ARG_CONV_EXCL='*' cmd.exe /d /c 'call v\makev.bat -gcc'
+          MSYS2_ARG_CONV_EXCL='*' cmd.exe /d /c 'call v\makev.bat -gcc --local'
           # Native Make supplies drive-letter paths in the compiler and linker flags.
           mingw32-make SHELL=sh CC=gcc V=./v/v.exe \
             VFLAGS='-prod -cflags -static-libgcc' test-lib test-shared
