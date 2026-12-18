@@ -92,6 +92,30 @@ fn test_confirmation_focuses_no_and_keeps_yes_as_the_default_button() {
 	}
 }
 
+fn test_folder_picker_browses_directories_and_rejects_files() ! {
+	root := os.abs_path(util.temp_dir(pattern: 'vtk-pick-folder-')!)
+	defer { os.rmdir_all(root) or {} }
+	subdir := os.join_path(root, 'photos')
+	file := os.join_path(root, 'photo.jpg')
+	os.mkdir(subdir)!
+	os.write_file(file, '')!
+	mut app := new_app()
+	defer { app.fini() }
+	mut pick := app.new_file_picker('Choose folder', root, '', false, [], folders_only: true)
+	app.redraw()
+	assert pick.list.children().map(it.text()) == ['..', 'photos']
+	pick.field.set_text(file)
+	file_accept(mut pick.field, mut app)
+	assert pick.result == '' && !pick.window.is_closed()
+	file_pick_click(mut app, pick.list, 1)
+	assert pick.field.text() == subdir
+	file_pick_click(mut app, pick.list, 1)
+	assert pick.directory == subdir && pick.result == ''
+	mut choose := pick.window.children()[0].children().last().children()[0]
+	choose.fire()
+	assert pick.result == subdir
+}
+
 fn test_file_picker_opens_row_that_is_already_selected() {
 	directory := os.join_path(os.temp_dir(), 'vtk-file-picker-${os.getpid()}')
 	os.mkdir_all(os.join_path(directory, 'sub')) or { panic(err) }

@@ -24,6 +24,13 @@ pub:
 
 // load_image decodes a PNG or JPEG into a reusable raster, optionally downsampling it.
 pub fn load_image(path string, options ImageLoadOptions) !RasterImage {
+	pixels := load_nrgba(path, options)!
+	return raster_image(pixels.pix, pixels.rect.dx(), pixels.rect.dy(), .rgba8)
+}
+
+// load_nrgba decodes a PNG or JPEG into tightly packed straight-alpha pixels
+// for callers that transform the image before drawing it.
+pub fn load_nrgba(path string, options ImageLoadOptions) !image.NRGBA {
 	if options.max_dimension < 0 { return error('Image size limit cannot be negative') }
 	mut file := os.open_file(path, 'rb')!
 	defer { file.close() }
@@ -38,19 +45,17 @@ pub fn load_image(path string, options ImageLoadOptions) !RasterImage {
 	width := max(1, image_sample_index(src_w, limit, longest))
 	height := max(1, image_sample_index(src_h, limit, longest))
 	if decoded is image.NRGBA && width == src_w && height == src_h && decoded.stride == width * 4 {
-		return raster_image(decoded.pix, width, height, .rgba8)
+		return image.NRGBA{pix: decoded.pix, stride: decoded.stride, rect: image.rect(0, 0, width, height)}
 	}
-	mut pixels := []u8{len: width * height * 4}
+	mut pixels := image.new_nrgba(image.rect(0, 0, width, height))
 	for y in 0 .. height {
 		sy := bounds.min.y + image_sample_index(y, src_h, height)
 		for x in 0 .. width {
 			sx := bounds.min.x + image_sample_index(x, src_w, width)
-			pixel := color.to_nrgba(decoded.at(sx, sy))
-			at := (y * width + x) * 4
-			pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3] = pixel.r, pixel.g, pixel.b, pixel.a
+			pixels.set_nrgba(x, y, color.to_nrgba(decoded.at(sx, sy)))
 		}
 	}
-	return raster_image(pixels, width, height, .rgba8)
+	return pixels
 }
 
 fn image_sample_index(position i64, source_size int, target_size i64) int {

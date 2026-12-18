@@ -69,6 +69,7 @@ fn main() {
 			'vtk-minesweeper': 'Minesweeper'
 			'vtk-music':       'VTK Music'
 			'vtk-paint':       'Paint'
+			'vtk-pics':        'Pictures'
 			'vtk-slides':      'VTK Slides'
 			'vtk-spreadsheet': 'VTK Sheets'
 			'vtk-word':        'VTK Word'

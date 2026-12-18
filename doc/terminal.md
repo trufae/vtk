@@ -125,6 +125,12 @@ Use `.rgba8` for straight alpha. This constructor shares the source buffer, so a
 caller can update its pixels in place before the next draw. Draws sample the
 source directly and respect the screen clip.
 
+For pixel transformations such as rotation, `vtk.load_nrgba(path)!` uses V's
+`image.jpeg` and `image.png` decoders and returns a tightly packed
+`image.NRGBA`. Wrap the resulting pixels with
+`vtk.raster_image(pixels.pix, pixels.rect.dx(), pixels.rect.dy(), .rgba8)!`
+when ready to draw. Both loaders accept the same `max_dimension` option.
+
 - **Half blocks** use a top and bottom sample per cell. Use `.blocks` for color or `.blocks_gray` for grayscale.
 - **Braille** uses a 2 × 4 sample grid. Use `.braille` for foreground and background colors, `.braille_foreground` for foreground color, or `.braille_mono` for one foreground color.
 - **ASCII** uses a brightness ramp. Use `.ascii`, `.ascii_color`, or `.ascii_background` for monochrome, foreground color, or foreground and background colors.

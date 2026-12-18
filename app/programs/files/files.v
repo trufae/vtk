@@ -898,6 +898,18 @@ fn shared_for(mut app vtk.App) &Shared {
 	return existing_shared(app) or { &Shared{ app: app, favorites_path: vtk.file_favorites_path() } }
 }
 
+// refresh_folders updates Files and desktop icons after another app changes a file.
+pub fn refresh_folders(mut app vtk.App, source string, destination string) {
+	if shared_state := existing_shared(app) {
+		for pane in shared_state.panes {
+			if pane.path == source || pane.path == destination { pane.refresh() }
+		}
+	}
+	if app.desktop_surface.directory in [source, destination] {
+		if refresh := app.desktop_surface.refresh { refresh(mut app) }
+	}
+}
+
 fn folder_window(panes []&Pane, path string) ?&Pane {
 	for p in panes {
 		if p.path == path && !p.win.is_closed() { return p }

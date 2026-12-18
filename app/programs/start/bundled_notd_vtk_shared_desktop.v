@@ -10,6 +10,7 @@ import vtk.app.programs.manpages
 import vtk.app.programs.minesweeper
 import vtk.app.programs.music
 import vtk.app.programs.paint
+import vtk.app.programs.pics
 import vtk.app.programs.slides
 import vtk.app.programs.word
 import vtk.app.spread
@@ -24,6 +25,7 @@ pub const apps = {
 	'minesweeper': minesweeper.app_info
 	'music':       music.app_info
 	'paint':       paint.app_info
+	'pics':        pics.app_info
 	'slides':      slides.app_info
 	'spreadsheet': spread.app_info
 	'word':        word.app_info

@@ -11,6 +11,7 @@ import vtk.app.programs.manpages
 import vtk.app.programs.minesweeper
 import vtk.app.programs.music
 import vtk.app.programs.paint
+import vtk.app.programs.pics
 import vtk.app.programs.slides
 import vtk.app.programs.word
 import vtk.app.spread
@@ -32,6 +33,7 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 				paint.launch(mut app)
 			}
 		}
+		'pics' { pics.open_file(mut app, request.first_path() or { '' }, files.refresh_folders) }
 		'slides' { slides.open_file(mut app, request.first_path() or { '' }) }
 		'spreadsheet' { spread.launch_request(mut app, request) }
 		'word' { word.open_file(mut app, request.resolve(request.args[0] or { '' })) }

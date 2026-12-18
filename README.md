@@ -40,6 +40,13 @@ pages. You can also launch it directly with `v run app/manpages.v 'ls(1)'`.
 Search by page name, optionally filter by manual section, and select a result.
 Use **On this page** to jump to a heading.
 
+Open **Start → Programs → Graphics → Pictures** or double-click a JPEG or PNG
+in Files or on the desktop. Run `v run app/pics.v vtk.jpg` to try it from this
+checkout. The installed command is `vtk-pics` and accepts a file or folder.
+Use **Left/Right** to browse the folder, **+** and **−** to zoom, and **R/L**
+to rotate the view. See the [Pictures shortcuts](doc/getting-started.md#pictures)
+for panning, rendering modes, and file operations.
+
 Open **Start → Programs → Multimedia → Music** to play local audio files, or
 run `v run app/music.v /path/to/track.flac`. Pass several files or a local M3U
 or M3U8 playlist to queue tracks. Music uses `ffplay` from your PATH.

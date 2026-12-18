@@ -671,6 +671,49 @@ fn test_double_click_opens_mp3_in_music() ! {
 	assert app.snapshot().contains('A song.MP3')
 }
 
+fn test_open_picture_from_files_and_refresh_on_rename_and_move() ! {
+	directory := util.temp_dir(pattern: 'vtk-files-open-picture-')!
+	defer { os.rmdir_all(directory) or {} }
+	source := os.join_path(directory, 'source')
+	dest := os.join_path(directory, 'dest')
+	os.mkdir(source)!
+	os.mkdir(dest)!
+	os.cp(os.join_path(@VMODROOT, 'vtk.jpg'), os.join_path(source, 'photo.JPG'))!
+	mut app := vtk.new_app()
+	app.settings_file(os.join_path(directory, 'settings.ini'))
+	defer { app.fini() }
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 30})
+	target := new_files_window(mut app, shared_for(mut app), dest)
+	pane := new_files_window(mut app, shared_for(mut app), source)
+	app.redraw()
+	area := pane.canvas.rect()
+	press := vtk.Event{kind: .mouse, button: .left, pressed: true, x: area.x + 2, y: area.y + header_rows}
+	app.dispatch(press)
+	app.dispatch(vtk.Event{...press, pressed: false})
+	app.dispatch(press)
+	app.dispatch(vtk.Event{...press, pressed: false})
+	viewer := app.top_window() or { return error('missing Pictures window') }
+	assert viewer.text() == 'Pictures'
+	app.after(0, fn (mut app vtk.App) {
+		mut field := app.focused_ctl() or { panic('missing name field') }
+		field.set_text('new name.jpg')
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	app.dispatch(vtk.Event{key: int(vtk.Key.f2)})
+	assert pane.entries.map(it.name) == ['new name.jpg']
+	app.after(0, fn [dest] (mut app vtk.App) {
+		dialog := app.top_window() or { panic('missing folder picker') }
+		assert dialog.text() == 'Choose folder'
+		mut field := dialog.children()[0].children()[0].children()[1]
+		field.set_text(dest)
+		app.set_focus(field)
+		app.dispatch(vtk.Event{key: int(vtk.Key.enter)})
+	})
+	app.dispatch(vtk.Event{key: `m`})
+	assert pane.entries.len == 0
+	assert target.entries.map(it.name) == ['new name.jpg']
+}
+
 fn test_decode_uri_preserves_utf8_and_literal_path_characters() {
 	assert decode_uri('caf%C3%A9%20%E6%97%A5+%f0%9f%8c%9f.txt') == 'café 日+🌟.txt'
 	assert decode_uri('café%20photo.jpg') == 'café photo.jpg'

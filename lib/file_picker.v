@@ -11,13 +11,15 @@ pub:
 @[params]
 pub struct FilePickOptions {
 pub:
-	filters []FileFilter
+	filters      []FileFilter
+	folders_only bool // Enter folders to browse, then choose the path shown in the field.
 }
 
 @[heap]
 struct FilePicker {
-	saving    bool
-	favorites []FileFavorite
+	saving       bool
+	folders_only bool
+	favorites    []FileFavorite
 mut:
 	window    &Ctl @[required]
 	field     &Ctl @[required]
@@ -65,6 +67,7 @@ fn (mut pick FilePicker) show_files(selection string) {
 	pick.list.top = 0
 	pick.list.tree_add(none, '..')
 	for name in pick.names {
+		if pick.folders_only && !os.is_dir(os.join_path(pick.directory, name)) { continue }
 		if pick.suffixes.len > 0 {
 			lower := name.to_lower()
 			if !pick.suffixes.any(lower.ends_with(it)) && !os.is_dir(os.join_path(pick.directory, name)) {
@@ -137,7 +140,12 @@ fn file_accept(mut c Ctl, mut app App) {
 		if pick.field.text() == '' { return }
 		file_picker_path(pick.directory, pick.field.text())
 	}
-	if os.is_dir(path) {
+	is_dir := os.is_dir(path)
+	if pick.folders_only && !is_dir {
+		app.notify('Choose an existing folder', 2500)
+		return
+	}
+	if is_dir && (!pick.folders_only || c.kind == .tree) {
 		pick.fill(path) or { app.notify(err.msg(), 2500) }
 		return
 	}
@@ -170,7 +178,8 @@ fn file_favorite_click(mut list Ctl, e Event, mut app App) bool {
 // file_pick_for browses from directory and returns the selected path.
 // Filters narrow the file list by extension. The first filter is selected initially.
 pub fn (mut app App) file_pick_for(owner ?&Ctl, directory string, options FilePickOptions) ?string {
-	return app.pick_file(owner, 'Open file', file_picker_path(os.getwd(), directory), '', false,
+	title := if options.folders_only { 'Choose folder' } else { 'Open file' }
+	return app.pick_file(owner, title, file_picker_path(os.getwd(), directory), '', false,
 		options)
 }
 
@@ -199,6 +208,7 @@ fn (mut app App) pick_file(owner ?&Ctl, title string, directory string, initial 
 fn (mut app App) new_file_picker(title string, directory string, initial string, saving bool, favorites []FileFavorite, options FilePickOptions) &FilePicker {
 	mut pick := &FilePicker{
 		saving: saving
+		folders_only: options.folders_only
 		favorites: favorites
 		window: app.window(title, 64, 18)
 		field: entry(initial, 0)
@@ -229,19 +239,19 @@ fn (mut app App) new_file_picker(title string, directory string, initial string,
 	pick.list.changed = file_select
 	pick.list.submit = file_accept
 	pick.list.mousefn = file_list_click
-	mut files := group('Files')
+	mut files := group(if pick.folders_only { 'Folders' } else { 'Files' })
 	files.add(mut pick.list)
 	mut browser := split(false, 0)
 	browser.add(mut places)
 	browser.add(mut files)
 	body.add(mut browser)
 
-	if !saving && options.filters.len > 0 {
+	if !saving && !pick.folders_only && options.filters.len > 0 {
 		if mut filter := pick.extension_filter(options.filters) { body.add(mut filter) }
 	}
 
 	mut row := button_bar()
-	mut accept := button(if saving { 'Save' } else { 'Open' })
+	mut accept := button(if saving { 'Save' } else if pick.folders_only { 'Choose' } else { 'Open' })
 	accept.set_context(pick)
 	accept.changed = file_accept
 	mut cancel := dialog_button('Cancel', false)

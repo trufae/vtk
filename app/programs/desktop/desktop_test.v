@@ -75,7 +75,7 @@ fn test_program_windows_open_and_quit_on_shared_desktop() ! {
 	mut keeper := app.window('Other window', 20, 8)
 	for category, titles in [
 		['VTK Slides', 'VTK Sheets', 'VTK Word'],
-		['Paint'],
+		['Paint', 'Pictures'],
 		['VTK Calc', 'VTK Clock', 'Files'],
 		[]string{}, // Network apps have their own launch test.
 		['Minesweeper'],

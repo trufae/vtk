@@ -77,6 +77,7 @@ Run these from the repository root with `vit` installed or available in `../vit`
 | `v run app/word.v README.md` | Markdown editing, preview, alignment, and Unicode font styles. |
 | `v run examples/vim.v README.md` | A standalone editor with Vim motions and commands. |
 | `v run app/paint.v` | Layered ASCII and ANSI art. |
+| `v run app/pics.v vtk.jpg` | Browse JPEG and PNG files in Pictures. |
 | `make build/spreadsheet && ./build/spreadsheet --chart` | A spreadsheet with editable tables, formulas, and charts. |
 | `v run app/files.v` | List, icon, and column views, multi-selection, and drag and drop between windows. |
 | `v run examples/terminal.v` | A shell in a VTK window. |
@@ -247,6 +248,31 @@ Projects = ~/Work/Current Projects
 With no `[favorites]` section, VTK shows Home, Root, Desktop, Documents,
 Downloads, and Pictures. An empty section clears the list. Press F5 in
 Files to reload manual edits. New file dialogs read the file when they open.
+
+## Pictures
+
+Open **Start → Programs → Graphics → Pictures** or double-click a JPEG or PNG
+in Files or on the desktop. After `make apps`, try `build/apps/vtk-pics vtk.jpg`
+or pass a folder to start at its first picture. Pictures browses files in
+filename order and wraps at either end of the folder.
+
+| Action | Controls |
+| --- | --- |
+| Open a picture or reload the current one | **Ctrl+O** or **F5** |
+| Previous or next picture | **Left** or **Right** |
+| Zoom in or out | **+** or **-**, or scroll over a detail to zoom there |
+| Pan | Drag the picture or use **Shift+arrows** |
+| Fit to window | **0** resets zoom and pan. The status bar shows **100%** at fit. |
+| Rotate a quarter turn clockwise or counterclockwise | **R** or **L** |
+| Cycle color blocks, Braille, and ASCII | **B** |
+| Toggle full screen | **F11** by default |
+| Rename | **F2** keeps the original extension if you omit it. |
+| Move | **M**, select an existing folder, then press **Choose**. |
+| Permanently delete | **Delete**, then confirm. The initial selection is **No**. |
+
+Rotation and zoom apply only to the current view. Rename and move keep the
+original image data and reject an existing destination. After moving or
+deleting a picture, the viewer stays in the source folder.
 
 ## Import and export art in Paint
 

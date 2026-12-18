@@ -187,6 +187,10 @@ path := app.file_pick_for(owner, directory, filters: [
 ])
 ```
 
+Use `app.file_pick_for(owner, directory, folders_only: true)` to choose an
+existing directory. The list shows folders only. Enter on a list item browses
+that folder. **Choose** or Enter in the path field accepts the displayed path.
+
 Use `file_menu.add_recent_files(scope, open_callback)` to add **Open Recent**.
 Call `app.remember_recent_file(scope, path)` after a successful open. Each
 editor keeps five paths in `vtk.ini`, and Files shows the combined list.

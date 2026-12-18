@@ -7,6 +7,7 @@ import time
 import vtk
 import vtk.app.programs.music
 import vtk.app.programs.paint
+import vtk.app.programs.pics
 import vtk.app.programs.slides
 import vtk.app.programs.word
 import vtk.app.spread
@@ -180,6 +181,10 @@ fn open_with(mut app vtk.App, owner ?&vtk.Ctl, entry Entry) {
 	}
 	if music.supports_file(entry.path) {
 		music.open_file(mut app, entry.path)
+		return
+	}
+	if pics.supports_file(entry.path) {
+		pics.open_file(mut app, entry.path, refresh_folders)
 		return
 	}
 	openers := [
