@@ -111,7 +111,9 @@ Each column occupies `1ch` and each row occupies `2ch`.
 
 ### Drawing images
 
-Load a PNG or JPEG once, then draw it into a canvas rectangle in cell coordinates.
+VTK uses [V Image Terminal](https://github.com/trufae/vit) to convert pixels
+to glyphs and colors. Load a PNG or JPEG once, then draw it into a canvas
+rectangle in cell coordinates.
 
 ```v
 image := vtk.load_image('photo.jpg', max_dimension: 240)!

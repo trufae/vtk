@@ -6,32 +6,14 @@ import image.jpeg as _
 import image.png as _
 import math { max, min }
 import os
+import vit
 
-pub enum ImagePixelFormat {
-	rgb8
-	rgba8
-}
-
-pub struct RasterImage {
-	pixels []u8
-	width  int
-	height int
-	format ImagePixelFormat
-}
+pub type ImagePixelFormat = vit.PixelFormat
+pub type RasterImage = vit.Raster
 
 // raster_image wraps packed, row-major RGB or straight-alpha RGBA bytes without copying.
 pub fn raster_image(pixels []u8, width int, height int, format ImagePixelFormat) !RasterImage {
-	channels := if format == .rgba8 { 4 } else { 3 }
-	if width <= 0 || height <= 0 || height > pixels.len / channels / width
-		|| pixels.len != width * height * channels {
-		return error('Invalid raster image dimensions or pixel buffer length')
-	}
-	return RasterImage{pixels, width, height, format}
-}
-
-// size returns the width and height in pixels.
-pub fn (img &RasterImage) size() (int, int) {
-	return img.width, img.height
+	return vit.raster(pixels, width, height, format)!
 }
 
 @[params]

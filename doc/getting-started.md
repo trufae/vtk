@@ -24,9 +24,9 @@ Install the toolkit through V's package manager.
 v install https://github.com/trufae/vtk
 ```
 
-VTK uses V's standard library and native OS bindings. It has no additional VPM
-dependencies. If you manage modules by hand, place the entire checkout in a V
-module search path as `vtk`. The root `v.mod` maps that module to `lib/`.
+VTK uses [V Image Terminal](https://github.com/trufae/vit) for image rendering.
+For local development, keep the `vtk` and `vit` checkouts side by side or put
+both on the V module search path. VTK's `v.mod` maps `vtk` to `lib/`.
 
 ## Your first app
 
@@ -67,9 +67,7 @@ For SDK downloads, linking commands, and handle ownership, see the
 
 ## Run the included apps and examples
 
-Run these from the repository root after cloning
-`https://github.com/trufae/vtk`. V resolves the local toolkit, so a separate
-package install is optional for these commands.
+Run these from the repository root with `vit` installed or available in `../vit`.
 
 | Command | Try it for |
 | --- | --- |

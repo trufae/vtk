@@ -25,6 +25,7 @@ Run `make lib` to build a shared library for C and V programs. See the
 ## Run the desktop
 
 ```sh
+git clone https://github.com/trufae/vit
 git clone https://github.com/trufae/vtk
 cd vtk
 v run app/desktop.v

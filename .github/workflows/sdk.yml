@@ -37,6 +37,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
+          repository: trufae/vit
+          ref: 78199170690d0ff6b47f5fd09b4a7ef42c46cfe5
+          path: vit
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
           repository: vlang/v
           ref: 0f468ecfe77f0fe6a933d49f5f1d38a43b4da2be
           path: v
@@ -87,6 +93,7 @@ jobs:
           fi
           if [[ "$TARGET" == linux-x64 ]]; then
             mkdir -p sdk/licenses
+            cp vit/LICENSE sdk/licenses/VIT.txt
             cp v/LICENSE sdk/licenses/V.txt
             sed -n '1,/^ \*\//p' v/thirdparty/libgc/gc.c > sdk/licenses/Boehm-GC.txt
           fi
