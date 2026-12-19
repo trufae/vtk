@@ -1,11 +1,22 @@
 V ?= v
+.DEFAULT_GOAL := all
 BUILD_DIR ?= build
 PREFIX ?= /usr/local
 EXAMPLES = htk vim widgets terminal
 APPS = calc clock desktop files gemini irc manpages minesweeper music paint pics slides word
 BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet start)
-VIT_DIR = $(firstword $(wildcard vit ../vit $(HOME)/.vmodules/vit) ../vit)
-SOURCES = $(wildcard lib/*.v lib/*.h render/*.v $(VIT_DIR)/*.v $(VIT_DIR)/v.mod) v.mod
+# Use a checkout or installed module first. A fresh build keeps dependencies local.
+V_MODULES := $(or $(VMODULES),$(HOME)/.vmodules)
+V_SEP := $(if $(filter Windows_NT,$(OS)),;,:)
+VIT_LOCAL := $(abspath $(BUILD_DIR)/deps/vit)
+VIT_DIR ?= $(firstword $(wildcard vit ../vit $(addsuffix /vit,$(subst $(V_SEP), ,$(V_MODULES)))) $(VIT_LOCAL))
+VIT_SOURCES = $(VIT_DIR)/v.mod $(filter-out %_test.v,$(wildcard $(VIT_DIR)/*.v))
+export VMODULES := $(V_MODULES)$(V_SEP)$(abspath $(VIT_DIR)/..)
+
+$(VIT_LOCAL)/v.mod:
+	git clone --depth 1 https://github.com/trufae/vit.git "$(@D)"
+
+SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) $(VIT_SOURCES) v.mod
 C_DESKTOP = $(wildcard bindings/c/*_d_vtk_shared_desktop.c.v)
 C_BINDINGS = $(filter-out $(C_DESKTOP) %_test.c.v,$(wildcard bindings/c/*.v))
 APP_SOURCES = $(wildcard app/programs/*/*.v app/programs/music/audio/*.v app/programs/music/audio/*.h app/irc/*.v app/spread/*.v)
@@ -36,13 +47,15 @@ VTK_TEST_EXE = .exe
 vtk_test_env = env
 else ifeq ($(shell uname -s),Darwin)
 VTK_LIB_NAME = libvtk.dylib
-VTK_LIB_FLAGS = -ldflags "-Wl,-install_name,@rpath/libvtk.dylib"
+VTK_LIB_FLAGS = -ldflags "-Wl,-install_name,@rpath/libvtk.dylib -Wl,-exported_symbol,_vtk_*"
 vtk_link_flags = -L"$(abspath $1)" -lvtk -Wl,-rpath,"$(abspath $1)"
 VTK_SHARED_RPATH = -Wl,-rpath,@loader_path
 vtk_test_env = DYLD_LIBRARY_PATH="$(abspath $1)$${DYLD_LIBRARY_PATH:+:$$DYLD_LIBRARY_PATH}"
 else
 VTK_LIB_NAME = libvtk.so
-VTK_LIB_FLAGS = -ldflags "-Wl,-soname,libvtk.so"
+VTK_LIB_INPUTS = bindings/c/vtk.map
+VTK_SHARED_EXPORTS = bindings/c/vtk.map
+VTK_LIB_FLAGS = -ldflags '-Wl,-soname,libvtk.so,--version-script="$(abspath bindings/c/vtk.map)"'
 vtk_link_flags = -L"$(abspath $1)" -lvtk -Wl,-rpath,"$(abspath $1)"
 VTK_SHARED_RPATH = -Wl,-rpath,'$$ORIGIN'
 vtk_test_env = LD_LIBRARY_PATH="$(abspath $1)$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}"
@@ -70,28 +83,40 @@ all: $(BINARIES) vml
 
 lib: $(VTK_LIBRARY)
 
-$(VTK_LIBRARY): $(C_BINDINGS) $(VTK_LIB_INPUTS) $(SOURCES) Makefile
-	mkdir -p "$(BUILD_DIR)"
-	$(V) -cc "$(CC)" $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
+$(VTK_LIBRARY): $(VTK_LIB_INPUTS)
+$(VTK_SHARED_LIBRARY): $(C_DESKTOP) $(VTK_SHARED_EXPORTS) $(APP_SOURCES)
+$(VTK_SHARED_LIBRARY): DESKTOP_FLAGS = -d vtk_shared_desktop
+
+$(VTK_LIBRARY) $(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(SOURCES) Makefile
+	mkdir -p "$(@D)"
+	$(V) -cc "$(CC)" -d no_segfault_handler $(DESKTOP_FLAGS) $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
 shared: $(VTK_DESKTOP_LAUNCHER)
 
 apps: $(VTK_APP_METADATA) $(VTK_APP_PLUGINS)
 
-install: shared apps $(VTK_PC)
-	install -d "$(VTK_INSTALL_BIN)" "$(VTK_INSTALL_LIB)/pkgconfig" "$(VTK_INSTALL_PREFIX)/include"
+install: shared apps install-sdk
+	install -d "$(VTK_INSTALL_BIN)"
 	install -m 755 "$(VTK_DESKTOP_LAUNCHER)" "$(VTK_INSTALL_BIN)/vtk$(VTK_TEST_EXE)"
-ifeq ($(OS),Windows_NT)
-	install -m 755 "$(VTK_SHARED_LIBRARY)" "$(VTK_INSTALL_BIN)"
-	install -m 644 "$(SHARED_DIR)/libvtk.dll.a" "$(VTK_INSTALL_LIB)"
-else
-	install -m 755 "$(VTK_SHARED_LIBRARY)" "$(VTK_INSTALL_LIB)"
+ifneq ($(OS),Windows_NT)
 	ln -sf "../lib/$(VTK_LIB_NAME)" "$(VTK_INSTALL_BIN)/$(VTK_LIB_NAME)"
+endif
+	install -m 755 $(VTK_PATH_APPS) $(VTK_APP_PLUGINS) "$(VTK_INSTALL_BIN)"
+	install -m 644 $(VTK_APP_METADATA) "$(VTK_INSTALL_BIN)"
+
+install-lib: $(VTK_LIBRARY) $(VTK_PC)
+install-sdk: $(VTK_SHARED_LIBRARY) $(VTK_PC)
+install-lib install-sdk:
+	install -d "$(VTK_INSTALL_LIB)/pkgconfig" "$(VTK_INSTALL_PREFIX)/include"
+ifeq ($(OS),Windows_NT)
+	install -d "$(VTK_INSTALL_BIN)"
+	install -m 755 "$<" "$(VTK_INSTALL_BIN)"
+	install -m 644 "$(<D)/libvtk.dll.a" "$(VTK_INSTALL_LIB)"
+else
+	install -m 755 "$<" "$(VTK_INSTALL_LIB)"
 endif
 	install -m 644 include/vtk.h "$(VTK_INSTALL_PREFIX)/include"
 	install -m 644 "$(VTK_PC)" "$(VTK_INSTALL_LIB)/pkgconfig"
-	install -m 755 $(VTK_PATH_APPS) $(VTK_APP_PLUGINS) "$(VTK_INSTALL_BIN)"
-	install -m 644 $(VTK_APP_METADATA) "$(VTK_INSTALL_BIN)"
 
 $(VTK_PC): vtk.pc.in v.mod Makefile
 	@mkdir -p "$(@D)"
@@ -114,10 +139,6 @@ $(VTK_SHARED_LIBRARY): vtk-import-library-missing
 endif
 endif
 
-$(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(C_DESKTOP) $(VTK_SHARED_EXPORTS) $(SOURCES) $(APP_SOURCES) Makefile
-	mkdir -p "$(@D)"
-	$(V) -cc "$(CC)" -d vtk_shared_desktop $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
-
 $(VTK_DESKTOP_LAUNCHER): app/shared/main.c $(VTK_SHARED_LIBRARY) Makefile
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(VTK_SHARED_ENTRY_FLAGS) -std=c99 "$<" $(LDFLAGS) -L"$(@D)" -lvtk $(VTK_SHARED_RPATH) $(LDLIBS) -o "$@"
 
@@ -133,7 +154,7 @@ $(VTK_APP_METADATA): %.vtk-app: %
 	env "$<" --app-info > "$@.tmp"
 	mv "$@.tmp" "$@"
 
-test-sdk-api:
+test-sdk-api: $(VIT_SOURCES)
 	$(V) -cc "$(CC)" test bindings/c tests/api
 
 test-lib: test-sdk-api $(VTK_LIBRARY) $(BUILD_DIR)/vtk-c-smoke$(VTK_TEST_EXE) $(BUILD_DIR)/vtk-v-smoke$(VTK_TEST_EXE)
@@ -195,4 +216,4 @@ fmt:
 clean:
 	rm -rf $(BUILD_DIR)
 
-.PHONY: all lib shared apps install test-sdk-api test-lib test-shared vml test check-windows fmt clean
+.PHONY: all lib shared apps install install-lib install-sdk test-sdk-api test-lib test-shared vml test check-windows fmt clean

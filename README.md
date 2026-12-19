@@ -19,8 +19,11 @@ v install https://github.com/trufae/vtk
 
 Use `import vtk` and follow the [first-app guide](doc/getting-started.md#your-first-app).
 
-Run `make lib` to build a shared library for C and V programs. See the
-[C API guide](doc/c-api.md).
+Run `make lib` to build the shared library, `make test-lib` to test it and
+`make install-lib PREFIX="$HOME/.local"` to install just the [C API](doc/c-api.md).
+The build uses VIT from `vit/`, `../vit/` or the V module path. If missing, Make
+clones it into `build/deps/vit`. Set `VIT_DIR=/path/to/vit` for an offline build.
+The resulting library needs no separate VIT installation.
 
 ## Run the desktop
 

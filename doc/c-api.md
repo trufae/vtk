@@ -48,8 +48,9 @@ to run the C and V link tests against it.
 
 ## Link with pkg-config
 
-Run `make install PREFIX="$HOME/.local"`, then add the package directory to
-`PKG_CONFIG_PATH` when using a non-system prefix.
+Run `make install-lib PREFIX="$HOME/.local"` to install just the library, header
+and pkg-config file. Use `make install` for the full desktop and apps. Set
+`PKG_CONFIG_PATH` for a non-system prefix.
 
 ```sh
 export PKG_CONFIG_PATH="$HOME/.local/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
