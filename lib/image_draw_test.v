@@ -76,3 +76,24 @@ fn test_load_image_decodes_png_and_jpeg_and_bounds_the_longest_side() {
 		assert width == 2 && height == 1
 	}
 }
+
+fn test_preview_preserves_source_dimensions_orientation_and_alpha() ! {
+	mut source := image.new_nrgba(image.rect(0, 0, 64, 32))
+	for y in 0 .. 32 {
+		for x in 0 .. 64 {
+			source.set_nrgba(x, y, if y < 16 { color.NRGBA{255, 0, 0, 128} } else { color.NRGBA{0, 0, 255, 255} })
+		}
+	}
+	dir := util.temp_dir(pattern: 'vtk-preview-')!
+	defer { os.rmdir_all(dir) or {} }
+	for ext in ['png', 'JPG'] {
+		path := os.join_path(dir, 'test.' + ext)
+		os.write_file_array(path, if ext == 'png' { png.encode_to_bytes(source)! } else { jpeg.encode_to_bytes(source)! })!
+		preview, w, h := load_nrgba_with_size(path, max_dimension: 16)!
+		assert w == 64 && h == 32
+		assert preview.rect == image.rect(0, 0, 16, 8)
+		assert preview.nrgba_at(2, 1).r > 220 && preview.nrgba_at(2, 6).b > 220
+		assert preview.nrgba_at(2, 1).a == if ext == 'png' { 128 } else { 255 }
+		assert load_nrgba(path, max_dimension: 100)!.rect == source.rect
+	}
+}

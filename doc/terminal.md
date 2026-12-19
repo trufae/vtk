@@ -130,6 +130,9 @@ For pixel transformations such as rotation, `vtk.load_nrgba(path)!` uses V's
 `image.NRGBA`. Wrap the resulting pixels with
 `vtk.raster_image(pixels.pix, pixels.rect.dx(), pixels.rect.dy(), .rgba8)!`
 when ready to draw. Both loaders accept the same `max_dimension` option.
+Use `pixels, width, height := vtk.load_nrgba_with_size(path, max_dimension: 256)!`
+when you also need the original dimensions. On macOS, reduced JPEGs use
+ImageIO where possible. The portable loader downsamples after decoding.
 
 - **Half blocks** use a top and bottom sample per cell. Use `.blocks` for color or `.blocks_gray` for grayscale.
 - **Braille** uses a 2 × 4 sample grid. Use `.braille` for foreground and background colors, `.braille_foreground` for foreground color, or `.braille_mono` for one foreground color.
