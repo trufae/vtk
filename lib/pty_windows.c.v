@@ -5,6 +5,7 @@ import os
 import strings
 
 #flag windows -D_WIN32_WINNT=0x0A00
+#flag windows -DNTDDI_VERSION=0x0A000006
 #include <windows.h>
 
 @[typedef]

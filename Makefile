@@ -39,7 +39,7 @@ endif
 ifeq ($(origin CC),default)
 CC = gcc
 endif
-VTK_LIB_FLAGS = -ldflags '"$(abspath $(VTK_EXPORTS))" -Wl,--out-implib,"$(abspath $(@D))/libvtk.dll.a"'
+VTK_LIB_FLAGS = -ldflags '"$(abspath $(VTK_EXPORTS))" -Wl,--exclude-all-symbols,--out-implib,"$(abspath $(@D))/libvtk.dll.a"'
 vtk_link_flags = -L"$(abspath $1)" -lvtk
 VTK_SHARED_ENTRY_FLAGS = -municode
 VTK_TEST_EXE = .exe
