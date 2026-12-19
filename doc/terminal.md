@@ -135,6 +135,7 @@ when you also need the original dimensions. On macOS, reduced JPEGs use
 ImageIO where possible. The portable loader downsamples after decoding.
 
 - **Half blocks** use a top and bottom sample per cell. Use `.blocks` for color or `.blocks_gray` for grayscale.
+- **Mosaic** (`.mosaic`) fits two colors and a block shape to a 2 × 4 sample grid.
 - **Braille** uses a 2 × 4 sample grid. Use `.braille` for foreground and background colors, `.braille_foreground` for foreground color, or `.braille_mono` for one foreground color.
 - **ASCII** uses a brightness ramp. Use `.ascii`, `.ascii_color`, or `.ascii_background` for monochrome, foreground color, or foreground and background colors.
 

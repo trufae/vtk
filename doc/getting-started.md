@@ -255,16 +255,21 @@ Open **Start → Programs → Graphics → Pictures** or double-click a JPEG or 
 in Files or on the desktop. After `make apps`, try `build/apps/vtk-pics vtk.jpg`
 or pass a folder to start at its first picture. Pictures browses files in
 filename order and wraps at either end of the folder.
+Folders with several pictures have a thumbnail sidebar. Click a thumbnail to
+open it. Scroll the sidebar to see more pictures without changing the selection.
+Choose **Render** to switch between VIT's blocks, grayscale, mosaic, Braille
+and ASCII modes. An asterisk marks the selected mode.
 
 | Action | Controls |
 | --- | --- |
 | Open a picture or reload the current one | **Ctrl+O** or **F5** |
-| Previous or next picture | **Left** or **Right** |
+| Previous or next picture | **Left** or **Right**, or **H** or **L** |
+| Show or hide thumbnails | **F9** or **View → Thumbnails** |
 | Zoom in or out | **+** or **-**, or scroll over a detail to zoom there |
 | Pan | Drag the picture or use **Shift+arrows** |
 | Fit to window | **0** resets zoom and pan. The status bar shows **100%** at fit. |
-| Rotate a quarter turn clockwise or counterclockwise | **R** or **L** |
-| Cycle color blocks, Braille, and ASCII | **B** |
+| Rotate a quarter turn left or right | `[` or `]` (`R` also rotates right) |
+| Cycle all nine rendering modes | **B** |
 | Toggle full screen | **F11** by default |
 | Rename | **F2** keeps the original extension if you omit it. |
 | Move | **M**, select an existing folder, then press **Choose**. |

@@ -6,6 +6,7 @@ import os
 import vtk
 
 const extensions = ['png', 'jpg', 'jpeg']
+const preview_size = 256
 
 pub fn supports_file(path string) bool {
 	return os.file_ext(path).to_lower().trim_left('.') in extensions
@@ -18,6 +19,18 @@ mut:
 	index     int = -1
 	photo     ?&Photo
 	issue     string
+	previews  map[int]Preview
+	revision  int
+}
+
+// A cached failure occupies its slot until a reload or explicit selection.
+struct Preview {
+	photo ?&Photo
+}
+
+fn (mut g Gallery) reset_previews() {
+	g.previews = map[int]Preview{}
+	g.revision++
 }
 
 fn (g &Gallery) path() string {
@@ -31,10 +44,24 @@ fn (mut g Gallery) select(index int) {
 	g.photo = none
 	g.issue = ''
 	if index < 0 { return }
-	g.photo = load_photo(g.path()) or {
+	path := g.path()
+	if cached := g.previews[index] {
+		if photo := cached.photo {
+			if current := os.stat(path) {
+				if photo.matches(current) {
+					g.photo = &Photo{...photo}
+					return
+				}
+			}
+		}
+	}
+	photo := load_photo(path, preview_size) or {
 		g.issue = err.msg()
+		g.previews[index] = Preview{}
 		return
 	}
+	g.previews[index] = Preview{photo}
+	g.photo = &Photo{...photo}
 }
 
 fn (mut g Gallery) open(path string) ! {
@@ -53,6 +80,7 @@ fn (mut g Gallery) open(path string) ! {
 	if index < 0 { return error('Picture not found: ${name}') }
 	g.directory = directory
 	g.names = names
+	g.reset_previews()
 	g.select(if names.len > 0 { index } else { -1 })
 }
 
@@ -62,6 +90,7 @@ fn (mut g Gallery) step(delta int) {
 
 fn (mut g Gallery) advance_after_removal() {
 	g.names.delete(g.index)
+	g.reset_previews()
 	g.select(min(g.index, g.names.len - 1))
 }
 
@@ -70,9 +99,7 @@ fn (g &Gallery) checked_path() !string {
 	photo := g.photo or { return error('Open a picture first') }
 	path := g.path()
 	current := os.stat(path)!
-	if current.get_filetype() != .regular || current.dev != photo.stat.dev
-		|| current.inode != photo.stat.inode || current.size != photo.stat.size
-		|| current.mtime != photo.stat.mtime {
+	if !photo.matches(current) {
 		return error('The picture changed on disk. Reload it first.')
 	}
 	return path
@@ -98,6 +125,7 @@ fn (mut g Gallery) relocate(directory string, name string) ! {
 		g.names[g.index] = name
 		g.names.sort()
 		g.index = g.names.index(name)
+		g.reset_previews()
 	} else {
 		g.advance_after_removal()
 	}
@@ -105,6 +133,8 @@ fn (mut g Gallery) relocate(directory string, name string) ! {
 
 struct Photo {
 	stat os.Stat
+	width int
+	height int
 mut:
 	pixels image.NRGBA
 	raster vtk.RasterImage
@@ -114,11 +144,22 @@ mut:
 	pan_y  int
 }
 
-fn load_photo(path string) !&Photo {
+fn (p &Photo) matches(current os.Stat) bool {
+	return current.get_filetype() == .regular && current.dev == p.stat.dev
+		&& current.inode == p.stat.inode && current.size == p.stat.size && current.mtime == p.stat.mtime
+}
+
+fn (p &Photo) size() (int, int) {
+	if p.turns % 2 == 1 { return p.height, p.width }
+	return p.width, p.height
+}
+
+fn load_photo(path string, limit int) !&Photo {
 	stat := os.stat(path)!
 	if stat.get_filetype() != .regular { return error('Not a regular file') }
-	mut photo := &Photo{stat: stat}
-	photo.set_pixels(vtk.load_nrgba(path)!)!
+	pixels, width, height := vtk.load_nrgba_with_size(path, max_dimension: limit)!
+	mut photo := &Photo{stat: stat, width: width, height: height}
+	photo.set_pixels(pixels)!
 	return photo
 }
 

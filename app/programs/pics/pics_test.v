@@ -108,9 +108,13 @@ fn test_window_commands_zoom_pan_and_delete_confirmation() ! {
 	mut rotate := window.children().last().children()[0].children().filter(it.text() == 'Rotate')[0]
 	rotate.fire()
 	assert viewer.status.text().contains('90°')
-	app.dispatch(vtk.Event{key: `l`})
+	app.dispatch(vtk.Event{key: `[`})
 	assert photo.turns == 0
-	for mode in ['Braille', 'ASCII', 'Blocks'] {
+	app.dispatch(vtk.Event{key: `]`})
+	app.dispatch(vtk.Event{key: `r`})
+	assert photo.turns == 2
+	for mode in ['Blocks grayscale', 'Mosaic', 'Braille', 'Braille foreground', 'Braille mono',
+		'ASCII', 'ASCII color', 'ASCII background', 'Blocks'] {
 		app.dispatch(vtk.Event{key: `b`})
 		assert viewer.status.text().contains(mode)
 	}
@@ -123,4 +127,63 @@ fn test_window_commands_zoom_pan_and_delete_confirmation() ! {
 		assert os.exists(path) == !accept
 	}
 	assert viewer.gallery.photo == none && viewer.gallery.names.len == 0
+}
+
+fn test_thumbnail_navigation_and_render_menu() ! {
+	root := os.real_path(util.temp_dir(pattern: 'vtk-pics-')!)
+	defer { os.rmdir_all(root) or {} }
+	data := png.encode_to_bytes(sample())!
+	for i in 0 .. 9 {
+		os.write_file_array(os.join_path(root, 'photo${i}.png'), data)!
+	}
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.settings_file(os.join_path(root, 'vtk.ini'))
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 32})
+	open_file(mut app, root, none)
+	app.redraw()
+	window := app.top_window() or { return error('Missing window') }
+	viewer := window.context[Viewer]() or { return error('Missing viewer') }
+	side := viewer.sidebar
+	assert side.visible() && side.rect().x < viewer.canvas.rect().x
+	assert app.snapshot().contains('>photo0.png')
+	assert app.snapshot().contains('photo1.png')
+	_, rows := sidebar_rows(side)
+	for _ in 0 .. 100 {
+		if viewer.gallery.previews.len == rows { break }
+		app.step(20)
+	}
+	assert viewer.gallery.previews.len == rows
+	second := viewer.gallery.previews[1].photo or { return error('Missing thumbnail') }
+	assert second.pixels.pix == sample().pix
+	press := vtk.Event{kind: .mouse, x: side.rect().x + 2, y: side.rect().y + tile_height + 1, button: .left, pressed: true}
+	app.dispatch(press)
+	assert viewer.gallery.index == 1
+	app.dispatch(vtk.Event{key: `h`})
+	assert viewer.gallery.index == 0
+	app.dispatch(vtk.Event{key: `h`})
+	app.redraw()
+	assert viewer.gallery.index == 8 && app.snapshot().contains('>photo8.png')
+	app.dispatch(vtk.Event{key: `l`})
+	app.redraw()
+	assert viewer.gallery.index == 0 && side.top == 0
+	app.dispatch(vtk.Event{...press, button: .wheel_down})
+	app.redraw()
+	assert side.top > 0 && viewer.gallery.index == 0
+	app.dispatch(press)
+	assert viewer.gallery.index == side.top + 1
+	app.dispatch(vtk.Event{key: int(vtk.Key.f9)})
+	app.redraw()
+	assert !side.visible()
+	assert viewer.canvas.rect().x == side.rect().x
+	app.dispatch(vtk.Event{key: int(vtk.Key.f9)})
+	app.redraw()
+	assert side.visible()
+	render := window.children().filter(it.text() == 'Render')[0]
+	mut mosaic := render.children().filter(it.text().trim_space() == 'Mosaic')[0]
+	mosaic.fire()
+	assert viewer.mode == .mosaic && mosaic.text() == '* Mosaic'
+	assert viewer.status.text().contains('Mosaic')
+	app.dispatch(vtk.Event{key: `b`})
+	assert viewer.mode == .braille && mosaic.text() == '  Mosaic'
 }

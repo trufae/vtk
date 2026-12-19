@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: trufae/vit
-          ref: 78199170690d0ff6b47f5fd09b4a7ef42c46cfe5
+          ref: 28dc9ae383c61ed741f7d2ed2103424d43df7473
           path: vit
           persist-credentials: false
       - uses: actions/checkout@v7

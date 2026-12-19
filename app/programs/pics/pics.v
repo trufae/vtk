@@ -22,9 +22,15 @@ struct Viewer {
 mut:
 	window  &vtk.Ctl @[required]
 	canvas  &vtk.Ctl @[required]
+	sidebar &vtk.Ctl @[required]
 	status  &vtk.Ctl @[required]
 	gallery Gallery
 	mode    vtk.ImageMode
+	mode_items []&vtk.Ctl
+	hide_thumbnails bool
+	shown_index int = -1
+	shown_rows int
+	preview_hook int
 	drag_x  int
 	drag_y  int
 }
@@ -41,6 +47,7 @@ pub fn open_file(mut app vtk.App, path string, changed ?FolderChange) {
 	mut viewer := &Viewer{
 		window: app.window(app_info.name, 84, 26, application_id: 'vtk.pics')
 		canvas: vtk.canvas(1, 1, paint)
+		sidebar: vtk.canvas(15, 1, none)
 		status: vtk.statusbar('')
 		gallery: Gallery{directory: os.getwd()}
 		changed: changed
@@ -53,11 +60,16 @@ pub fn open_file(mut app vtk.App, path string, changed ?FolderChange) {
 	viewer.canvas.focusable = true
 	viewer.canvas.mousefn = mouse
 	viewer.canvas.mouse_capture = true
+	viewer.setup_sidebar(mut app)
 	mut body := vtk.box(true)
 	mut toolbar := vtk.toolbar()
 	viewer.build_commands(mut toolbar)
 	body.add(mut toolbar)
-	body.add(mut viewer.canvas)
+	mut panes := vtk.box(false)
+	panes.expand = true
+	panes.add(mut viewer.sidebar)
+	panes.add(mut viewer.canvas)
+	body.add(mut panes)
 	body.add(mut viewer.status)
 	viewer.window.add(mut body)
 	if path != '' { viewer.open(path, mut app) }
@@ -77,14 +89,24 @@ fn (mut viewer Viewer) open(path string, mut app vtk.App) {
 
 fn (mut viewer Viewer) update() {
 	g := &viewer.gallery
-	if photo := g.photo {
-		size := '${photo.pixels.rect.dx()}x${photo.pixels.rect.dy()}'
-		angle := if photo.turns == 0 { '' } else { '  ${photo.turns * 90}°' }
-		mode := match viewer.mode {
-			.braille { 'Braille' }
-			.ascii_color { 'ASCII' }
-			else { 'Blocks' }
+	hidden := viewer.hide_thumbnails || g.names.len < 2
+	if hidden != viewer.sidebar.hidden {
+		viewer.sidebar.hidden = hidden
+		viewer.sidebar.invalidate()
+	}
+	if hidden {
+		viewer.shown_index = -1
+		for i, _ in g.previews {
+			if i != g.index { viewer.gallery.previews.delete(i) }
 		}
+	}
+	viewer.sidebar.row_count = g.names.len
+	viewer.sidebar.invalidate_paint()
+	if photo := g.photo {
+		w, h := photo.size()
+		size := '${w}x${h}'
+		angle := if photo.turns == 0 { '' } else { '  ${photo.turns * 90}°' }
+		mode := mode_name(viewer.mode)
 		viewer.status.set_text('${g.index + 1}/${g.names.len}  ${size}  ${photo.zoom}%${angle}  ${mode}  |  ${g.names[g.index]}')
 	} else if g.index >= 0 {
 		viewer.status.set_text('${g.index + 1}/${g.names.len}  |  ${g.names[g.index]}')

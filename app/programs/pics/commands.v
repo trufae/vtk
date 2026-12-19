@@ -3,6 +3,23 @@ module pics
 import os
 import vtk
 
+const modes = [vtk.ImageMode.blocks, .blocks_gray, .mosaic, .braille, .braille_foreground,
+	.braille_mono, .ascii, .ascii_color, .ascii_background]
+
+fn mode_name(mode vtk.ImageMode) string {
+	return match mode {
+		.blocks { 'Blocks' }
+		.blocks_gray { 'Blocks grayscale' }
+		.mosaic { 'Mosaic' }
+		.braille { 'Braille' }
+		.braille_foreground { 'Braille foreground' }
+		.braille_mono { 'Braille mono' }
+		.ascii { 'ASCII' }
+		.ascii_color { 'ASCII color' }
+		.ascii_background { 'ASCII background' }
+	}
+}
+
 enum Action {
 	open
 	reload
@@ -18,6 +35,7 @@ enum Action {
 	clockwise
 	counterclockwise
 	mode
+	thumbnails
 	fullscreen
 	about
 }
@@ -44,27 +62,39 @@ fn (mut viewer Viewer) build_commands(mut toolbar vtk.Ctl) {
 	file.menu_separator()
 	file.menu_item('Close', viewer.command(.close), shortcut: 'Ctrl+Q')
 	mut view := viewer.window.add_menu('View')
-	view.menu_item('Previous picture', viewer.command(.previous), shortcut: 'Left')
-	view.menu_item('Next picture', viewer.command(.next), shortcut: 'Right')
+	view.menu_item('Previous picture', viewer.command(.previous), shortcut: 'Left / H')
+	view.menu_item('Next picture', viewer.command(.next), shortcut: 'Right / L')
 	view.menu_separator()
 	view.menu_item('Zoom in', viewer.command(.zoom_in), shortcut: '+')
 	view.menu_item('Zoom out', viewer.command(.zoom_out), shortcut: '-')
 	view.menu_item('Fit to window', viewer.command(.fit), shortcut: '0')
-	view.menu_item('Rotate clockwise', viewer.command(.clockwise), shortcut: 'R')
-	view.menu_item('Rotate counterclockwise', viewer.command(.counterclockwise), shortcut: 'L')
+	view.menu_item('Rotate clockwise', viewer.command(.clockwise), shortcut: '] / R')
+	view.menu_item('Rotate counterclockwise', viewer.command(.counterclockwise), shortcut: '[')
 	view.menu_separator()
-	view.menu_item('Cycle rendering mode', viewer.command(.mode), shortcut: 'B')
+	view.menu_item('Thumbnails', viewer.command(.thumbnails), shortcut: 'F9')
 	view.menu_item('Full screen', viewer.command(.fullscreen))
+	mut render := viewer.window.add_menu('Render')
+	for mode in modes {
+		item := render.menu_item(mode_name(mode), fn [mut viewer, mode] (mut _ vtk.Ctl, mut app vtk.App) {
+			viewer.set_mode(mode)
+			viewer.update()
+			app.set_focus(viewer.canvas)
+		})
+		viewer.mode_items << item
+	}
+	render.menu_separator()
+	render.menu_item('Next mode', viewer.command(.mode), shortcut: 'B')
+	viewer.set_mode(.blocks)
 	mut help := viewer.window.add_menu('Help')
 	help.menu_item('About Pictures', viewer.command(.about))
 	for tool in [
 		Tool{'Open', 'Open a picture (Ctrl+O)', .open},
-		Tool{'Prev', 'Previous picture (Left)', .previous},
-		Tool{'Next', 'Next picture (Right)', .next},
+		Tool{'Prev', 'Previous picture (Left or H)', .previous},
+		Tool{'Next', 'Next picture (Right or L)', .next},
 		Tool{'-', 'Zoom out', .zoom_out},
 		Tool{'+', 'Zoom in, then drag or use Shift+arrows to pan', .zoom_in},
 		Tool{'Fit', 'Fit to window (0)', .fit},
-		Tool{'Rotate', 'Rotate right (R) or left (L) without changing the file', .clockwise},
+		Tool{'Rotate', 'Rotate right (] or R) or left ([) without changing the file', .clockwise},
 		Tool{'Move', 'Move to folder (M)', .move},
 		Tool{'Rename', 'Rename (F2)', .rename},
 		Tool{'Delete', 'Delete picture (Del)', .delete},
@@ -73,6 +103,14 @@ fn (mut viewer Viewer) build_commands(mut toolbar vtk.Ctl) {
 		button.set_tooltip(tool.hint)
 		button.changed = viewer.command(tool.action)
 		toolbar.add(mut button)
+	}
+}
+
+fn (mut viewer Viewer) set_mode(mode vtk.ImageMode) {
+	viewer.mode = mode
+	for i, mut item in viewer.mode_items {
+		mark := if modes[i] == mode { '* ' } else { '  ' }
+		item.set_text(mark + mode_name(modes[i]))
 	}
 }
 
@@ -107,17 +145,18 @@ fn key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		return true
 	}
 	action := match e.key {
-		int(vtk.Key.left), int(vtk.Key.page_up) { Action.previous }
-		int(vtk.Key.right), int(vtk.Key.page_down), int(vtk.Key.space) { Action.next }
+		int(vtk.Key.left), int(vtk.Key.page_up), `h` { Action.previous }
+		int(vtk.Key.right), int(vtk.Key.page_down), int(vtk.Key.space), `l` { Action.next }
 		`+`, `=` { Action.zoom_in }
 		`-` { Action.zoom_out }
 		`0` { Action.fit }
-		`r` { Action.clockwise }
-		`l` { Action.counterclockwise }
+		`r`, `]` { Action.clockwise }
+		`[` { Action.counterclockwise }
 		`b` { Action.mode }
 		`m` { Action.move }
 		int(vtk.Key.f2) { Action.rename }
 		int(vtk.Key.f5) { Action.reload }
+		int(vtk.Key.f9) { Action.thumbnails }
 		int(vtk.Key.delete) { Action.delete }
 		else { return false }
 	}
@@ -150,13 +189,8 @@ fn (mut viewer Viewer) perform(action Action, mut app vtk.App) {
 			viewer.open(if os.exists(path) { path } else { g.directory }, mut app)
 		}
 		.previous, .next { g.step(if action == .previous { -1 } else { 1 }) }
-		.mode {
-			viewer.mode = match viewer.mode {
-				.blocks { vtk.ImageMode.braille }
-				.braille { vtk.ImageMode.ascii_color }
-				else { vtk.ImageMode.blocks }
-			}
-		}
+		.mode { viewer.set_mode(modes[(modes.index(viewer.mode) + 1) % modes.len]) }
+		.thumbnails { viewer.hide_thumbnails = !viewer.hide_thumbnails }
 		.rename, .move, .delete {
 			if g.photo == none { return }
 			viewer.change_file(action, mut app) or {
