@@ -53,6 +53,9 @@ VTK_SHARED_RPATH = -Wl,-rpath,@loader_path
 vtk_test_env = DYLD_LIBRARY_PATH="$(abspath $1)$${DYLD_LIBRARY_PATH:+:$$DYLD_LIBRARY_PATH}"
 else
 VTK_LIB_NAME = libvtk.so
+# Only the desktop runs workers. The standalone toolkit must leave the
+# host's thread suspension signals alone.
+VTK_CORE_FLAGS = -prod -d no_gc_threads
 VTK_LIB_INPUTS = bindings/c/vtk.map
 VTK_SHARED_EXPORTS = bindings/c/vtk.map
 VTK_LIB_FLAGS = -ldflags '-Wl,-soname,libvtk.so,--version-script="$(abspath bindings/c/vtk.map)"'
@@ -85,11 +88,12 @@ lib: $(VTK_LIBRARY)
 
 $(VTK_LIBRARY): $(VTK_LIB_INPUTS)
 $(VTK_SHARED_LIBRARY): $(C_DESKTOP) $(VTK_SHARED_EXPORTS) $(APP_SOURCES)
-$(VTK_SHARED_LIBRARY): DESKTOP_FLAGS = -d vtk_shared_desktop
+$(VTK_LIBRARY): LIB_FLAGS = $(VTK_CORE_FLAGS)
+$(VTK_SHARED_LIBRARY): LIB_FLAGS = -d vtk_shared_desktop
 
 $(VTK_LIBRARY) $(VTK_SHARED_LIBRARY): $(C_BINDINGS) $(SOURCES) Makefile
 	mkdir -p "$(@D)"
-	$(V) -cc "$(CC)" -d no_segfault_handler $(DESKTOP_FLAGS) $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
+	$(V) -cc "$(CC)" -d no_segfault_handler $(LIB_FLAGS) $(VTK_LIB_FLAGS) -shared -o "$@" bindings/c
 
 shared: $(VTK_DESKTOP_LAUNCHER)
 
