@@ -24,6 +24,11 @@ pub:
 // fit_bounds returns the terminal cells occupied by a contained image.
 pub fn (img &RasterImage) fit_bounds(area Rect) Rect {
 	src_w, src_h := img.size()
+	return area.fit_image(src_w, src_h)
+}
+
+// fit_image computes the contained cell rectangle from source pixel dimensions.
+pub fn (area Rect) fit_image(src_w int, src_h int) Rect {
 	if src_w <= 0 || src_h <= 0 || area.w <= 0 || area.h <= 0 { return Rect{} }
 	w, h := i64(area.w), i64(area.h)
 	width := int(min(w, max(i64(1), h * 2 * src_w / src_h)))

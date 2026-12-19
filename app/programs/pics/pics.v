@@ -46,7 +46,7 @@ pub fn run_args(args []string) {
 pub fn open_file(mut app vtk.App, path string, changed ?FolderChange) {
 	mut viewer := &Viewer{
 		window: app.window(app_info.name, 84, 26, application_id: 'vtk.pics')
-		canvas: vtk.canvas(1, 1, paint)
+		canvas: vtk.canvas(1, 1, none)
 		sidebar: vtk.canvas(15, 1, none)
 		status: vtk.statusbar('')
 		gallery: Gallery{directory: os.getwd()}
@@ -56,6 +56,9 @@ pub fn open_file(mut app vtk.App, path string, changed ?FolderChange) {
 	app.set_size_limits(mut viewer.window, 36, 8, 0, 0)
 	viewer.window.keyfn = key
 	viewer.canvas.set_context(viewer)
+	viewer.canvas.paint = fn [mut viewer, mut app] (mut c vtk.Ctl, mut screen vtk.Screen) {
+		viewer.paint(c.content_rect(), mut screen, mut app)
+	}
 	viewer.canvas.expand = true
 	viewer.canvas.focusable = true
 	viewer.canvas.mousefn = mouse
@@ -96,9 +99,7 @@ fn (mut viewer Viewer) update() {
 	}
 	if hidden {
 		viewer.shown_index = -1
-		for i, _ in g.previews {
-			if i != g.index { viewer.gallery.previews.delete(i) }
-		}
+		viewer.gallery.keep_previews(0, 0)
 	}
 	viewer.sidebar.row_count = g.names.len
 	viewer.sidebar.invalidate_paint()
@@ -119,15 +120,15 @@ fn (mut viewer Viewer) update() {
 	viewer.canvas.invalidate_paint()
 }
 
-fn paint(mut c vtk.Ctl, mut screen vtk.Screen) {
-	viewer := c.context[Viewer]() or { return }
-	area := c.content_rect()
+fn (mut viewer Viewer) paint(area vtk.Rect, mut screen vtk.Screen, mut app vtk.App) {
 	bg := vtk.color_rgb(22, 25, 30)
 	screen.fill(area, ` `, vtk.white, bg)
 	clip := screen.set_clip(area)
 	defer { screen.restore_clip(clip) }
-	if photo := viewer.gallery.photo {
-		screen.draw_image(photo.bounds(area), &photo.raster, mode: viewer.mode, fit: .stretch, bg: bg)
+	if mut photo := viewer.gallery.photo {
+		bounds := photo.bounds(area)
+		viewer.ensure_detail(mut photo, bounds, mut app)
+		screen.draw_image(bounds, &photo.raster, mode: viewer.mode, fit: .stretch, bg: bg)
 		return
 	}
 	mid := area.y + area.h / 2

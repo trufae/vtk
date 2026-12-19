@@ -1,7 +1,6 @@
 module pics
 
 import math { max, min }
-import os
 import vtk
 
 const tile_height = 5
@@ -33,37 +32,6 @@ fn (mut viewer Viewer) setup_sidebar(mut app vtk.App) {
 	}
 }
 
-// One outstanding decode per window. The worker never touches UI state and
-// can finish even if the window closes while it is reading the file.
-fn read_preview(path string, ready chan Preview) {
-	photo := load_photo(path, preview_size) or {
-		ready <- Preview{}
-		return
-	}
-	ready <- Preview{photo}
-}
-
-fn (mut viewer Viewer) request_preview(index int, mut app vtk.App) {
-	if viewer.preview_hook != 0 { return }
-	g := &viewer.gallery
-	revision := g.revision
-	ready := chan Preview{cap: 1}
-	spawn read_preview(os.join_path(g.directory, g.names[index]), ready)
-	viewer.preview_hook = app.every(15, fn [mut viewer, ready, index, revision] (mut app vtk.App) {
-		select {
-			result := <-ready {
-				app.cancel_hook(viewer.preview_hook)
-				viewer.preview_hook = 0
-				if viewer.gallery.revision == revision && index !in viewer.gallery.previews {
-					viewer.gallery.previews[index] = result
-				}
-				viewer.sidebar.invalidate_paint()
-			}
-			else {}
-		}
-	})
-}
-
 fn (mut viewer Viewer) paint_sidebar(mut c vtk.Ctl, mut screen vtk.Screen, mut app vtk.App) {
 	mut g := &viewer.gallery
 	area := c.canvas_viewport()
@@ -73,9 +41,7 @@ fn (mut viewer Viewer) paint_sidebar(mut c vtk.Ctl, mut screen vtk.Screen, mut a
 		viewer.shown_index, viewer.shown_rows = g.index, rows
 	}
 	end := min(c.top + rows, g.names.len)
-	for i, _ in g.previews {
-		if i < c.top || i >= end { g.previews.delete(i) }
-	}
+	g.keep_previews(c.top, end)
 	bg := vtk.color_rgb(34, 39, 48)
 	screen.fill(area, ` `, vtk.white, bg)
 	for i in c.top .. end {
@@ -93,7 +59,7 @@ fn (mut viewer Viewer) paint_sidebar(mut c vtk.Ctl, mut screen vtk.Screen, mut a
 			}
 		} else {
 			screen.text(tile.x + tile.w / 2 - 1, y + bounds.h / 2, '...', vtk.gray, color, 0)
-			viewer.request_preview(i, mut app)
+			viewer.request_preview(i, preview_size, mut app)
 		}
 		if selected { screen.put(tile.x, y + tile.h - 1, `>`, vtk.bright_white, color, vtk.bold) }
 		screen.text(tile.x + 1, y + tile.h - 1, g.names[i], vtk.bright_white, color, 0)

@@ -33,6 +33,12 @@ fn (mut g Gallery) reset_previews() {
 	g.revision++
 }
 
+fn (mut g Gallery) keep_previews(start int, end int) {
+	for i, _ in g.previews {
+		if i != g.index && (i < start || i >= end) { g.previews.delete(i) }
+	}
+}
+
 fn (g &Gallery) path() string {
 	name := g.names[g.index] or { return '' }
 	return os.join_path(g.directory, name)
@@ -45,13 +51,11 @@ fn (mut g Gallery) select(index int) {
 	g.issue = ''
 	if index < 0 { return }
 	path := g.path()
-	if cached := g.previews[index] {
-		if photo := cached.photo {
-			if current := os.stat(path) {
-				if photo.matches(current) {
-					g.photo = &Photo{...photo}
-					return
-				}
+	if cached := g.previews[index].photo {
+		if current := os.stat(path) {
+			if cached.matches(current) {
+				g.photo = &Photo{...cached}
+				return
 			}
 		}
 	}
@@ -141,6 +145,7 @@ mut:
 	turns  int
 	flip_x bool
 	flip_y bool
+	detail_failed bool
 	zoom   int = 100
 	pan_x  int
 	pan_y  int
@@ -212,7 +217,8 @@ fn oriented(src image.NRGBA, turns int, flip_x bool, flip_y bool) image.NRGBA {
 // Zoom is relative to the aspect-fitted image. Only the visible part of this
 // rectangle is sampled by Screen.draw_image, even at the highest zoom.
 fn (p &Photo) bounds(area vtk.Rect) vtk.Rect {
-	fit := p.raster.fit_bounds(area)
+	width, height := p.size()
+	fit := area.fit_image(width, height)
 	w := max(1, (fit.w * p.zoom + 50) / 100)
 	h := max(1, (fit.h * p.zoom + 50) / 100)
 	x := (area.w - w) / 2

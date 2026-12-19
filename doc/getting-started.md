@@ -260,6 +260,10 @@ open it. Scroll the sidebar to see more pictures without changing the selection.
 Choose **Render** to switch between VIT's blocks, grayscale, mosaic, Braille
 and ASCII modes. An asterisk marks the selected mode.
 
+Pictures starts with a preview of up to 256 pixels on the longest side and
+loads more detail in the background when the zoom, window or rendering mode
+needs it. The status bar shows the original dimensions in the current orientation.
+
 | Action | Controls |
 | --- | --- |
 | Open a picture or reload the current one | **Ctrl+O** or **F5** |

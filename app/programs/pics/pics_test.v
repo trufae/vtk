@@ -195,3 +195,42 @@ fn test_thumbnail_navigation_and_render_menu() ! {
 	app.dispatch(vtk.Event{key: `b`})
 	assert viewer.mode == .braille && mosaic.text() == '  Mosaic'
 }
+
+fn test_zoom_fetches_detail_without_changing_orientation_or_fit() ! {
+	root := os.real_path(util.temp_dir(pattern: 'vtk-pics-')!)
+	defer { os.rmdir_all(root) or {} }
+	path := os.join_path(root, 'wide.png')
+	mut source := image.new_nrgba(image.rect(0, 0, 511, 260))
+	source.set_nrgba(510, 259, color.NRGBA{250, 12, 72, 128})
+	os.write_file_array(path, png.encode_to_bytes(source)!)!
+	mut app := vtk.new_app()
+	defer { app.fini() }
+	app.settings_file(os.join_path(root, 'vtk.ini'))
+	app.dispatch(vtk.Event{kind: .resize, width: 100, height: 32})
+	open_file(mut app, root, none)
+	app.redraw()
+	window := app.top_window() or { return error('Missing window') }
+	viewer := window.context[Viewer]() or { return error('Missing viewer') }
+	photo := viewer.gallery.photo or { return error(viewer.gallery.issue) }
+	assert photo.pixels.rect.dx() == preview_size
+	assert viewer.status.text().contains('511x260')
+	assert !viewer.sidebar.visible()
+	app.dispatch(vtk.Event{key: `]`})
+	app.dispatch(vtk.Event{key: `x`})
+	assert viewer.status.text().contains('260x511')
+	for _ in 0 .. 10 { app.dispatch(vtk.Event{key: `+`}) }
+	area := viewer.canvas.content_rect()
+	before := photo.bounds(area)
+	app.redraw()
+	for _ in 0 .. 100 {
+		if viewer.preview_hook == 0 { break }
+		app.step(20)
+	}
+	assert photo.pixels.rect == image.rect(0, 0, 260, 511)
+	assert photo.pixels.nrgba_at(259, 510) == source.nrgba_at(510, 259)
+	assert photo.bounds(area) == before
+	app.dispatch(vtk.Event{key: `0`})
+	app.redraw()
+	assert photo.pixels.rect.dy() == preview_size
+	assert photo.turns == 1 && photo.flip_x
+}
