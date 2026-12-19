@@ -5,6 +5,7 @@ import image
 #flag darwin -framework CoreFoundation
 #flag darwin -framework CoreGraphics
 #flag darwin -framework ImageIO
+#flag @VMODROOT/lib/image_preview.m
 #include "@VMODROOT/lib/image_preview.h"
 
 fn C.vtk_image_preview(path &u8, length int, width int, height int, rgba &u8) bool

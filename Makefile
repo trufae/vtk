@@ -16,7 +16,7 @@ export VMODULES := $(V_MODULES)$(V_SEP)$(abspath $(VIT_DIR)/..)
 $(VIT_LOCAL)/v.mod:
 	git clone --depth 1 https://github.com/trufae/vit.git "$(@D)"
 
-SOURCES = $(wildcard lib/*.v lib/*.h render/*.v) $(VIT_SOURCES) v.mod
+SOURCES = $(wildcard lib/*.v lib/*.h lib/*.m render/*.v) $(VIT_SOURCES) v.mod
 C_DESKTOP = $(wildcard bindings/c/*_d_vtk_shared_desktop.c.v)
 C_BINDINGS = $(filter-out $(C_DESKTOP) %_test.c.v,$(wildcard bindings/c/*.v))
 APP_SOURCES = $(wildcard app/programs/*/*.v app/programs/music/audio/*.v app/programs/music/audio/*.h app/irc/*.v app/spread/*.v)
