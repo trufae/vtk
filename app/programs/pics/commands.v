@@ -34,6 +34,8 @@ enum Action {
 	fit
 	clockwise
 	counterclockwise
+	flip_horizontal
+	flip_vertical
 	mode
 	thumbnails
 	fullscreen
@@ -70,6 +72,8 @@ fn (mut viewer Viewer) build_commands(mut toolbar vtk.Ctl) {
 	view.menu_item('Fit to window', viewer.command(.fit), shortcut: '0')
 	view.menu_item('Rotate clockwise', viewer.command(.clockwise), shortcut: '] / R')
 	view.menu_item('Rotate counterclockwise', viewer.command(.counterclockwise), shortcut: '[')
+	view.menu_item('Flip horizontally', viewer.command(.flip_horizontal), shortcut: 'X')
+	view.menu_item('Flip vertically', viewer.command(.flip_vertical), shortcut: 'Y')
 	view.menu_separator()
 	view.menu_item('Thumbnails', viewer.command(.thumbnails), shortcut: 'F9')
 	view.menu_item('Full screen', viewer.command(.fullscreen))
@@ -152,6 +156,8 @@ fn key(mut c vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
 		`0` { Action.fit }
 		`r`, `]` { Action.clockwise }
 		`[` { Action.counterclockwise }
+		`x` { Action.flip_horizontal }
+		`y` { Action.flip_vertical }
 		`b` { Action.mode }
 		`m` { Action.move }
 		int(vtk.Key.f2) { Action.rename }
@@ -198,13 +204,15 @@ fn (mut viewer Viewer) perform(action Action, mut app vtk.App) {
 				return
 			}
 		}
-		.zoom_in, .zoom_out, .fit, .clockwise, .counterclockwise {
+		.clockwise, .counterclockwise, .flip_horizontal, .flip_vertical {
+			mut photo := g.photo or { return }
+			photo.transform(action) or { app.notify(err.msg(), 3500) }
+		}
+		.zoom_in, .zoom_out, .fit {
 			mut photo := g.photo or { return }
 			if action == .fit {
 				photo.zoom = 100
 				photo.pan_x, photo.pan_y = 0, 0
-			} else if action in [.clockwise, .counterclockwise] {
-				photo.rotate(action == .clockwise) or { app.notify(err.msg(), 3500) }
 			} else {
 				area := viewer.canvas.content_rect()
 				photo.zoom_at(area, area.x + area.w / 2, area.y + area.h / 2, action == .zoom_in)

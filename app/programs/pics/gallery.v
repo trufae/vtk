@@ -139,6 +139,8 @@ mut:
 	pixels image.NRGBA
 	raster vtk.RasterImage
 	turns  int
+	flip_x bool
+	flip_y bool
 	zoom   int = 100
 	pan_x  int
 	pan_y  int
@@ -168,22 +170,43 @@ fn (mut p Photo) set_pixels(pixels image.NRGBA) ! {
 	p.pixels = pixels
 }
 
-fn (mut p Photo) rotate(clockwise bool) ! {
-	w, h := p.pixels.rect.dx(), p.pixels.rect.dy()
-	mut dst := image.new_nrgba(image.rect(0, 0, h, w))
+// Flips are relative to the displayed axes, which swap on a quarter turn.
+fn (mut p Photo) transform(action Action) ! {
+	match action {
+		.clockwise, .counterclockwise {
+			turns := if action == .clockwise { 1 } else { 3 }
+			p.set_pixels(oriented(p.pixels, turns, false, false))!
+			p.turns = (p.turns + turns) % 4
+			p.flip_x, p.flip_y = p.flip_y, p.flip_x
+		}
+		.flip_horizontal, .flip_vertical {
+			horizontal := action == .flip_horizontal
+			p.set_pixels(oriented(p.pixels, 0, horizontal, !horizontal))!
+			if horizontal { p.flip_x = !p.flip_x } else { p.flip_y = !p.flip_y }
+		}
+		else { return }
+	}
+	p.pan_x, p.pan_y = 0, 0
+}
+
+fn oriented(src image.NRGBA, turns int, flip_x bool, flip_y bool) image.NRGBA {
+	if turns == 0 && !flip_x && !flip_y { return src }
+	w, h := src.rect.dx(), src.rect.dy()
+	width, height := if turns % 2 == 0 { w, h } else { h, w }
+	mut dst := image.new_nrgba(image.rect(0, 0, width, height))
 	for y in 0 .. h {
 		for x in 0 .. w {
-			color := p.pixels.nrgba_at(x, y)
-			if clockwise {
-				dst.set_nrgba(h - 1 - y, x, color)
-			} else {
-				dst.set_nrgba(y, w - 1 - x, color)
+			dx, dy := match turns {
+				1 { h - 1 - y, x }
+				2 { w - 1 - x, h - 1 - y }
+				3 { y, w - 1 - x }
+				else { x, y }
 			}
+			dst.set_nrgba(if flip_x { width - 1 - dx } else { dx },
+				if flip_y { height - 1 - dy } else { dy }, src.nrgba_at(x, y))
 		}
 	}
-	p.set_pixels(dst)!
-	p.turns = (p.turns + if clockwise { 1 } else { 3 }) % 4
-	p.pan_x, p.pan_y = 0, 0
+	return dst
 }
 
 // Zoom is relative to the aspect-fitted image. Only the visible part of this

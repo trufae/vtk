@@ -106,8 +106,11 @@ fn (mut viewer Viewer) update() {
 		w, h := photo.size()
 		size := '${w}x${h}'
 		angle := if photo.turns == 0 { '' } else { '  ${photo.turns * 90}°' }
+		flip := if photo.flip_x && photo.flip_y { '  Flip XY' } else if photo.flip_x {
+			'  Flip X'
+		} else if photo.flip_y { '  Flip Y' } else { '' }
 		mode := mode_name(viewer.mode)
-		viewer.status.set_text('${g.index + 1}/${g.names.len}  ${size}  ${photo.zoom}%${angle}  ${mode}  |  ${g.names[g.index]}')
+		viewer.status.set_text('${g.index + 1}/${g.names.len}  ${size}  ${photo.zoom}%${angle}${flip}  ${mode}  |  ${g.names[g.index]}')
 	} else if g.index >= 0 {
 		viewer.status.set_text('${g.index + 1}/${g.names.len}  |  ${g.names[g.index]}')
 	} else {

@@ -30,11 +30,11 @@ fn test_browse_decode_rotate_and_skip_unreadable_pictures() ! {
 	assert g.names == ['a.png', 'bad.jpg', 'c.JPEG']
 	assert g.path() == path
 	mut photo := g.photo or { return error(g.issue) }
-	photo.rotate(true)!
+	photo.transform(.clockwise)!
 	assert photo.pixels.rect == image.rect(0, 0, 2, 3)
 	assert photo.pixels.nrgba_at(1, 0) == sample().nrgba_at(0, 0)
 	assert photo.pixels.nrgba_at(0, 2) == sample().nrgba_at(2, 1)
-	photo.rotate(false)!
+	photo.transform(.counterclockwise)!
 	assert photo.pixels.pix == sample().pix
 	assert os.read_bytes(path)! == data
 	g.step(-1)
@@ -110,7 +110,15 @@ fn test_window_commands_zoom_pan_and_delete_confirmation() ! {
 	assert viewer.status.text().contains('90°')
 	app.dispatch(vtk.Event{key: `[`})
 	assert photo.turns == 0
+	app.dispatch(vtk.Event{key: `x`})
+	assert photo.pixels.nrgba_at(2, 0) == sample().nrgba_at(0, 0)
+	assert viewer.status.text().contains('Flip X')
 	app.dispatch(vtk.Event{key: `]`})
+	assert photo.pixels.nrgba_at(1, 2) == sample().nrgba_at(0, 0)
+	assert viewer.status.text().contains('Flip Y')
+	app.dispatch(vtk.Event{key: `y`})
+	assert photo.pixels.nrgba_at(1, 0) == sample().nrgba_at(0, 0)
+	assert !viewer.status.text().contains('Flip')
 	app.dispatch(vtk.Event{key: `r`})
 	assert photo.turns == 2
 	for mode in ['Blocks grayscale', 'Mosaic', 'Braille', 'Braille foreground', 'Braille mono',

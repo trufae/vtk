@@ -269,13 +269,14 @@ and ASCII modes. An asterisk marks the selected mode.
 | Pan | Drag the picture or use **Shift+arrows** |
 | Fit to window | **0** resets zoom and pan. The status bar shows **100%** at fit. |
 | Rotate a quarter turn left or right | `[` or `]` (`R` also rotates right) |
+| Flip horizontally or vertically | **X** or **Y** |
 | Cycle all nine rendering modes | **B** |
 | Toggle full screen | **F11** by default |
 | Rename | **F2** keeps the original extension if you omit it. |
 | Move | **M**, select an existing folder, then press **Choose**. |
 | Permanently delete | **Delete**, then confirm. The initial selection is **No**. |
 
-Rotation and zoom apply only to the current view. Rename and move keep the
+Rotation, flips and zoom apply only to the current view. Rename and move keep the
 original image data and reject an existing destination. After moving or
 deleting a picture, the viewer stays in the source folder.
 
