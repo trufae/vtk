@@ -250,7 +250,14 @@ Folders use the open-folder icon while they are open in Files. The
 8×4 styles show artwork in **Files → View → Icons** and app About dialogs.
 Start and the Files list and column views use one-character icons. Clear
 **Fill icon backgrounds** to let the surface underneath show through the
-artwork. **Save** keeps both icon preferences.
+artwork.
+
+Two optional settings change large file icons in Files and on the desktop.
+**Show picture thumbnails** loads JPEG and PNG previews in the background.
+**Show extensions in file icons** puts an uppercase extension such as PNG
+or XYZ inside a paper icon. Extensions must fit six printable ASCII columns.
+If both are enabled, a loaded preview takes priority. Files without a usable
+preview or extension keep their themed icons. **Save** keeps these choices.
 
 To add a style, create a directory such as `~/.vtk/icons/my-style`. If you
 use a custom settings path, put `.vtk/icons` next to that settings file.

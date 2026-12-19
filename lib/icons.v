@@ -139,8 +139,30 @@ pub fn (mut app App) reload_icon_pack() {
 // large_icons reports the preferred size on surfaces that can fit either size.
 pub fn (app &App) large_icons() bool { return app.icon_style != 'compact' }
 
+@[params]
+pub struct FileIconOptions {
+pub:
+	extension string
+}
+
+fn paper_icon(extension string) ?string {
+	ext := extension.trim_left('.')
+	if ext.len == 0 || ext.len > 6 { return none }
+	for ch in ext {
+		if ch < 33 || ch > 126 { return none }
+	}
+	left := (6 - ext.len) / 2
+	row := ' '.repeat(left) + ext.to_upper() + ' '.repeat(6 - left - ext.len)
+	return ' _____  \n|     \\ \n|${row}|\n|______|'
+}
+
 // file_icon returns a themed icon for an entry in a file browser.
-pub fn (app &App) file_icon(kind FileIcon, wide bool) AsciiIcon {
+pub fn (app &App) file_icon(kind FileIcon, wide bool, options FileIconOptions) AsciiIcon {
+	if wide && app.icon_extensions && kind !in [.folder, .open_folder] {
+		if art := paper_icon(options.extension) {
+			return AsciiIcon{cells: art, transparent: !app.icon_background}
+		}
+	}
 	if app.icon_pack.len > 0 {
 		size := if wide { '8x4' } else { '1x1' }
 		if icon := app.icon_pack['${kind}.${size}'] {

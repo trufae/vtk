@@ -12,6 +12,8 @@ mut:
 	border                   &Ctl @[required]
 	icons                    &Ctl @[required]
 	icon_background          &Ctl @[required]
+	icon_extensions          &Ctl @[required]
+	picture_thumbnails       &Ctl @[required]
 	icon_styles              []string
 	background_mode          &Ctl @[required]
 	background_color         &Ctl @[required]
@@ -116,8 +118,9 @@ fn draw_settings_icons(mut c Ctl, mut screen Screen) {
 	app := c.root().app or { return }
 	r := c.rect()
 	app.background.draw(mut screen, r, app.theme.desk_fg, app.theme.desk_bg, `▒`)
+	extensions := ['', 'txt', 'png', 'mp3']!
 	for i, kind in [FileIcon.folder, .text, .image, .audio] {
-		icon := app.file_icon(kind, app.large_icons())
+		icon := app.file_icon(kind, app.large_icons(), extension: extensions[i])
 		x := r.x + i * (icon_width + 1)
 		icon.draw(mut screen, x, r.y, app.theme.bar_fg, app.theme.bar_bg, 0)
 	}
@@ -184,6 +187,8 @@ fn (mut s Settings) sync(app &App) {
 	style := s.icon_styles.index(app.icon_style)
 	s.icons.set_value(if style >= 0 { style } else { s.icon_styles.index(default_icon_style) }, notify: false)
 	s.icon_background.set_value(int(app.icon_background), notify: false)
+	s.icon_extensions.set_value(int(app.icon_extensions), notify: false)
+	s.picture_thumbnails.set_value(int(app.picture_thumbnails), notify: false)
 	s.update_background(app)
 	s.update_desktops(app.desktop_count)
 	s.bar_top.set_value(int(app.bar_top), notify: false)
@@ -284,6 +289,8 @@ pub fn (mut app App) settings_dialog() {
 		border: combo()
 		icons: combo()
 		icon_background: checkbox('Fill icon backgrounds', true)
+		picture_thumbnails: checkbox('Show picture thumbnails', false)
+		icon_extensions: checkbox('Show extensions in file icons', false)
 		icon_styles: app.icon_styles()
 		background_mode: combo()
 		background_color: button('')
@@ -349,6 +356,14 @@ pub fn (mut app App) settings_dialog() {
 		app.icon_background = c.value != 0
 	}
 	icon_form.add(mut s.icon_background)
+	s.picture_thumbnails.changed = fn (mut c Ctl, mut app App) {
+		app.picture_thumbnails = c.value != 0
+	}
+	s.icon_extensions.changed = fn (mut c Ctl, mut app App) {
+		app.icon_extensions = c.value != 0
+	}
+	icon_form.add(mut s.picture_thumbnails)
+	icon_form.add(mut s.icon_extensions)
 	mut icon_preview := canvas(4 * (icon_width + 1), icon_height, draw_settings_icons)
 	icon_form.add(mut icon_preview)
 	mut desktop_row := box(false)

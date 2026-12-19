@@ -523,6 +523,7 @@ pub mut:
 	ctrl_c           CtrlC
 	ctrl_c_handler   ?fn (mut App)
 	native_clipboard bool
+	picture_thumbnails bool
 	mouse_motion     bool = true
 	mouse_cursor     MouseCursor
 	wheel_lines      int = default_wheel_lines
@@ -533,6 +534,7 @@ mut:
 	background       DesktopBackground
 	icon_style       string = default_icon_style
 	icon_background  bool = true
+	icon_extensions  bool
 	icon_pack        map[string]AsciiIcon
 	active_window    ?&Ctl
 	window_keys      WindowKeys = default_window_keymap()

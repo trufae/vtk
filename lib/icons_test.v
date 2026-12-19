@@ -113,3 +113,42 @@ fn test_settings_switches_and_persists_editable_icon_packs() ! {
 	restored.settings_reset()!
 	assert launcher.label(restored) == '= Calc'
 }
+
+fn test_picture_and_extension_settings_apply_save_and_reset() ! {
+	dir := util.temp_dir(pattern: 'vtk-icon-options-')!
+	defer { os.rmdir_all(dir) or {} }
+	path := os.join_path(dir, 'vtk.ini')
+	mut app := new_app()
+	defer { app.fini() }
+	app.settings_file(path)
+	app.settings_dialog()
+	s := (app.top_window() or { panic('missing Settings') }).context[Settings]() or {
+		panic('missing icon settings')
+	}
+	mut tabs := s.tabs
+	tabs.set_value(tabs.children().len - 1)
+	assert !app.picture_thumbnails && !app.icon_extensions
+	mut thumbnails := s.picture_thumbnails
+	mut extensions := s.icon_extensions
+	thumbnails.set_value(1)
+	extensions.set_value(1)
+	app.redraw()
+	assert app.snapshot().contains('Show picture thumbnails')
+	assert app.snapshot().contains('Show extensions in file icons')
+	assert app.snapshot().contains('| PNG  |')
+	assert app.picture_thumbnails
+	assert app.file_icon(.file, true, extension: '.XyZ').text().contains('| XYZ  |')
+	assert app.file_icon(.image, false, extension: '.png').text() == '#'
+	assert app.file_icon(.folder, true, extension: '.png').text() == outline_file_icons[0]
+	for ext in ['', '.', '.toolong', '.é', '.bad\n'] {
+		assert app.file_icon(.file, true, extension: ext).text() == outline_file_icons[1]
+	}
+	app.settings_save()!
+	mut loaded := new_app()
+	defer { loaded.fini() }
+	loaded.settings_file(path)
+	loaded.settings_load()!
+	assert loaded.picture_thumbnails && loaded.icon_extensions
+	loaded.settings_reset()!
+	assert !loaded.picture_thumbnails && !loaded.icon_extensions
+}

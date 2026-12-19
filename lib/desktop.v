@@ -403,6 +403,8 @@ pub fn (mut app App) settings_load() ! {
 	mut background := DesktopBackground{}
 	mut icon_style := default_icon_style
 	mut icon_background := true
+	mut icon_extensions := false
+	mut picture_thumbnails := false
 	for line in text.split_into_lines() {
 		trim := line.trim_space()
 		if trim.starts_with('[') {
@@ -441,6 +443,8 @@ pub fn (mut app App) settings_load() ! {
 			'desktop_picture' { background.picture_path = json2.decode[string](value) or { '' } }
 			'icon_style' { icon_style = value }
 			'icon_background' { icon_background = value != '0' }
+			'icon_extensions' { icon_extensions = value == '1' }
+			'picture_thumbnails' { picture_thumbnails = value == '1' }
 			'window_border' {
 				app.window_border = match value {
 					'single' { .single }
@@ -507,6 +511,8 @@ pub fn (mut app App) settings_load() ! {
 	app.background = background
 	app.set_icon_style(icon_style)
 	app.icon_background = icon_background
+	app.icon_extensions = icon_extensions
+	app.picture_thumbnails = picture_thumbnails
 	app.update_clock_text(time.now())
 	app.dirty = true
 	app.set_window_keys(shortcuts)!
@@ -540,6 +546,8 @@ pub fn (app &App) settings_save() ! {
 		'desktop_gradient_end = ${app.background.gradient_end}',
 		'icon_style = ${app.icon_style}',
 		'icon_background = ${int(app.icon_background)}',
+		'icon_extensions = ${int(app.icon_extensions)}',
+		'picture_thumbnails = ${int(app.picture_thumbnails)}',
 		'window_border = ${app.window_border}',
 		'clock_12_hour = ${int(app.clock_12_hour)}', 'window_shadow = ${int(app.window_shadow)}',
 		'dim_inactive = ${int(app.dim_inactive)}', 'mouse_cursor = ${int(app.mouse_cursor.enabled)}',
@@ -577,6 +585,8 @@ pub fn (mut app App) settings_reset() ! {
 	app.background = DesktopBackground{}
 	app.set_icon_style(default_icon_style)
 	app.icon_background = true
+	app.icon_extensions = false
+	app.picture_thumbnails = false
 	app.bar_always = true
 	app.bar_top = false
 	app.clock_12_hour = false

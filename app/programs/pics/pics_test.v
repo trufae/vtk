@@ -223,7 +223,7 @@ fn test_zoom_fetches_detail_without_changing_orientation_or_fit() ! {
 	before := photo.bounds(area)
 	app.redraw()
 	for _ in 0 .. 100 {
-		if viewer.preview_hook == 0 { break }
+		if viewer.loader.hook == 0 { break }
 		app.step(20)
 	}
 	assert photo.pixels.rect == image.rect(0, 0, 260, 511)

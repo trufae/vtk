@@ -8,6 +8,7 @@ import os
 import time
 import vtk
 import vtk.app.programs.common
+import vtk.app.programs.pics
 
 struct SortEntry {
 	label string
@@ -53,6 +54,7 @@ mut:
 	issue       string
 	scan_capped bool
 	entries     []Entry
+	thumbnails  pics.Thumbnails
 	selected    map[string]i64 // Selected paths and their sizes in bytes.
 	cursor      int = -1
 	cursor_path string
@@ -86,6 +88,7 @@ fn pane_from(c &vtk.Ctl) ?&Pane {
 // ---------------------------------------------------------------------------
 
 fn (mut p Pane) refresh() {
+	p.thumbnails.clear(mut p.shared.app)
 	p.issue = ''
 	p.entries, p.scan_capped = read_entries(p.path, p.show_hidden) or {
 		p.issue = err.msg()
@@ -808,8 +811,9 @@ fn copy_focused_selection(mut app vtk.App) {
 	app.copy_focus()
 }
 
-fn window_destroyed(mut c vtk.Ctl, mut _ vtk.App) {
-	p := pane_from(c) or { return }
+fn window_destroyed(mut c vtk.Ctl, mut app vtk.App) {
+	mut p := pane_from(c) or { return }
+	p.thumbnails.clear(mut app)
 	mut sh := p.shared
 	if sh.drag.active && sh.drag.origin == p.id {
 		sh.drag = Drag{}

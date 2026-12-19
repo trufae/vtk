@@ -36,38 +36,83 @@ fn read_preview(path string, limit int, ready chan Preview) {
 	ready <- Preview{photo}
 }
 
-fn (mut viewer Viewer) request_preview(index int, limit int, mut app vtk.App) {
-	if viewer.preview_hook != 0 { return }
-	g := &viewer.gallery
-	revision := g.revision
+@[heap]
+struct PreviewLoader {
+mut:
+	hook int
+}
+
+fn (mut loader PreviewLoader) cancel(mut app vtk.App) {
+	if loader.hook != 0 { app.cancel_hook(loader.hook) }
+	loader.hook = 0
+}
+
+fn (mut loader PreviewLoader) load(path string, limit int, mut app vtk.App, complete fn (Preview, mut vtk.App)) {
+	if loader.hook != 0 { return }
 	ready := chan Preview{cap: 1}
-	spawn read_preview(os.join_path(g.directory, g.names[index]), limit, ready)
-	viewer.preview_hook = app.every(15, fn [mut viewer, ready, index, revision, limit] (mut app vtk.App) {
+	spawn read_preview(path, limit, ready)
+	loader.hook = app.every(15, fn [mut loader, ready, complete] (mut app vtk.App) {
 		select {
 			result := <-ready {
-				app.cancel_hook(viewer.preview_hook)
-				viewer.preview_hook = 0
-				viewer.canvas.invalidate_paint()
-				viewer.sidebar.invalidate_paint()
-				mut gallery := &viewer.gallery
-				if gallery.revision != revision { return }
-				if limit == preview_size {
-					if index !in gallery.previews { gallery.previews[index] = result }
-				} else if index == gallery.index {
-					mut photo := gallery.photo or { return }
-					photo.detail_failed = true
-					detail := result.photo or {
-						app.notify('Could not load more detail. Reload to try again.', 3500)
-						return
-					}
-					photo.use_pixels(detail) or {
-						app.notify(err.msg(), 3500)
-						return
-					}
-					photo.detail_failed = false
-				}
+				loader.cancel(mut app)
+				complete(result, mut app)
 			}
 			else {}
 		}
 	})
+}
+
+fn (mut viewer Viewer) request_preview(index int, limit int, mut app vtk.App) {
+	if viewer.loader.hook != 0 { return }
+	g := &viewer.gallery
+	revision := g.revision
+	path := os.join_path(g.directory, g.names[index])
+	viewer.loader.load(path, limit, mut app, fn [mut viewer, index, revision, limit] (result Preview, mut app vtk.App) {
+		viewer.canvas.invalidate_paint()
+		viewer.sidebar.invalidate_paint()
+		mut gallery := &viewer.gallery
+		if gallery.revision != revision { return }
+		if limit == preview_size {
+			if index !in gallery.previews { gallery.previews[index] = result }
+		} else if index == gallery.index {
+			mut photo := gallery.photo or { return }
+			detail := result.photo or {
+				photo.detail_failed = true
+				app.notify('Could not load more detail. Reload to try again.', 3500)
+				return
+			}
+			photo.use_pixels(detail) or {
+				photo.detail_failed = true
+				app.notify(err.msg(), 3500)
+			}
+		}
+	})
+}
+
+// Thumbnails belongs to a single directory view. Cache failures too, so a
+// broken picture does not start another decode on every repaint.
+@[heap]
+pub struct Thumbnails {
+mut:
+	loader PreviewLoader
+	entries map[string]Preview
+}
+
+pub fn (mut thumbnails Thumbnails) clear(mut app vtk.App) {
+	thumbnails.loader.cancel(mut app)
+	thumbnails.entries = map[string]Preview{}
+}
+
+pub fn (mut thumbnails Thumbnails) picture(path string, mut app vtk.App) ?vtk.RasterImage {
+	if preview := thumbnails.entries[path] {
+		photo := preview.photo or { return none }
+		return photo.raster
+	}
+	if thumbnails.loader.hook == 0 {
+		thumbnails.loader.load(path, vtk.icon_width * 2, mut app, fn [mut thumbnails, path] (result Preview, mut app vtk.App) {
+			thumbnails.entries[path] = result
+			app.invalidate()
+		})
+	}
+	return none
 }

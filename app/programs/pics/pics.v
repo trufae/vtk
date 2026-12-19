@@ -30,7 +30,7 @@ mut:
 	hide_thumbnails bool
 	shown_index int = -1
 	shown_rows int
-	preview_hook int
+	loader PreviewLoader
 	drag_x  int
 	drag_y  int
 }

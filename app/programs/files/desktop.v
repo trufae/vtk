@@ -4,12 +4,14 @@ import math { max, min }
 import os
 import time
 import vtk
+import vtk.app.programs.pics
 
 @[heap]
 struct DesktopFiles {
 	directory string
 mut:
 	entries    []Entry
+	thumbnails pics.Thumbnails
 	selected   string
 	last_path  string
 	last_click i64
@@ -34,7 +36,7 @@ pub fn mount_desktop(mut app vtk.App, directory string) ! {
 	app.desktop_surface = vtk.DesktopSurface{
 		directory: path
 		paint:     fn [mut desktop] (mut app vtk.App, mut screen vtk.Screen, area vtk.Rect) {
-			desktop.paint(mut screen, app, area)
+			desktop.paint(mut screen, mut app, area)
 		}
 		mouse:     fn [mut desktop] (event vtk.Event, mut app vtk.App) bool {
 			return desktop.mouse(event, mut app)
@@ -56,6 +58,7 @@ pub fn mount_desktop(mut app vtk.App, directory string) ! {
 	desktop.refresh(mut app)
 	desktop.watch = app.every(1000, fn [mut desktop] (mut app vtk.App) {
 		if app.desktop_surface.directory != desktop.directory {
+			desktop.thumbnails.clear(mut app)
 			app.cancel_hook(desktop.watch)
 			return
 		}
@@ -74,6 +77,7 @@ fn desktop_stamp(path string) ?DirectoryStamp {
 }
 
 fn (mut d DesktopFiles) refresh(mut app vtk.App) {
+	d.thumbnails.clear(mut app)
 	d.stamp = desktop_stamp(d.directory)
 	d.entries, _ = read_entries(d.directory, false) or { []Entry{}, false }
 	sort_entries(mut d.entries, .name, false)
@@ -103,7 +107,7 @@ fn (d &DesktopFiles) icon_rect(app &vtk.App, path string) ?vtk.Rect {
 	return none
 }
 
-fn (d &DesktopFiles) paint(mut screen vtk.Screen, app &vtk.App, area vtk.Rect) {
+fn (mut d DesktopFiles) paint(mut screen vtk.Screen, mut app vtk.App, area vtk.Rect) {
 	grid := icon_grid(app, area)
 	theme := app.theme
 	panes := if sh := existing_shared(app) { sh.panes } else { []&Pane{} }
@@ -111,8 +115,8 @@ fn (d &DesktopFiles) paint(mut screen vtk.Screen, app &vtk.App, area vtk.Rect) {
 		selected := entry.path == d.selected
 		fg := if selected { theme.sel_fg } else { theme.bar_fg }
 		bg := if selected { theme.sel_bg } else { theme.bar_bg }
-		icon := entry_icon(app, &entry, grid.cell_h == large_tile_height, panes)
-		paint_tile(mut screen, grid.tile(slot), entry, icon, fg, fg, bg, 0, false, selected)
+		paint_tile(mut screen, grid.tile(slot), entry, mut app, mut d.thumbnails, panes,
+			TileStyle{fg, fg, bg, 0, false, selected})
 	}
 }
 

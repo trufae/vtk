@@ -27,8 +27,8 @@ fn (mut viewer Viewer) setup_sidebar(mut app vtk.App) {
 		app.set_focus(viewer.canvas)
 		return true
 	}
-	viewer.window.destroy = fn [viewer] (mut _ vtk.Ctl, mut app vtk.App) {
-		app.cancel_hook(viewer.preview_hook)
+	viewer.window.destroy = fn [mut viewer] (mut _ vtk.Ctl, mut app vtk.App) {
+		viewer.loader.cancel(mut app)
 	}
 }
 

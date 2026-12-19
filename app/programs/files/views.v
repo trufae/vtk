@@ -4,6 +4,7 @@ import math
 import os
 import time
 import vtk
+import vtk.app.programs.pics
 
 enum View {
 	list
@@ -105,7 +106,7 @@ fn entry_icon(app &vtk.App, e &Entry, wide bool, panes []&Pane) vtk.AsciiIcon {
 		path := if e.link { os.real_path(e.path) } else { e.path }
 		if folder_window(panes, path) != none { return app.file_icon(.open_folder, wide) }
 	}
-	return app.file_icon(entry_kind(e), wide)
+	return app.file_icon(entry_kind(e), wide, extension: e.ext)
 }
 
 fn entry_color(e &Entry, kind vtk.FileIcon, t vtk.Theme) int {
@@ -291,7 +292,7 @@ fn (p &Pane) paint_list(mut s vtk.Screen, r vtk.Rect, t vtk.Theme, drag Drag) {
 	}
 }
 
-fn (p &Pane) paint_icons(mut s vtk.Screen, t vtk.Theme, drag Drag) {
+fn (mut p Pane) paint_icons(mut s vtk.Screen, t vtk.Theme, drag Drag) {
 	grid := p.entry_grid()
 	has_focus := focused(p.canvas, p)
 	start := p.canvas.top * grid.cols
@@ -300,22 +301,40 @@ fn (p &Pane) paint_icons(mut s vtk.Screen, t vtk.Theme, drag Drag) {
 		e := p.entries[index]
 		sel := e.path in p.selected
 		fg, bg, attr := p.row_style(e, index, sel, has_focus, t, drag)
-		icon := entry_icon(p.shared.app, &e, grid.cell_h == large_tile_height, p.shared.panes)
 		icon_fg := if sel { fg } else { entry_color(&e, entry_kind(&e), t) }
-		paint_tile(mut s, grid.tile(slot), e, icon, icon_fg, fg, bg, attr, index == p.cursor, true)
+		paint_tile(mut s, grid.tile(slot), e, mut p.shared.app, mut p.thumbnails, p.shared.panes,
+			TileStyle{icon_fg, fg, bg, attr, index == p.cursor, true})
 	}
 }
 
-fn paint_tile(mut s vtk.Screen, tile vtk.Rect, e Entry, icon vtk.AsciiIcon, icon_fg int, fg int, bg int, attr int, cursor bool, fill bool) {
-	if fill { s.fill(tile, ` `, fg, bg) }
-	width := if icon.wide() { vtk.icon_width } else { 1 }
-	icon_y := if icon.wide() { tile.y } else { tile.y + 1 }
-	icon.draw(mut s, tile.x + (tile.w - width) / 2, icon_y, icon_fg, bg, attr)
+struct TileStyle {
+	icon_fg int
+	fg int
+	bg int
+	attr int
+	cursor bool
+	fill bool
+}
+
+fn paint_tile(mut s vtk.Screen, tile vtk.Rect, e Entry, mut app vtk.App, mut thumbnails pics.Thumbnails, panes []&Pane, style TileStyle) {
+	if style.fill { s.fill(tile, ` `, style.fg, style.bg) }
 	name := clip_text(e.name, tile.w - 2, ellipsis(s))
 	name_x := tile.x + math.max(0, (tile.w - vtk.text_width(name)) / 2)
 	name_y := tile.y + tile.h - 1
-	if cursor { s.put(tile.x, name_y, `>`, fg, bg, attr) }
-	s.text(name_x, name_y, name, fg, bg, attr)
+	if style.cursor { s.put(tile.x, name_y, `>`, style.fg, style.bg, style.attr) }
+	s.text(name_x, name_y, name, style.fg, style.bg, style.attr)
+	wide := tile.h == large_tile_height
+	if wide && app.picture_thumbnails && !e.dir && e.program == none && pics.supports_file(e.path) {
+		if photo := thumbnails.picture(e.path, mut app) {
+			area := vtk.Rect{tile.x + (tile.w - vtk.icon_width) / 2, tile.y, vtk.icon_width, vtk.icon_height}
+			s.draw_image(area, &photo, mode: .mosaic, bg: style.bg)
+			return
+		}
+	}
+	icon := entry_icon(app, &e, wide, panes)
+	width := if icon.wide() { vtk.icon_width } else { 1 }
+	icon_y := if icon.wide() { tile.y } else { tile.y + 1 }
+	icon.draw(mut s, tile.x + (tile.w - width) / 2, icon_y, style.icon_fg, style.bg, style.attr)
 }
 
 fn (p &Pane) column_layout() (int, int) {
