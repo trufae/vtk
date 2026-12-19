@@ -94,6 +94,10 @@ fn test_preview_preserves_source_dimensions_orientation_and_alpha() ! {
 		assert preview.rect == image.rect(0, 0, 16, 8)
 		assert preview.nrgba_at(2, 1).r > 220 && preview.nrgba_at(2, 6).b > 220
 		assert preview.nrgba_at(2, 1).a == if ext == 'png' { 128 } else { 255 }
+		background := load_nrgba(path, max_dimension: 16, low_memory: true)!
+		assert background.rect == preview.rect
+		assert background.nrgba_at(2, 1).r > 220 && background.nrgba_at(2, 6).b > 220
+		assert background.nrgba_at(2, 1).a == preview.nrgba_at(2, 1).a
 		assert load_nrgba(path, max_dimension: 100)!.rect == source.rect
 	}
 }

@@ -59,7 +59,7 @@ fn (mut g Gallery) select(index int) {
 			}
 		}
 	}
-	photo := load_photo(path, preview_size) or {
+	photo := load_photo(path, max_dimension: preview_size) or {
 		g.issue = err.msg()
 		g.previews[index] = Preview{}
 		return
@@ -161,10 +161,10 @@ fn (p &Photo) size() (int, int) {
 	return p.width, p.height
 }
 
-fn load_photo(path string, limit int) !&Photo {
+fn load_photo(path string, options vtk.ImageLoadOptions) !&Photo {
 	stat := os.stat(path)!
 	if stat.get_filetype() != .regular { return error('Not a regular file') }
-	pixels, width, height := vtk.load_nrgba_with_size(path, max_dimension: limit)!
+	pixels, width, height := vtk.load_nrgba_with_size(path, options)!
 	mut photo := &Photo{stat: stat, width: width, height: height}
 	photo.set_pixels(pixels)!
 	return photo

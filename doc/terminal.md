@@ -132,7 +132,9 @@ For pixel transformations such as rotation, `vtk.load_nrgba(path)!` uses V's
 when ready to draw. Both loaders accept the same `max_dimension` option.
 Use `pixels, width, height := vtk.load_nrgba_with_size(path, max_dimension: 256)!`
 when you also need the original dimensions. On macOS, reduced JPEGs use
-ImageIO where possible. The portable loader downsamples after decoding.
+ImageIO where possible. For background previews, `low_memory: true` also
+requests ImageIO for reduced PNGs on macOS. This can take longer and saves
+peak memory on large files. The portable loader downsamples after decoding.
 
 - **Half blocks** use a top and bottom sample per cell. Use `.blocks` for color or `.blocks_gray` for grayscale.
 - **Mosaic** (`.mosaic`) fits two colors and a block shape to a 2 × 4 sample grid.

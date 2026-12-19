@@ -20,6 +20,7 @@ pub fn raster_image(pixels []u8, width int, height int, format ImagePixelFormat)
 pub struct ImageLoadOptions {
 pub:
 	max_dimension int // Zero keeps the original size. Otherwise bound the longest side.
+	low_memory    bool // Prefer lower peak memory over decode speed for background previews.
 }
 
 // load_image decodes a PNG or JPEG into a reusable raster, optionally downsampling it.
@@ -41,11 +42,12 @@ pub fn load_nrgba_with_size(path string, options ImageLoadOptions) !(image.NRGBA
 	mut file := os.open_file(path, 'rb')!
 	defer { file.close() }
 	$if macos {
-		if options.max_dimension > 0 && os.file_ext(path).to_lower() in ['.jpg', '.jpeg'] {
+		if options.max_dimension > 0 && (options.low_memory || os.file_ext(path).to_lower() in ['.jpg', '.jpeg']) {
 			config, format := image.decode_config(file)!
-			if format == 'jpeg' && max(config.width, config.height) > options.max_dimension {
+			if (format == 'jpeg' || (format == 'png' && options.low_memory))
+				&& max(config.width, config.height) > options.max_dimension {
 				w, h := image_dimensions(config.width, config.height, options.max_dimension)!
-				if preview := jpeg_preview(path, w, h) {
+				if preview := native_preview(path, w, h) {
 					return preview, config.width, config.height
 				}
 			}
@@ -64,7 +66,13 @@ pub fn load_nrgba_with_size(path string, options ImageLoadOptions) !(image.NRGBA
 		sy := bounds.min.y + image_sample_index(y, src_h, height)
 		for x in 0 .. width {
 			sx := bounds.min.x + image_sample_index(x, src_w, width)
-			pixels.set_nrgba(x, y, color.to_nrgba(decoded.at(sx, sy)))
+			// JPEG and PNG already supply straight alpha. Avoid boxing each
+			// sampled pixel as a color interface and converting it back.
+			if decoded is image.NRGBA {
+				pixels.set_nrgba(x, y, decoded.nrgba_at(sx, sy))
+			} else {
+				pixels.set_nrgba(x, y, color.to_nrgba(decoded.at(sx, sy)))
+			}
 		}
 	}
 	return pixels, src_w, src_h

@@ -29,7 +29,7 @@ fn (mut p Photo) use_pixels(source &Photo) ! {
 // One outstanding decode per window. The worker never touches UI state and
 // can finish even if the window closes while it is reading the file.
 fn read_preview(path string, limit int, ready chan Preview) {
-	photo := load_photo(path, limit) or {
+	photo := load_photo(path, max_dimension: limit, low_memory: true) or {
 		ready <- Preview{}
 		return
 	}
