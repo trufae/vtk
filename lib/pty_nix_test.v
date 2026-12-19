@@ -64,7 +64,8 @@ fn test_tty_shutdown_reaches_a_macos_pty_with_a_stalled_reader() {
 fn test_pty_shell_output_and_cleanup() {
 	mut pty := spawn_pty(40, 8, '') or { panic(err) }
 	defer { pty.close() }
-	assert pty.write("printf 'vtk-pty-ok\\n'; exit\r") > 0
+	// The shell prompt may still be on the current line.
+	assert pty.write("printf '\\nvtk-pty-ok\\n'; exit\r") > 0
 	output := terminal_test_output(mut pty)
 	assert output.split_into_lines().contains('vtk-pty-ok')
 	assert !pty.alive()
