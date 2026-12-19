@@ -22,7 +22,7 @@ fn test_files_uses_selected_icon_style_and_file_type_artwork() ! {
 	os.write_file(settings, '[vtk]\nicon_style = open\n')!
 	app.settings_load()!
 	app.redraw()
-	assert app.snapshot().contains('| ,----/')
+	assert app.snapshot().contains('|______|') && !app.snapshot().contains('| ,----/')
 	os.write_file(settings, '[vtk]\nicon_style = compact\n')!
 	app.settings_load()!
 	app.redraw()

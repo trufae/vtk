@@ -7,8 +7,8 @@ pub const icon_height = 4
 pub const icon_extension = '.vtkicon'
 const icon_row_stride = icon_width + 1
 const default_icon_style = 'outline'
-const icon_style_ids = ['compact', default_icon_style, 'open']
-const icon_style_labels = ['Compact (1 character)', 'Outline (8x4)', 'Open folders (8x4)']
+const icon_style_ids = ['compact', default_icon_style]
+const icon_style_labels = ['Compact (1 character)', 'Outline (8x4)']
 
 pub struct AsciiIcon {
 	cells       string
@@ -147,9 +147,8 @@ pub fn (app &App) file_icon(kind FileIcon, wide bool) AsciiIcon {
 			return AsciiIcon{ ...icon, transparent: !app.icon_background }
 		}
 	}
-	art_kind := if wide && app.icon_style == 'open' && kind == .folder { FileIcon.open_folder } else { kind }
 	return AsciiIcon{
-		cells: if wide { outline_file_icons[int(art_kind)] } else { compact_file_icons[int(art_kind)] }
+		cells: if wide { outline_file_icons[int(kind)] } else { compact_file_icons[int(kind)] }
 		transparent: !app.icon_background
 	}
 }

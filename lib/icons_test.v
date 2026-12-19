@@ -90,10 +90,11 @@ fn test_settings_switches_and_persists_editable_icon_packs() ! {
 	mut picker := settings.icons
 	picker.set_value(settings.icon_styles.index('compact'))
 	assert !app.large_icons()
-	picker.set_value(settings.icon_styles.index('open'))
-	assert app.large_icons() && app.file_icon(.folder, true).text() == open_folder_icon
-	app.redraw()
-	assert app.snapshot().contains('| ,----/')
+	assert 'open' !in settings.icon_styles
+	assert !picker.children().any(it.text().starts_with('Open folders'))
+	picker.set_value(settings.icon_styles.index('outline'))
+	assert app.large_icons() && app.file_icon(.folder, true).text() != open_folder_icon
+	assert app.file_icon(.open_folder, true).text() == open_folder_icon
 	picker.set_value(settings.icon_styles.index('pack:custom'))
 	assert app.file_icon(.folder, true).text() == open_folder_icon
 	assert app.file_icon(.text, true).text() == outline_file_icons[int(FileIcon.text)]

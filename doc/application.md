@@ -245,7 +245,8 @@ active and inactive titles.
 on the left, in that order. Set `app.macos_buttons` or
 `macos_buttons = 1` in the INI file for the same layout.
 
-Under **Icons**, choose **Compact**, **Outline**, or **Open folders**. The
+Under **Icons**, choose **Compact**, **Outline**, or an installed icon pack.
+Folders use the open-folder icon while they are open in Files. The
 8×4 styles show artwork in **Files → View → Icons** and app About dialogs.
 Start and the Files list and column views use one-character icons. Clear
 **Fill icon backgrounds** to let the surface underneath show through the
