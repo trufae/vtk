@@ -56,20 +56,12 @@ pub fn (mut s Screen) draw_image(area Rect, img &RasterImage, options ImageDrawO
 }
 
 // Reuse the UTF-8 strings stored in screen cells across redraws.
-const image_braille_glyphs = braille_glyphs()
-
-fn braille_glyphs() [256]string {
-	mut glyphs := [256]string{}
-	for i in 0 .. glyphs.len {
-		glyphs[i] = rune(0x2800 + i).str()
-	}
-	return glyphs
-}
+const image_block_glyphs = []string{len: 32, init: rune(0x2580 + index).str()}
+const image_braille_glyphs = []string{len: 256, init: rune(0x2800 + index).str()}
 
 fn image_glyph(glyph rune) string {
 	return match glyph {
-		`▀` { '▀' }
-		`▄` { '▄' }
+		0x2580...0x259f { image_block_glyphs[int(glyph) - 0x2580] }
 		0x2800...0x28ff { image_braille_glyphs[int(glyph) - 0x2800] }
 		else { display_rune(glyph) }
 	}
