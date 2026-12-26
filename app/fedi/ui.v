@@ -15,6 +15,7 @@ pub const app_info = vtk.AppInfo{
 pub fn run_args(args []string) {
 	if common.forward_launch('fedi', args) { return }
 	mut app := vtk.new_app()
+	app.ctrl_c = .copy
 	defer { app.fini() }
 	common.run(mut app, fn [args] (mut app vtk.App) { launch(mut app, args) })
 }
@@ -95,6 +96,7 @@ fn new_client(mut app vtk.App) &Client {
 	body.add(mut main)
 	body.add(mut c.status)
 	c.window.add(mut body)
+	app.set_default_focus(mut c.window, c.feed)
 	cleanup := fn [mut c] (mut _ vtk.Ctl, mut app vtk.App) {
 		c.cancel(mut app)
 		c.clear_images(mut app)
@@ -254,6 +256,7 @@ fn (mut c Client) action(label string, mut app vtk.App) {
 	}
 	if label == 'Add account' || (label == 'New post' && c.accounts.len == 0) {
 		c.login(mut app)
+		if label == 'New post' && c.accounts.len > 0 { c.compose(label, Status{}, mut app) }
 		return
 	}
 	if c.accounts.len == 0 {

@@ -54,6 +54,7 @@ fn test_welcome() {
 	assert app.snapshot().contains('Add account')
 	click_text(mut app, 'File', .left)
 	assert app.snapshot().contains('Close')
+	assert app.snapshot().contains('Ctrl+N')
 }
 
 fn test_drop_and_cache() ! {
@@ -99,6 +100,7 @@ for arg do
 done
 case "\$arg" in
  */accounts/verify_credentials) printf %s \'{"acct":"me"}200\' ;;
+ */timelines/public?local=true) printf %s \'[{"id":"19","content":"<p>Local timeline</p>"}]200\' ;;
  */timelines/home?max_id=15) printf %s \'[{"id":"12","content":"<p>Older entry</p>"}]200\' ;;
  */timelines/home) printf %s \'[{"id":"15","account":{"acct":"alice"},"content":"<p>Hello timeline</p>","visibility":"public","reblog":null}]200\' ;;
  */api/v2/instance) printf %s \'{"api_versions":{"mastodon":7}}200\' ;;
@@ -134,9 +136,43 @@ esac
 		wait_text(mut app, 'Hello timeline')!
 	}
 	assert c.accounts.len == 2
+	app.dispatch(vtk.Event{ key: `2`, ctrl: true })
+	wait_text(mut app, 'Local timeline')!
+	app.dispatch(vtk.Event{ key: `1`, ctrl: true })
+	wait_text(mut app, 'Hello timeline')!
+	mut input := vtk.Input{}
+	for focus in [c.feed, c.side.children()[1], c.tools.children()[0]] {
+		app.set_focus(focus)
+		app.after(0, fn (mut app vtk.App) {
+			assert (app.top_window() or { panic('composer') }).text() == 'New post'
+			assert (app.focused_ctl() or { panic('editor') }).kind == .multiline
+			app.dispatch(vtk.Event{ key: int(vtk.Key.escape) })
+		})
+		for event in input.feed('\x0e') { app.dispatch(event) }
+		app.step(1)
+		assert app.top_window() == ?&vtk.Ctl(c.window)
+	}
+	app.dispatch(vtk.Event{ key: int(vtk.Key.escape) })
+	assert c.feed.has_focus()
+	app.after(0, fn (mut app vtk.App) {
+		assert (app.top_window() or { panic('composer') }).text() == 'New post'
+		app.dispatch(vtk.Event{ key: `l` })
+		app.dispatch(vtk.Event{ key: int(vtk.Key.enter) })
+		app.dispatch(vtk.Event{ key: `b` })
+		assert (app.focused_ctl() or { panic('editor') }).text() == 'l\nb'
+		app.dispatch(vtk.Event{ key: int(vtk.Key.enter), ctrl: true })
+	})
+	app.after(4000, fn (mut app vtk.App) {
+		if w := app.top_window() {
+			assert w.text() != 'New post'
+		}
+	})
+	app.dispatch(vtk.Event{ key: `n`, ctrl: true })
+	assert os.read_file(os.join_path(root, 'body'))!.contains('"status":"l\\nb"')
+	wait_text(mut app, 'Hello timeline')!
 	c.action('Older posts', mut app)
 	wait_text(mut app, 'Older entry')!
-	c.action('Refresh', mut app)
+	app.dispatch(vtk.Event{ key: `r`, ctrl: true })
 	wait_text(mut app, 'Hello timeline')!
 
 	assert load_accounts()! == c.accounts
@@ -224,6 +260,14 @@ esac
 	assert app.top_window() == ?&vtk.Ctl(c.window)
 	c.display([Status{ id: '31', content: 'First post' },
 		Status{ id: '32', content: 'Second post', url: 'https://one.example/32', favourited: true }])
+	app.redraw()
+	app.dispatch(vtk.Event{ key: int(vtk.Key.end) })
+	assert c.selected == 1
+	app.dispatch(vtk.Event{ key: `l`, ctrl: true })
+	assert app.clipboard_text() == 'https://one.example/32'
+	app.dispatch(vtk.Event{ key: int(vtk.Key.home) })
+	assert c.selected == 0
+	app.clipboard_set('')
 	click_text(mut app, 'Second post', .right)
 	assert c.selected == 1
 	assert app.snapshot().contains('Unlike')
@@ -240,4 +284,15 @@ esac
 	click_text(mut app, 'More…', .left)
 	click_text(mut app, 'Hide', .left)
 	assert !app.snapshot().contains('Hidden message')
+	app.dispatch(vtk.Event{ key: `s` })
+	app.redraw()
+	assert app.snapshot().contains('Hidden message')
+	app.dispatch(vtk.Event{ key: `c`, ctrl: true })
+	assert app.clipboard_text() == 'Hidden message'
+	app.dispatch(vtk.Event{ key: `m` })
+	app.redraw()
+	assert app.snapshot().contains('Copy text')
+	app.dispatch(vtk.Event{ key: int(vtk.Key.escape) })
+	app.dispatch(vtk.Event{ key: `q`, ctrl: true })
+	assert c.window.is_closed()
 }

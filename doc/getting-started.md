@@ -137,14 +137,26 @@ Click any picture or avatar to open it full-screen. Use **←** and **→** to
 browse pictures in a post and **Esc** to return. Fedi shows the saved preview
 if it can't load the original.
 
-With the timeline focused, press **↑** and **↓** to select a post, **Enter**
-to reply, **P** to view pictures, **N** to compose or **R** to refresh.
-**Older posts** pages through Home, Local and Federated. **File** includes
-account controls, **View** switches timelines and **F1** opens help.
+Press **Ctrl+N** anywhere in the main Fedi window to compose a post.
+Use **Ctrl+R** or **F5** to refresh, **Ctrl+K** to switch accounts and
+**Ctrl+1** through **Ctrl+5** to switch timelines in sidebar order.
+**Older posts** pages through Home, Local and Federated. **F10** opens
+the File menu, **F1** opens help and **Ctrl+Q** closes the window.
 
-Use **Attach** or drop pictures into the focused editor in terminals that
-paste file paths. For a poll, separate two to four options with `|` and
-choose a duration. Polls and pictures cannot be combined.
+Press **Esc** to focus the timeline. Use **↑** and **↓** to select a post,
+**Home** and **End** to jump to the first or last post, and **Page Up**
+and **Page Down** to scroll. **M** opens the selected post's menu.
+Press **Enter** to reply, **L** to like, **B** to boost, **Q** to quote,
+**P** to view pictures or **S** to reveal or hide sensitive content.
+**Ctrl+C** copies the post text and **Ctrl+L** copies its link.
+**N** and **R** also work for composing and refreshing in the timeline.
+
+In the composer, **Ctrl+O** opens the attachment picker. You can also drop
+pictures into the editor in terminals that paste file paths. For a poll,
+separate two to four options with `|` and choose a duration. Polls and
+pictures cannot be combined. **Enter** inserts a new line. **Ctrl+Enter**
+publishes when the terminal reports it as a distinct key. Otherwise use
+the **Publish** button.
 
 Fedi stores tokens in plain text in `vtk-fedi/accounts.json` under the user
 configuration directory. The latest page of each section and viewed picture

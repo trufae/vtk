@@ -262,12 +262,48 @@ fn (mut c Client) setup_feed(mut app vtk.App) {
 		return c.click_post(e, mut app)
 	}
 	c.feed.keyfn = fn [mut c] (mut v vtk.Ctl, e vtk.Event, mut app vtk.App) bool {
-		if e.kind != .key || e.ctrl || e.alt { return false }
+		if e.kind != .key || e.alt || e.shift { return false }
+		for command, binding in post_keys {
+			if !binding.matches(e) { continue }
+			if e.key_action != .press { return true }
+			if c.cards.len == 0 {
+				c.status.set_text('Select a post first')
+				return true
+			}
+			if !c.cards[c.selected].offers(command) {
+				c.status.set_text(command + ' is unavailable for this post')
+				return true
+			}
+			c.action(command, mut app)
+			return true
+		}
+		if e.ctrl { return false }
 		match e.key {
-			int(vtk.Key.enter) { c.action('Reply', mut app) }
-			`n` { c.action('New post', mut app) }
-			`p` { c.action('View pictures', mut app) }
-			`r` { c.action('Refresh', mut app) }
+			`n` {
+				if e.key_action == .press { c.action('New post', mut app) }
+			}
+			`r` {
+				if e.key_action == .press { c.action('Refresh', mut app) }
+			}
+			`m` {
+				if c.cards.len == 0 { return false }
+				area := v.canvas_viewport()
+				card := c.cards[c.selected]
+				menu := c.post_menu()
+				app.open_menu(menu, area.x + 1, area.y + max(0, card.start - v.top))
+			}
+			int(vtk.Key.page_up), int(vtk.Key.page_down) {
+				height := v.canvas_viewport().h
+				rows := max(1, height - 1)
+				v.scroll_rows(if e.key == int(vtk.Key.page_down) { rows } else { -rows }, v.row_count, height)
+			}
+			int(vtk.Key.home), int(vtk.Key.end) {
+				if c.cards.len == 0 { return false }
+				last := e.key == int(vtk.Key.end)
+				c.select_card(if last { c.cards.len - 1 } else { 0 })
+				v.top = if last { max(0, v.row_count - v.canvas_viewport().h) } else { 0 }
+				v.invalidate_paint()
+			}
 			int(vtk.Key.up), int(vtk.Key.down), `j`, `k` {
 				if c.cards.len == 0 { return false }
 				delta := if e.key in [int(vtk.Key.down), `j`] { 1 } else { -1 }

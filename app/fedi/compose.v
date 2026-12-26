@@ -112,7 +112,7 @@ fn (mut c Client) compose(mode string, target Status, mut app vtk.App) {
 	body.add(mut f.text)
 	body.add(mut f.files)
 	mut tools := vtk.toolbar()
-	mut attach := vtk.toolbutton('Attach…')
+	mut attach := vtk.toolbutton('Attach… Ctrl+O')
 	attach.changed = fn [mut f] (mut b vtk.Ctl, mut app vtk.App) {
 		if path := app.file_pick_for(b.owner_window(), os.home_dir()) { f.attach([path]) }
 	}
@@ -134,8 +134,22 @@ fn (mut c Client) compose(mode string, target Status, mut app vtk.App) {
 	poll.add(mut f.duration)
 	body.add(mut poll)
 	body.add(mut f.message)
-	mut send := form_buttons(mut body, 'Publish')
+	mut send := form_buttons(mut body, 'Publish (Ctrl+Enter)')
 	mut dialog := app.dialog(mode, mut body)
+	// Handle modified Enter before the focused control treats it as a click or newline.
+	dialog.keyboardfn = fn [mut send, mut attach] (mut _ vtk.Ctl, e vtk.Event, mut _ vtk.App) bool {
+		if e.kind != .key || !e.ctrl || e.alt || e.shift { return false }
+		match e.key {
+			int(vtk.Key.enter) {
+				if e.key_action == .press { send.fire() }
+			}
+			`o`, `O` {
+				if e.key_action == .press { attach.fire() }
+			}
+			else { return false }
+		}
+		return true
+	}
 	initial := f.text.text()
 	dialog.closing = fn [c, f, initial] (mut w vtk.Ctl, mut app vtk.App) bool {
 		if c.writing { return false }
