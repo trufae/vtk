@@ -1,6 +1,7 @@
 module start
 
 import os
+import vtk.app.fedi
 import vtk.app.irc
 import vtk.app.programs.calc
 import vtk.app.programs.clock
@@ -18,6 +19,7 @@ import vtk.app.spread
 pub const apps = {
 	'calc':        calc.app_info
 	'clock':       clock.app_info
+	'fedi':        fedi.app_info
 	'files':       files.app_info
 	'gemini':      gemini.app_info
 	'irc':         irc.app_info

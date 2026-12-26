@@ -1,6 +1,7 @@
 module desktop
 
 import vtk
+import vtk.app.fedi
 import vtk.app.irc
 import vtk.app.programs.calc
 import vtk.app.programs.clock
@@ -20,6 +21,7 @@ pub fn launch_request(mut app vtk.App, request common.LaunchRequest) {
 	match request.program {
 		'calc' { calc.launch(mut app) }
 		'clock' { clock.open_or_raise(mut app) }
+		'fedi' { fedi.launch(mut app, request.args) }
 		'files' { files.launch_request(mut app, request) }
 		'gemini' { gemini.launch(mut app, request.args) }
 		'irc' { irc.launch(mut app, request.args) }

@@ -121,6 +121,38 @@ or arguments with spaces. The shared desktop opens apps with companion plugins
 in desktop windows. Terminal keeps the output from other commands visible
 after they exit.
 
+Open **Start → Programs → Network → VTK Fedi** or run `build/apps/vtk-fedi`
+after `make build/apps/vtk-fedi`. Fedi uses `curl` from your PATH.
+Choose **Add account** and enter the server name and a personal access token
+from **Preferences → Development** on that Mastodon server. Grant the app
+`read` and `write` scopes. Repeat for other accounts and use **Switch account**
+to change the active timeline and posting identity.
+
+Click **Reply**, **Boost**, the star or **Quote** under a post. Click the
+star again to remove a like. Right-click a post or choose **More** to copy
+its text or link, hide a revealed post or undo a boost. Click a content
+warning to reveal the post. Quote requires native quote support on the server.
+
+Click any picture or avatar to open it full-screen. Use **←** and **→** to
+browse pictures in a post and **Esc** to return. Fedi shows the saved preview
+if it can't load the original.
+
+With the timeline focused, press **↑** and **↓** to select a post, **Enter**
+to reply, **P** to view pictures, **N** to compose or **R** to refresh.
+**Older posts** pages through Home, Local and Federated. **File** includes
+account controls, **View** switches timelines and **F1** opens help.
+
+Use **Attach** or drop pictures into the focused editor in terminals that
+paste file paths. For a poll, separate two to four options with `|` and
+choose a duration. Polls and pictures cannot be combined.
+
+Fedi stores tokens in plain text in `vtk-fedi/accounts.json` under the user
+configuration directory. The latest page of each section and viewed picture
+previews are saved per account under `vtk-fedi` in the user cache directory.
+You can read them offline. Publishing and reactions require a connection.
+Signing out removes the saved token. Delete the cache directory to clear
+local copies of posts and images.
+
 Open **Start → Programs → Network → IRC** and enter a server and nickname.
 Use `ircs://host[:port]` for TLS or `irc://host[:port]` for plain TCP. A bare
 hostname uses TLS. Choose **Connect**, then type `/join #channel` in the

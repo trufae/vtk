@@ -3,7 +3,7 @@ V ?= v
 BUILD_DIR ?= build
 PREFIX ?= /usr/local
 EXAMPLES = htk vim widgets terminal
-APPS = calc clock desktop files gemini irc manpages minesweeper music paint pics slides word
+APPS = calc clock desktop fedi files gemini irc manpages minesweeper music paint pics slides word
 BINARIES = $(addprefix $(BUILD_DIR)/,$(EXAMPLES) $(APPS) spreadsheet start)
 # Use a checkout or installed module first. A fresh build keeps dependencies local.
 V_MODULES := $(or $(VMODULES),$(HOME)/.vmodules)
@@ -19,7 +19,7 @@ $(VIT_LOCAL)/v.mod:
 SOURCES = $(wildcard lib/*.v lib/*.h lib/*.m render/*.v) $(VIT_SOURCES) v.mod
 C_DESKTOP = $(wildcard bindings/c/*_d_vtk_shared_desktop.c.v)
 C_BINDINGS = $(filter-out $(C_DESKTOP) %_test.c.v,$(wildcard bindings/c/*.v))
-APP_SOURCES = $(wildcard app/programs/*/*.v app/programs/music/audio/*.v app/programs/music/audio/*.h app/irc/*.v app/spread/*.v)
+APP_SOURCES = $(wildcard app/programs/*/*.v app/programs/music/audio/*.v app/programs/music/audio/*.h app/fedi/*.v app/irc/*.v app/spread/*.v)
 SHARED_DIR = $(BUILD_DIR)/shared
 VML_SOURCES = vml/main.v vml/parser.v vml/generator.v vml/vtk_api.v
 VML_EXAMPLES = hello preferences markdown widgets

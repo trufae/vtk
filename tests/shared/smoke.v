@@ -62,6 +62,7 @@ fn main() {
 		titles := {
 			'vtk-calc':        'VTK Calc'
 			'vtk-clock':       'VTK Clock'
+			'vtk-fedi':        'VTK Fedi'
 			'vtk-files':       'Files'
 			'vtk-gemini':      'Gemini'
 			'vtk-irc':         'IRC'
